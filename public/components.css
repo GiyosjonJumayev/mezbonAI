@@ -21,6 +21,7 @@
 .msg { max-width: 88%; padding: 10px 14px; border-radius: 14px; border-end-start-radius: 4px; background: var(--soft); justify-self: start; overflow-wrap: anywhere; }
 .msg.me { background: var(--info-bg); justify-self: end; border-radius: 14px; border-end-end-radius: 4px; }
 .msg small { display: block; color: var(--muted); }
+.msg small.warn { margin-block-start: 6px; padding: 6px 8px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-weight: 600; }
 .compose { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .stars { display: inline-flex; direction: ltr; }
 .stars button { border: 0; background: none; padding: 0; width: 46px; font-size: 1.7rem; color: var(--field); }

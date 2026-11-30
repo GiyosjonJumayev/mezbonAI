@@ -2,6 +2,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { asHost } from "./accounts.mjs";
 import { totpChecker } from "../lib/totp.mjs";
+import { BANK_HOLD_HOURS } from "./trust.mjs";
 import { ago, DAY, fail, notFound, safeEqual, today, addDays } from "../lib/util.mjs";
 
 const SESSION_HOURS = 8;
@@ -38,8 +39,13 @@ export function createAdmin({ db, accounts, payments, audit, events, config }) {
           (SELECT COUNT(*) FROM bookings WHERE status='paid') waiting, (SELECT COUNT(*) FROM bookings WHERE status='confirmed') confirmed,
           (SELECT COALESCE(SUM(amount_uzs),0) FROM payments WHERE status='paid' AND provider<>'test') received, (SELECT COALESCE(SUM(amount_uzs),0) FROM payments WHERE status='paid' AND provider='test') test_received`),
         refunds: await payments.refundsDue(),
-        reports: await db.all(`SELECT r.id, r.reason, r.details, r.created_at, l.id listing_id, l.status, l.i18n->'uz'->>'title' title, h.name host, h.id host_id
-          FROM reports r JOIN listings l ON l.id=r.listing_id JOIN hosts h ON h.id=l.host_id WHERE r.resolved_at IS NULL ORDER BY r.created_at LIMIT 100`),
+        reports: await db.all(`SELECT r.id, r.reason, r.details, r.created_at, r.booking_id, r.reporter, l.id listing_id, l.status, l.i18n->'uz'->>'title' title, h.name host, h.id host_id,
+          CASE WHEN r.booking_id IS NOT NULL THEN (SELECT COALESCE(json_agg(json_build_object('sender', m.sender, 'text', m.original, 'flags', m.flags, 'at', m.created_at) ORDER BY m.id), '[]') FROM messages m WHERE m.booking_id=r.booking_id) END messages
+          FROM reports r JOIN listings l ON l.id=r.listing_id JOIN hosts h ON h.id=l.host_id WHERE r.resolved_at IS NULL ORDER BY (r.reason='scam') DESC, r.created_at LIMIT 100`),
+        // Messages in which a card, an account, a link or a request to pay outside the platform was found and hidden.
+        flagged: await db.all(`SELECT m.booking_id, m.sender, m.flags, m.original text, m.created_at, h.name host, h.id host_id
+          FROM messages m JOIN bookings b ON b.id=m.booking_id JOIN listings l ON l.id=b.listing_id JOIN hosts h ON h.id=l.host_id
+          WHERE m.flags <> '{}' AND m.created_at > now() - interval '30 days' ORDER BY m.created_at DESC LIMIT 50`),
         payments: await db.all("SELECT id, kind, provider, amount_uzs, status, note, created_at FROM payments ORDER BY created_at DESC LIMIT 30"),
         audit: await db.all("SELECT actor, action, target, at FROM audit_log ORDER BY id DESC LIMIT 60"),
         methods: payments.methods(),
@@ -49,12 +55,17 @@ export function createAdmin({ db, accounts, payments, audit, events, config }) {
       const like = `%${String(q).slice(0, 60).replace(/[\\%_]/g, "\\$&")}%`;
       const rows = await db.all(`SELECT h.id, h.name, h.type, h.plan, h.demo, h.verified_at, h.suspended_at, h.created_at,
         (SELECT COUNT(*) FROM listings WHERE host_id=h.id AND status='published') listings,
-        (SELECT string_agg(DISTINCT cert_no, ', ') FROM listings WHERE host_id=h.id) certificates
-        FROM hosts h WHERE NOT h.stage AND (h.name ILIKE ? OR h.id ILIKE ?) ORDER BY (h.verified_at IS NULL) DESC, h.created_at DESC LIMIT 50`, like, like);
+        (SELECT string_agg(DISTINCT cert_no, ', ') FROM listings WHERE host_id=h.id) certificates,
+        h.email IS NOT NULL email, h.phone IS NOT NULL phone, h.bank_account IS NOT NULL bank, (SELECT COUNT(*) FROM passkeys WHERE host_id=h.id) passkeys,
+        h.bank_changed_at > now() - make_interval(hours => ?::int) bank_hold,
+        (SELECT COUNT(*) FROM messages m JOIN bookings b ON b.id=m.booking_id JOIN listings l ON l.id=b.listing_id WHERE l.host_id=h.id AND m.sender='host' AND m.flags <> '{}' AND m.created_at > now() - interval '30 days') flagged,
+        (SELECT COUNT(*) FROM reports r JOIN listings l ON l.id=r.listing_id WHERE l.host_id=h.id AND r.resolved_at IS NULL AND r.reason='scam' AND r.reporter<>'host') scam_reports
+        FROM hosts h WHERE NOT h.stage AND (h.name ILIKE ? OR h.id ILIKE ?) ORDER BY (h.verified_at IS NULL) DESC, h.created_at DESC LIMIT 50`, BANK_HOLD_HOURS, like, like);
       return Promise.all(rows.map(async (h) => ({ ...h, balance: await payments.balance(h.id) })));
     },
     async verifyHost(hid, on) {
-      const h = await one("UPDATE hosts SET verified_at = CASE WHEN ?::boolean THEN COALESCE(verified_at, now()) END WHERE id=? RETURNING id", Boolean(on), String(hid));
+      // An administrator's "no" also tells the automatic rules to leave this provider alone.
+      const h = await one("UPDATE hosts SET verified_at = CASE WHEN ?::boolean THEN COALESCE(verified_at, now()) END, verified_by = CASE WHEN ?::boolean THEN 'admin' ELSE 'denied' END WHERE id=? RETURNING id", Boolean(on), Boolean(on), String(hid));
       await audit("admin", on ? "host_verified" : "host_unverified", h.id);
       await hostChanged(h.id);
       return { ok: true };

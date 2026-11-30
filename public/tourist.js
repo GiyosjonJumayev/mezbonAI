@@ -59,8 +59,10 @@ const favs = new Set(store.json("saved", []));
 const isFav = (id) => favs.has(id);
 function heart(l) {
   const b = el("button.heart", { type: "button", "aria-pressed": String(isFav(l.id)), "aria-label": `${t("save")}: ${l.i18n[lang].title}`, onclick: () => {
-    isFav(l.id) ? favs.delete(l.id) : favs.add(l.id);
+    const had = isFav(l.id);
+    had ? favs.delete(l.id) : favs.add(l.id);
     store.set("saved", JSON.stringify([...favs].slice(-100)));
+    if (store.get("guestIn")) api("/api/guest/saved", had ? { remove: [l.id] } : { add: [l.id] }).catch(() => {}); // on every device of this guest
     b.setAttribute("aria-pressed", String(isFav(l.id)));
   } }, icon("heart"));
   return b;
@@ -132,7 +134,7 @@ function lightbox(src, at, title) {
 }
 
 async function detail(id, lid) {
-  const path = `/api/listings/${encodeURIComponent(lid)}`, places = () => api(`${path}/availability?days=30`);
+  const path = `/api/listings/${encodeURIComponent(lid)}`, places = () => api(`${path}/availability?days=60`);
   let [l, open] = await Promise.all([api(`${path}?lang=${lang}`), places()]);
   if (id !== renderId) return;
   document.title = `${l.i18n[lang].title} | SilkRoad`;
@@ -222,11 +224,11 @@ async function detail(id, lid) {
     }
   } },
   el("div.row.between", {}, days.length ? head : priceOf({ unit: l.price_uzs, before: l.price_uzs }, "span.price.big"), rating(l)),
-  days.length ? [why, el("div.stack", { style: "gap:6px" }, el("span.small.muted.row", {}, t("date"), el("span.live", { hidden: true }, el("i"), t("liveOn"))), dayRow), el("div.stack", { style: "gap:6px" }, el("span.small.muted", {}, t("time")), timeRow),
+  days.length ? [why, el("div.stack", { style: "gap:6px" }, el("div.row.between", {}, el("span.small.muted.row", {}, t("date"), el("span.live", { hidden: true }, el("i"), t("liveOn"))), el("button.ghost.mini.text", { type: "button", onclick: () => monthPicker(open, day.date, guests, (d) => { day = days.find((x) => x.date === d); slot = day.times.find((x) => x.time === slot.time && x.free > 0) ?? first(day); draw(); dayRow.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: "nearest", inline: "center" }); }, l) }, icon("calendar", 18), t("monthView"))), dayRow), el("div.stack", { style: "gap:6px" }, el("span.small.muted", {}, t("time")), timeRow),
     el("div.stack", { style: "gap:6px" }, el("span.small.muted", {}, t("guests")), el("div.stepper", {}, less, out, more)), extraBox, el("label", {}, t("name"), name), contact.node, promoBox, giftBox, el("dl.sum", {}, discountRow, count, total, giftRow), fx() && el("p.small.muted", {}, t("rateNote")), submit, el("p.small.muted.row", {}, icon("check", 18), t("freeCancel"))]
     : el("p.note.warn", {}, t("noSlots")));
   if (days.length) { draw(); if (code.value) applyPromo(true); if (giftIn.value) applyGift(); }
-  const wait = el("div.stack", { style: "gap:16px" }, waitBox(l, () => open, () => guests), cfg.mail && groupBox(l));
+  const wait = el("div.stack", { style: "gap:16px" }, waitBox(l, () => open, () => guests), cfg.mail && askBox(l), cfg.mail && groupBox(l));
 
   /** Places as they are now, keeping what the visitor chose if it is still free. */
   async function refresh() {
@@ -240,7 +242,7 @@ async function detail(id, lid) {
     slot = day.times.find((x) => x.time === was.time && x.free > 0) ?? first(day);
     draw();
     if (day.date !== was.date || slot.time !== was.time) toast(t("justTaken"), true);
-    if (!wait.querySelector("details[open]")) wait.replaceChildren(...[waitBox(l, () => open, () => guests), cfg.mail && groupBox(l)].filter(Boolean));
+    if (!wait.querySelector("details[open]")) wait.replaceChildren(...[waitBox(l, () => open, () => guests), cfg.mail && askBox(l), cfg.mail && groupBox(l)].filter(Boolean));
   }
   keep(subscribe(`${path}/live`, async (ev) => {
     if (ev.t === "hello") for (const n of form.querySelectorAll(".live")) n.hidden = false;
@@ -265,7 +267,7 @@ async function detail(id, lid) {
     el("div.stack", { style: "gap:26px" },
       el("div.stack", { style: "gap:14px" }, el("h1", {}, l.i18n[lang].title),
         el("ul.specs", {}, [["pin", placeOf(l)], ["clock", `${l.duration_min} ${t("minutes")}`], ["people", `${l.capacity} ${t("upTo")}`]].map(([i, v]) => el("li", {}, icon(i, 20), v)), l.reviews > 0 && el("li", {}, rating(l)), l.instant && el("li.deal", {}, icon("check", 20), t("instantBadge")))),
-      el("div.who", {}, el("span.avatar", { "aria-hidden": "true" }, [...l.host][0].toUpperCase()), el("div", {}, el("b", {}, link({ host: l.host_id }, "a", {}, l.host)), el("div.muted.small", {}, cfg.providerTypes[l.host_type][lang], l.hosted > 0 && ` · ${l.hosted} ${t("hosted")}`), verified(l))),
+      el("div.who", {}, avatar(l.host, l.host_avatar), el("div", {}, l.host_languages?.length > 0 && el("p.small.muted", {}, `${t("speaks")}: ${l.host_languages.map((g) => cfg.langNames[g]).join(", ")}`), el("b", {}, link({ host: l.host_id }, "a", {}, l.host)), el("div.muted.small", {}, cfg.providerTypes[l.host_type][lang], l.hosted > 0 && ` · ${l.hosted} ${t("hosted")}`), verified(l))),
       el("p", { style: "font-size:1.08rem;max-width:62ch" }, l.i18n[lang].description),
       el("ul.promise", {}, [["check", "freeCancel"], ["chart", "trustPrice"], ["globe", "trustTalk"]].map(([i, k]) => el("li", {}, icon(i, 26), t(k)))),
       l.reviewList.length > 0 && el("section.card", {}, el("h2", {}, t("reviews")), l.reviewList.map((r) => el("div.review", {}, el("div.row", {}, el("span.star", { role: "img", "aria-label": `${r.rating} / 5` }, "★".repeat(r.rating)), el("b", {}, r.by), el("span.muted.small", {}, r.date)), r.text && el("p", { dir: "auto", lang: r.lang }, r.text)))),
@@ -280,6 +282,43 @@ async function detail(id, lid) {
   if (id === renderId && rest.length) similar.replaceChildren(el("h2", {}, t("similar")), el("div.grid", {}, rest.map(([x]) => card(x))));
 }
 
+/** A whole month at a glance: which days have room, from what price. Arrow keys move by day and week. */
+function monthPicker(open, chosen, guests, pick, l) {
+  const free = new Map(open.filter((d) => d.times.some((x) => x.free >= guests)).map((d) => [d.date, Math.min(...d.times.filter((x) => x.free >= guests).map((x) => unitPrice(l, d.date, x.time, guests).unit))]));
+  const first = today(), last = open.at(-1)?.date ?? first, short = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(/\.0$/, "")}M` : `${Math.round(n / 1000)}k`);
+  let shown = chosen.slice(0, 7);
+  const grid = el("div.mgrid", { role: "group" }), title = el("h2", { id: "mtitle", "aria-live": "polite" }), prev = el("button", { type: "button", "aria-label": t("prevMonth"), onclick: () => move(-1) }, "‹"), next = el("button", { type: "button", "aria-label": t("nextMonth"), onclick: () => move(1) }, "›");
+  const monthOf = (ym, k) => { const d = new Date(`${ym}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 7); };
+  function move(k) { shown = monthOf(shown, k); paint(); }
+  function paint(focus) {
+    title.textContent = fmt({ month: "long", year: "numeric" }).format(asDate(`${shown}-01`));
+    prev.disabled = shown <= first.slice(0, 7);
+    next.disabled = shown >= last.slice(0, 7);
+    const start = asDate(`${shown}-01`), lead = (start.getUTCDay() + 6) % 7, length = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
+    const week = Array.from({ length: 7 }, (_, i) => el("span.wd", { "aria-hidden": "true" }, fmt({ weekday: "narrow" }).format(new Date(Date.UTC(2024, 0, 1 + i)))));
+    const cells = Array.from({ length: lead }, () => el("span")).concat(Array.from({ length }, (_, i) => {
+      const d = `${shown}-${String(i + 1).padStart(2, "0")}`, price = free.get(d), on = price != null;
+      // The visible day and price stay part of the button's name; the full date and price are read along with them.
+      return el("button.mday" + (d === chosen ? ".on" : ""), { type: "button", dataset: { d }, disabled: !on, "aria-pressed": String(d === chosen), onclick: () => { pick(d); dlg.close(); } }, el("span.vh", {}, `${longDate(d)}: `), el("b", {}, String(i + 1)), on ? el("small", {}, short(price), el("span.vh", {}, ` (${t("fromPrice")} ${money(price)})`)) : el("span.vh", {}, ` ${t("soldOut")}`));
+    }));
+    grid.replaceChildren(...week, ...cells);
+    (grid.querySelector(`[data-d="${focus}"]:not(:disabled)`) ?? grid.querySelector(".mday.on:not(:disabled)") ?? grid.querySelector(".mday:not(:disabled)"))?.focus();
+  }
+  grid.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[e.key];
+    if (!step || !e.target.dataset.d) return;
+    e.preventDefault();
+    let d = e.target.dataset.d;
+    for (let i = 0; i < 62; i++) { d = addDays(d, document.dir === "rtl" && Math.abs(step) === 1 ? -step : step); if (d < first || d > last) return; if (free.has(d)) break; }
+    if (d.slice(0, 7) !== shown) { shown = d.slice(0, 7); paint(d); } else grid.querySelector(`[data-d="${d}"]`)?.focus();
+  });
+  const dlg = el("dialog.month", { "aria-labelledby": "mtitle" }, el("div.row.between.mhead", {}, prev, title, next), grid, el("div.row.mfoot", {}, el("span.small.muted", {}, `${t("fromPrice")} · ${t("perPerson")}`), el("button", { type: "button", onclick: () => dlg.close() }, t("close"))));
+  dlg.onclose = () => dlg.remove();
+  document.body.append(dlg);
+  dlg.showModal();
+  paint(chosen);
+}
+
 /** Full times a guest can wait for. Needs a mail server. */
 function waitBox(l, open, guests) {
   const full = cfg.mail ? open().flatMap((d) => d.times.filter((x) => x.free < guests()).map((x) => [d.date, x.time])).slice(0, 40) : [];
@@ -292,6 +331,16 @@ function waitBox(l, open, guests) {
     box.replaceChildren(el("div.note.ok", { role: "status" }, t("waitDone")));
   });
   const box = el("details.card.wait", {}, el("summary", {}, icon("bell", 20), t("waitTitle")), el("form.stack", { onsubmit: (e) => { e.preventDefault(); send({ currentTarget: e.submitter }); } }, el("p.small.muted", {}, t("waitText")), el("label", {}, t("date"), slot), el("label", {}, t("email"), email), el("button", { type: "submit" }, t("waitBtn"))));
+  return box;
+}
+/** The provider's photo, or their first letter. */
+const avatar = (name, file, big) => (file ? el("img.avatar" + (big ? ".big" : ""), { src: `/photos/${file}`, alt: "" }) : el("span.avatar", { "aria-hidden": "true" }, [...name][0].toUpperCase()));
+/** A question before booking. The answer comes by e-mail. */
+function askBox(l) {
+  const name = el("input", { required: true, maxlength: 80, autocomplete: "name", value: store.get("name") ?? "" }), email = el("input", { type: "email", required: true, maxlength: 120, autocomplete: "email", value: store.get("email") ?? "" }), text = el("textarea", { required: true, maxlength: 600, rows: 3 });
+  const box = el("details.card.wait", {}, el("summary", {}, icon("bell", 20), t("askHost")));
+  const send = run(async () => { await api(`/api/listings/${l.id}/question`, { name: name.value, email: email.value, text: text.value, lang }); store.set("name", name.value.trim()); store.set("email", email.value.trim()); box.replaceChildren(el("div.note.ok", { role: "status" }, t("askSent"))); });
+  box.append(el("form.stack", { onsubmit: (e) => { e.preventDefault(); send({ currentTarget: e.submitter }); } }, el("p.small.muted", {}, t("askText")), el("label", {}, t("yourQuestion"), text), el("div.fields", {}, el("label", {}, t("name"), name), el("label", {}, t("email"), email)), el("button", { type: "submit" }, t("send"))));
   return box;
 }
 /** A larger group or a private visit: the host answers with one price. Needs a mail server for the answer. */
@@ -367,7 +416,7 @@ function contactFields() {
 }
 
 function reportForm(l) {
-  const reason = el("select", {}, ["r_unsafe", "r_false", "r_offensive", "r_other"].map((r) => el("option", { value: r.slice(2) }, t(r)))), text = el("textarea", { maxlength: 600 });
+  const reason = el("select", {}, ["r_scam", "r_unsafe", "r_false", "r_offensive", "r_other"].map((r) => el("option", { value: r.slice(2) }, t(r)))), text = el("textarea", { maxlength: 600 });
   const d = el("dialog", { "aria-label": t("report") }, el("form.stack", { onsubmit: (e) => { e.preventDefault(); send({ currentTarget: e.submitter }); } }, el("h2", {}, t("report")), el("label", {}, t("report"), reason), el("label", {}, t("reportText"), text), el("div.row", {}, el("button", { type: "button", onclick: () => d.close() }, t("close")), el("button.primary", { type: "submit" }, t("send")))));
   const send = run(async () => { await api(`/api/listings/${l.id}/report`, { reason: reason.value, details: text.value.trim() || null }); d.close(); toast(t("reported")); });
   d.onclose = () => d.remove();
@@ -381,9 +430,11 @@ async function hostPage(id, hid) {
   if (id !== renderId) return;
   document.title = `${h.name} | SilkRoad`;
   const since = fmt({ month: "long", year: "numeric" }).format(asDate(`${h.since}-01`));
-  page(back(), el("div.who.big", {}, el("span.avatar", { "aria-hidden": "true" }, [...h.name][0].toUpperCase()), el("div.stack", { style: "gap:6px" }, el("h1", {}, h.name),
+  const story = h.bio && (h.bio_i18n?.[lang] ?? (lang === "uz" ? h.bio : null)), original = h.bio && !story;
+  page(back(), el("div.who.big", {}, avatar(h.name, h.avatar, true), el("div.stack", { style: "gap:6px" }, el("h1", {}, h.name),
     el("div.row", {}, el("span.muted", {}, cfg.providerTypes[h.type][lang]), verified(h), h.demo && el("span.badge", {}, t("sample"))),
-    el("ul.specs.small", {}, [h.reviews > 0 && [star(), `${h.rating} (${h.reviews})`], h.hosted > 0 && [icon("people", 18), `${h.hosted} ${t("hosted")}`], h.reply_hours && [icon("clock", 18), `${t("replies")} ${h.reply_hours} ${t("hour")}`], [icon("calendar", 18), `${t("hostSince")} ${since}`]].filter(Boolean).map((x) => el("li", {}, x))))),
+    el("ul.specs.small", {}, [h.reviews > 0 && [star(), `${h.rating} (${h.reviews})`], h.hosted > 0 && [icon("people", 18), `${h.hosted} ${t("hosted")}`], h.reply_hours && [icon("clock", 18), `${t("replies")} ${h.reply_hours} ${t("hour")}`], [icon("calendar", 18), `${t("hostSince")} ${since}`], h.languages?.length > 0 && [icon("globe", 18), `${t("speaks")}: ${h.languages.map((g) => cfg.langNames[g]).join(", ")}`]].filter(Boolean).map((x) => el("li", {}, x))))),
+    h.bio && el("section.card.story", {}, el("h2", {}, t("aboutHost")), el("p", { dir: "auto", lang: original ? "uz" : lang }, story ?? h.bio), original && el("p.small.muted", {}, t("originalUz"))),
     el("div.grid", {}, h.listings.map((l) => card(l, "h2.sm"))));
 }
 
@@ -510,7 +561,7 @@ async function bookingView(id, token) {
         (b.status === "pending" || b.can_revive) && b.due_uzs > 0 && cfg.payMethods.length > 0 && el("fieldset.pay", {}, el("legend", {}, t("payWith")), cfg.payMethods.map((method, n) => el("button" + (n ? "" : ".primary") + ".wide", { type: "button", onclick: run(async () => {
           const r = await api(`/api/bookings/${b.token}/pay`, { method });
           if (r.url) location.href = r.url; else await load(true);
-        }) }, PAY_NAME[method] ? [icon("wallet", 20), PAY_NAME[method]] : t("pay"))), cfg.payMethods.some((m) => PAY_NAME[m]) && el("p.small.muted.row", {}, icon("shield", 18), t("paySafe"))),
+        }) }, PAY_NAME[method] ? [icon("wallet", 20), PAY_NAME[method]] : t("pay"))), cfg.payMethods.some((m) => PAY_NAME[m]) && el("p.small.muted.row", {}, icon("shield", 18), t("paySafe")), el("p.note.warn.small", { role: "note" }, t("payHere"))),
         el("div.row", {},
           chatOpen && el("a.btn", { href: `/api/bookings/${b.token}/calendar.ics` }, icon("calendar", 20), t("calendar")),
           b.payment?.paid_at && link({ b: b.token, receipt: 1 }, "a.btn", {}, icon("wallet", 20), t("receipt")),
@@ -528,9 +579,12 @@ async function bookingView(id, token) {
         ["paid", "confirmed"].includes(b.status) && meetCard(b),
         chatOpen && el("section.card", {}, el("h2", {}, t("ask")),
           b.messages.length > 0 && el("div.chat", { role: "log" }, b.messages.map((m) => { const mine = m.sender === "guest"; return el("div.msg" + (mine ? ".me" : ""), { dir: "auto" }, mine ? m.original : m.translated,
-            !mine && m.engine === "untranslated" ? el("small", {}, t("untranslated")) : !mine && m.original !== m.translated && el("small", {}, m.original)); })),
+            !mine && m.engine === "untranslated" ? el("small", {}, t("untranslated")) : !mine && m.original !== m.translated && el("small", {}, m.original),
+            m.flags?.length > 0 && el("small.warn", { role: "note" }, icon("shield", 14), " ", t(!mine && m.flags.includes("offsite") ? "msgWarn" : "msgHidden"))); })),
           el("div.chips", {}, Object.keys(cfg.phrases).filter((k) => k[0] === "q").map((k) => el("button", { type: "button", onclick: send(() => ({ code: k })) }, cfg.phrases[k][b.lang]))),
-          el("form.compose", { onsubmit: (e) => { e.preventDefault(); send(() => ({ text: draft.value }))({ currentTarget: e.submitter }); } }, draft, el("button.primary", { type: "submit" }, t("send"))))),
+          el("form.compose", { onsubmit: (e) => { e.preventDefault(); send(() => ({ text: draft.value }))({ currentTarget: e.submitter }); } }, draft, el("button.primary", { type: "submit" }, t("send"))),
+          el("p.small.muted.row", {}, icon("shield", 16), t("safety"))),
+        ["pending", "paid", "confirmed"].includes(b.status) && el("div", {}, el("button.ghost.mini.text", { type: "button", onclick: () => scamForm(b) }, icon("flag", 18), t("reportScam")))),
     ));
     if (focused) draft.focus();
     app.querySelector(".chat")?.scrollTo(0, 1e6);
@@ -542,7 +596,34 @@ async function bookingView(id, token) {
 }
 
 // ---- my bookings and saved --------------------------------------------------------------------
+/** Bookings follow a guest who signed in with an e-mail code; otherwise this device remembers them. */
+function guestBox(again) {
+  const err = el("p.formerr", { role: "alert", hidden: true }), email = el("input", { type: "email", required: true, maxlength: 120, autocomplete: "email", "aria-label": t("email"), value: store.get("email") ?? "" });
+  const box = el("section.card.guestin", {}, el("div.stack", { style: "gap:4px" }, el("h2", {}, t("guestSignTitle")), el("p.muted", {}, t("guestSignText"))));
+  const form = el("form.compose", { onsubmit: run(async (e) => {
+    e.preventDefault();
+    await api("/api/guest/code", { email: email.value, lang });
+    const code = el("input.code", { required: true, inputmode: "numeric", autocomplete: "one-time-code", maxlength: 6, pattern: "[0-9]{6}", "aria-label": t("codeLabel"), oninput: () => { code.value = code.value.replace(/\D/g, "").slice(0, 6); if (code.value.length === 6) f2.requestSubmit(); } });
+    const f2 = el("form.stack", { onsubmit: async (ev) => { ev.preventDefault(); try { await api("/api/guest/in", { email: email.value, code: code.value }); store.set("guestIn", "1"); store.set("email", email.value.trim()); again(); } catch { err.hidden = false; err.textContent = t("codeBad"); code.select(); } } },
+      el("p", {}, `${t("codeSentTo")} `, el("b", {}, email.value.trim())), el("label", {}, t("codeLabel"), code), err, el("button.primary", { type: "submit" }, t("send")));
+    box.replaceChildren(box.firstChild, f2);
+    code.focus();
+  }) }, email, el("button.primary", { type: "submit" }, t("send")));
+  box.append(form);
+  return box;
+}
+
 async function mine(id) {
+  // A signed-in guest's bookings join the ones this device knows; saved offers are merged both ways.
+  const me = store.get("guestIn") ? await api("/api/guest").catch((e) => { if (e.status === 401) store.set("guestIn", null); return null; }) : null;
+  if (me) {
+    store.set("bookings", JSON.stringify([...new Set([...store.json("bookings", []), ...me.bookings])].slice(0, 60)));
+    store.set("trips", JSON.stringify([...new Set([...store.json("trips", []), ...me.trips])].slice(0, 20)));
+    const local = [...favs].filter((x) => !me.saved.includes(x));
+    const all = local.length ? (await api("/api/guest/saved", { add: local }).catch(() => ({ saved: me.saved }))).saved : me.saved;
+    for (const x of all) favs.add(x);
+    store.set("saved", JSON.stringify([...favs].slice(-100)));
+  }
   const trips = (await Promise.all(store.json("trips", []).map((x) => api(`/api/trips/${encodeURIComponent(x)}`).catch(() => null)))).filter((x) => x?.bookings.length);
   const tokens = store.json("bookings", []);
   const found = (await Promise.all(tokens.map((x) => api(`/api/bookings/${encodeURIComponent(x)}`).catch(() => null)))).filter(Boolean);
@@ -550,12 +631,17 @@ async function mine(id) {
   page(el("h1", {}, t("myBookings")), trips.length > 0 && el("div.grid", {}, trips.map((x) => link({ trip: x.token }, "a.card.triplink", {}, icon("route", 26), el("b", {}, t("tripMine")), el("span.muted.small", {}, `${longDate(x.bookings[0].date)} · ${x.bookings.length} × ${t("ticket")}`), x.waiting > 0 && el("span.badge.warn", {}, `${x.waiting} ${t("tripLeft")}`)))), found.length
     ? el("div.grid", {}, found.map((b) => el("article.tile-l", {}, link({ b: b.token }, "a", {}, el("div.art", {}, visual({ ...b, id: b.listing_id }), el("span.badge" + ({ confirmed: ".ok", pending: ".warn", declined: ".bad", expired: ".bad", cancelled: ".bad" }[b.status] ?? ""), {}, t(b.status))),
       el("div.stack", { style: "gap:4px" }, el("h2.sm", {}, b.i18n[lang].title), el("div.meta", {}, `${longDate(b.date)}, ${b.time}`), ["paid", "confirmed"].includes(b.status) && b.date >= today() && el("span.soon", {}, el("i"), inDays(b.date)), el("span.price", {}, money(b.total_uzs)))))))
-    : el("div.card.empty", {}, plate("bron", "bread"), el("p", {}, t("noBookings")), link({}, "a.btn.primary", {}, t("explore"))), cfg.mail && findForm());
+    : el("div.card.empty", {}, plate("bron", "bread"), el("p", {}, t("noBookings")), link({}, "a.btn.primary", {}, t("explore"))),
+    me ? el("p.row.small", {}, icon("user", 18), `${t("signedInAs")} ${me.email}`, el("button.ghost.mini.text", { onclick: run(async () => { await api("/api/guest/out", {}); store.set("guestIn", null); render(); }) }, t("signOut"))) : cfg.mail && guestBox(() => render()));
 }
-function findForm() {
-  const email = el("input", { type: "email", required: true, maxlength: 120, autocomplete: "email", value: store.get("email") ?? "" });
-  const send = run(async () => { await api("/api/find", { email: email.value, lang }); toast(t("findSent")); });
-  return el("form.card", { style: "max-width:560px", onsubmit: (e) => { e.preventDefault(); send({ currentTarget: e.submitter }); } }, el("h2", {}, t("findTitle")), el("p.muted", {}, t("findText")), el("label", {}, t("email"), email), el("button", { type: "submit" }, t("send")));
+/** "Someone asked me to pay outside the platform": the administrator sees the booking and its messages. */
+function scamForm(b) {
+  const text = el("textarea", { maxlength: 600, dir: "auto" });
+  const send = run(async () => { await api(`/api/bookings/${b.token}/report`, { details: text.value.trim() || null }); d.close(); toast(t("reported")); });
+  const d = el("dialog", { "aria-label": t("reportScam") }, el("form.stack", { onsubmit: (e) => { e.preventDefault(); send({ currentTarget: e.submitter }); } }, el("h2", {}, t("reportScam")), el("p", {}, t("payHere")), el("label", {}, t("reportText"), text), el("div.row", {}, el("button", { type: "button", onclick: () => d.close() }, t("close")), el("button.primary", { type: "submit" }, t("send")))));
+  d.onclose = () => d.remove();
+  document.body.append(d);
+  d.showModal();
 }
 async function saved(id) {
   const all = (await api("/api/listings?log=0")).filter((l) => isFav(l.id));

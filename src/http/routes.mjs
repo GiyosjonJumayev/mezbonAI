@@ -23,7 +23,7 @@ function sniffImage(b) {
   return null;
 }
 
-export function createRoutes({ core, payments, admin, metrics, partners, stage, resellers, promos, config, db, push, mail, rates, photos }) {
+export function createRoutes({ core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, promos, config, db, push, mail, rates, photos }) {
   mkdirSync(photos, { recursive: true });
   const limitAi = limiter(20, 60e3), limitSignup = limiter(10, 10 * 60e3), limitLogin = limiter(20, 10 * 60e3), limitTicket = limiter(60, 60e3), limitAdmin = limiter(5, 15 * 60e3), limitReport = limiter(5, 3600e3), limitLetter = limiter(6, 3600e3), limitStage = limiter(10, 3600e3), limitPay = limiter(20, 60e3), limitMail = limiter(5, 10 * 60e3), limitAddress = limiter(3, 3600e3), limitBook = limiter(20, 10 * 60e3), limitTrip = limiter(5, 10 * 60e3);
   const limitCode = limiter(10, 3600e3), limitPromo = limiter(15, 10 * 60e3), newSearch = counter(1, 10 * 60e3); // one visitor repeating a search is one signal of demand
@@ -65,6 +65,19 @@ export function createRoutes({ core, payments, admin, metrics, partners, stage, 
     "POST /api/voucher/check": ({ body, ip }) => { limitPromo(ip); return core.checkVoucher(body.code); },
     "POST /api/bookings/:id/telegram": async ({ id }) => { if (!config.telegramToken || !config.telegramBot) throw fail(404, "Topilmadi", "notfound"); return { url: `https://t.me/${config.telegramBot}?start=g_${await core.telegramCode(id)}` }; },
     "GET /api/panel/report": ({ q }) => metrics.regionReport(q.get("region"), Number(q.get("days")) || 90),
+    "POST /api/listings/:id/question": ({ id, body, ip }) => { limitMail(ip); if (typeof body.email === "string") limitAddress(`q|${body.email.trim().toLowerCase()}`); return core.askQuestion(id, body); },
+    // Guests: a code by e-mail, then their bookings and saved offers follow them to any device.
+    "POST /api/guest/code": async ({ body, ip }) => {
+      limitMail(ip);
+      if (typeof body.email === "string") limitAddress(`g|${body.email.trim().toLowerCase()}`);
+      const c = await core.guestCode(body.email);
+      if (c) { const g = LANGS.includes(body.lang) ? body.lang : "en"; await mail.queue(c.email, `SilkRoad: ${c.code}`, { title: UI.myBookings[g], lines: [`${UI.codeLabel[g]}: ${c.code}`, UI.guestCodeText[g]] }, g); }
+      return { ok: true };
+    },
+    "POST /api/guest/in": async ({ body, ip, guest }) => { limitLogin(ip); if (typeof body.email === "string") limitCode(`gc|${body.email.trim().toLowerCase()}`); const s = await core.guestSignIn(body.email, body.code); guest.set(s.token, s.maxAge); return { email: s.email }; },
+    "GET /api/guest": async ({ guest }) => core.guestHome(await core.guestBy(guest.token)),
+    "POST /api/guest/saved": async ({ body, guest }) => ({ saved: await core.guestSave(await core.guestBy(guest.token), body) }),
+    "POST /api/guest/out": async ({ guest }) => { await core.guestSignOut(guest.token); guest.set("", 0); return { ok: true }; },
     "POST /api/waitlist/:id/leave": ({ id }) => core.leaveWaitlist(id),
     "GET /api/listings/:id": async ({ id, q, ip }) => {
       const l = await core.listing(id);
@@ -112,6 +125,8 @@ export function createRoutes({ core, payments, admin, metrics, partners, stage, 
     "POST /api/bookings/:id/reschedule": ({ id, body }) => core.reschedule(id, body),
     "POST /api/bookings/:id/review": ({ id, body }) => core.review(id, body),
     "POST /api/bookings/:id/messages": ({ id, body, ip }) => { limitAi(ip); return core.message("guest", id, body); },
+    /** "The host asked me to pay outside the platform": goes to the administrator with the booking's messages. */
+    "POST /api/bookings/:id/report": ({ id, body, ip }) => { limitReport(ip); return core.reportBooking("guest", id, body); },
     "POST /api/push/guest/:id": async ({ id, body }) => push[body.off ? "unsubscribe" : "subscribe"]("guest", await core.bookingId(id), body.off ?? body.subscription),
   };
 
@@ -163,6 +178,20 @@ export function createRoutes({ core, payments, admin, metrics, partners, stage, 
     },
     "POST /api/auth/passkey/options": ({ ip }) => { limitLogin(ip); return core.passkeyLoginOptions(); },
     "POST /api/auth/passkey": ({ body, ip, label, session }) => { limitLogin(ip); return signedIn(session, core.passkeyLogin(body, label)); },
+    // Confirming again before a sensitive change: a passkey of this account, a code to its confirmed e-mail, or the backup key.
+    "GET /api/host/reauth": ({ key }) => core.reauthWays(key),
+    "POST /api/host/reauth/options": ({ key, ip }) => { limitLogin(ip); return core.reauthOptions(key); },
+    "POST /api/host/reauth/passkey": ({ key, body, ip }) => { limitLogin(ip); return core.reauthPasskey(key, body); },
+    "POST /api/host/reauth/email": async ({ key, ip }) => {
+      limitMail(ip);
+      const h = await core.authHost(key);
+      limitAddress(`reauth|${h.id}`);
+      const { email, code } = await core.reauthCode(key);
+      await mail.queue(email, `SilkRoad: tasdiqlash kodi ${code}`, { title: "O‘zingizni tasdiqlang", lines: [`Tasdiqlash kodi: ${code}`, "Kod 10 daqiqa amal qiladi. U bank hisobi, email, telefon yoki passkey’ni o‘zgartirish uchun so‘raldi.", "Siz so‘ramagan bo‘lsangiz, kodni hech kimga bermang va passkey bilan kirib «Hammasidan chiqish» tugmasini bosing."] });
+      return { ok: true, sent: mail.on };
+    },
+    "POST /api/host/reauth/code": async ({ key, body, ip }) => { limitLogin(ip); limitCode(`reauth|${(await core.authHost(key)).id}`); return core.reauthWithCode(key, body.code); },
+    "POST /api/host/reauth/key": ({ key, body, ip }) => { limitLogin(ip); return core.reauthWithKey(key, String(body.key ?? "").trim().replace(/^.*#kirish=/, "")); },
     "POST /api/host/passkeys/options": ({ key }) => core.passkeyRegisterOptions(key),
     "POST /api/host/passkeys": ({ key, body }) => core.passkeyRegister(key, body),
     "POST /api/host/passkeys/remove": ({ key, body }) => core.passkeyRemove(key, body.id),
@@ -191,6 +220,7 @@ export function createRoutes({ core, payments, admin, metrics, partners, stage, 
     "POST /api/push/host": async ({ key, body }) => push[body.off ? "unsubscribe" : "subscribe"]("host", (await core.authHost(key)).id, body.off ?? body.subscription),
     "POST /api/host/bookings/:id/accept": ({ key, id }) => core.decide(key, id, true),
     "POST /api/host/bookings/:id/decline": ({ key, id }) => core.decide(key, id, false),
+    "POST /api/host/bookings/:id/report": ({ key, id, body, ip }) => { limitReport(ip); return core.reportBooking("host", key, { ...body, booking_id: id }); },
     "POST /api/host/bookings/:id/messages": ({ key, id, body, ip }) => { limitAi(ip); return core.message("host", key, { ...body, booking_id: id }); },
     "GET /api/host/listings/:id/calendar": ({ key, id, q }) => core.slotCalendar(key, id, q.get("from"), Number(q.get("days")) || 14),
     "POST /api/host/listings/:id/slot": ({ key, id, body }) => core.setSlot(key, id, body),
@@ -206,6 +236,20 @@ export function createRoutes({ core, payments, admin, metrics, partners, stage, 
     "POST /api/host/requests/:id": ({ key, id, body }) => core.answerGroup(key, id, body),
     "POST /api/host/listings/:id/boost": ({ key, id, body, ip }) => { limitPay(ip); return payments.startBoost(key, id, body.method); },
     "POST /api/host/bank": ({ key, body }) => core.setBank(key, body),
+    "GET /api/host/questions": ({ key }) => core.questions(key),
+    "POST /api/host/questions/:id": ({ key, id, body }) => core.answerQuestion(key, id, body.text),
+    "POST /api/host/profile": ({ key, body }) => core.setProfile(key, body),
+    "POST /api/host/avatar": async ({ key, body }) => {
+      await core.authHost(key);
+      const buf = Buffer.from(String(body.data ?? ""), "base64"), ext = sniffImage(buf);
+      if (!ext) throw fail(400, "Faqat JPG, PNG yoki WebP rasm");
+      if (buf.length > 3e6) throw fail(400, "Rasm juda katta");
+      const name = randomBytes(8).toString("hex") + ext;
+      await writeFile(path.join(photos, name), buf);
+      const { old } = await core.setAvatar(key, name);
+      await dropPhoto(old);
+      return { avatar: name };
+    },
     "POST /api/host/plans/:id/pay": ({ key, id, body, ip }) => { limitPay(ip); return payments.startPlan(key, id, body.method); },
     "POST /api/host/plans/refresh": async ({ key, ip }) => { limitPay(ip); await payments.refresh("plan", (await core.authHost(key)).id); return core.plans(key); },
   };
@@ -213,7 +257,7 @@ export function createRoutes({ core, payments, admin, metrics, partners, stage, 
   // Everything below needs an administrator session; `admin: true` is checked before the handler runs.
   const adminOnly = {
     "GET /api/admin": () => admin.overview(),
-    "GET /api/admin/payouts": () => payments.payoutList(),
+    "GET /api/admin/payouts": () => payments.payoutList({ held: true }),
     "POST /api/admin/payouts": async ({ body }) => { // recorded after the bank carried out the list
       if (!Array.isArray(body.items) || !body.items.length || typeof body.reference !== "string") throw fail(400, "Ro‘yxat va bank hujjati raqami kerak");
       await db.tx(async () => { for (const x of body.items.slice(0, 1000)) await payments.recordPayout(x.id, x.amount_uzs, body.reference); }); // all or nothing, like the bank list
@@ -229,6 +273,17 @@ export function createRoutes({ core, payments, admin, metrics, partners, stage, 
     "POST /api/admin/partners/:id": ({ id, body }) => partners.setPartner(id, body),
     "GET /api/admin/metrics": ({ q }) => metrics.investor({ days: Number(q.get("days")) || 90, sample: q.get("sample") === "1" }),
     "GET /api/admin/hosts": ({ q }) => admin.hosts(q.get("q") ?? ""),
+    // The dashboard: numbers by period, activity, region and provider; money; the verification queue; activities.
+    "GET /api/admin/stats": ({ q }) => stats.dashboard({ period: q.get("period") ?? "day", category: q.get("category") || null, region: q.get("region") || null, host: q.get("host") || null, sample: q.get("sample") === "1" }),
+    "GET /api/admin/revenue": ({ q }) => stats.revenue({ period: q.get("period") ?? "month", sample: q.get("sample") === "1" }),
+    "GET /api/admin/verify": ({ q }) => desk.verifyQueue(q.get("state") ?? "waiting"),
+    "POST /api/admin/verify": ({ body }) => desk.verifyMany(body.ids, body.on !== false),
+    "GET /api/admin/auto-verify": () => desk.autoVerifySettings(),
+    "POST /api/admin/auto-verify": ({ body }) => desk.setAutoVerify(body),
+    "GET /api/admin/categories": () => desk.categories(),
+    "POST /api/admin/categories": ({ body }) => desk.saveCategory(body.key, body, true),
+    "POST /api/admin/categories/:id": ({ id, body }) => desk.saveCategory(id, body),
+    "POST /api/admin/categories/:id/remove": ({ id }) => desk.removeCategory(id),
     "POST /api/admin/hosts/:id/verify": ({ id, body }) => admin.verifyHost(id, body.on),
     "POST /api/admin/hosts/:id/suspend": ({ id, body }) => admin.suspendHost(id, body.on),
     "POST /api/admin/hosts/:id/recovery": ({ id }) => admin.recoveryLink(id),

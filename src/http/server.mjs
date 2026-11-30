@@ -18,7 +18,7 @@ export function createHttp(app) {
   const octo = createOctoApi(app), routes = createRoutes({ ...app, photos }), seo = createSeo(app), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
   const streams = new Map(); // host id → Set of open event streams
   const limitWrite = limiter(90, 60e3), limitPayCallback = limiter(1200, 60e3), limitRead = limiter(600, 60e3);
-  const SESSION = config.https ? "__Host-sr" : "sr", ADMIN = config.https ? "__Host-sra" : "sra";
+  const SESSION = config.https ? "__Host-sr" : "sr", ADMIN = config.https ? "__Host-sra" : "sra", GUEST = config.https ? "__Host-srg" : "srg";
 
   const server = http.createServer(async (req, res) => {
     secureHeaders(res, config);
@@ -47,7 +47,7 @@ export function createHttp(app) {
       }
 
       const jar = cookies(req), key = req.headers["x-host-key"] ?? jar[SESSION];
-      if (req.method === "POST") checkOrigin(req, config, Boolean(jar[SESSION] || jar[ADMIN]));
+      if (req.method === "POST") checkOrigin(req, config, Boolean(jar[SESSION] || jar[ADMIN] || jar[GUEST]));
       const setCookie = (c) => res.setHeader("Set-Cookie", [...[res.getHeader("Set-Cookie") ?? []].flat(), c]);
       const session = { token: jar[SESSION], set: (v, age) => setCookie(cookie(SESSION, v, age, config.https)) };
       const adminSession = { twoStep: admins.twoStep, open: (k, c) => setCookie(cookie(ADMIN, admins.open(k, c), admins.maxAge, config.https)), close: () => setCookie(cookie(ADMIN, "", 0, config.https)) };
@@ -103,7 +103,7 @@ export function createHttp(app) {
             limitWrite(ip);
             body = await readJson(req, pathname.endsWith("/photo") ? 4e6 : 20e3);
           } else limitRead(ip);
-          return json(200, await r.fn({ id: m[1], q: url.searchParams, body, key, ip, label: device(req.headers["user-agent"]), session, adminSession }));
+          return json(200, await r.fn({ id: m[1], q: url.searchParams, body, key, ip, label: device(req.headers["user-agent"]), session, adminSession, guest: { token: jar[GUEST], set: (v, age) => setCookie(cookie(GUEST, v, age, config.https)) } }));
         }
         throw fail(404, "Topilmadi", "notfound");
       }

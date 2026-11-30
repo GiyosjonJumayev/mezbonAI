@@ -21,8 +21,9 @@ export const mapLink = (b) => (b.lat == null ? null : `https://www.google.com/ma
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 /** Plain text and simple HTML from the same lines. */
 export function render({ title, lines, button }, lang) {
-  const text = [title, "", ...lines, ...(button ? ["", button.text, button.url] : []), "", "SilkRoad Experience OS"].join("\n");
-  const html = `<!doctype html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><body style="margin:0;padding:24px;background:#f4f8f9;font-family:Segoe UI,Arial,sans-serif;color:#0c1f33"><div style="max-width:560px;margin:auto;background:#fff;border-radius:16px;padding:28px"><h1 style="font-size:20px;margin:0 0 16px">${esc(title)}</h1>${lines.map((l) => `<p style="margin:0 0 10px;line-height:1.5">${esc(l)}</p>`).join("")}${button ? `<p style="margin:22px 0 0"><a href="${esc(button.url)}" style="background:#1746a2;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;display:inline-block">${esc(button.text)}</a></p>` : ""}<p style="margin:26px 0 0;color:#4a6074;font-size:13px">SilkRoad Experience OS</p></div></body></html>`;
+  const safety = UI.safety[lang] ?? UI.safety.en; // every message ends with how to tell us from a scammer
+  const text = [title, "", ...lines, ...(button ? ["", button.text, button.url] : []), "", safety, "", "SilkRoad Experience OS"].join("\n");
+  const html = `<!doctype html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><body style="margin:0;padding:24px;background:#f4f8f9;font-family:Segoe UI,Arial,sans-serif;color:#0c1f33"><div style="max-width:560px;margin:auto;background:#fff;border-radius:16px;padding:28px"><h1 style="font-size:20px;margin:0 0 16px">${esc(title)}</h1>${lines.map((l) => `<p style="margin:0 0 10px;line-height:1.5">${esc(l)}</p>`).join("")}${button ? `<p style="margin:22px 0 0"><a href="${esc(button.url)}" style="background:#1746a2;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;display:inline-block">${esc(button.text)}</a></p>` : ""}<p style="margin:26px 0 0;padding:12px;border-radius:10px;background:#fff6e5;color:#5a4200;font-size:13px;line-height:1.5">${esc(safety)}</p><p style="margin:16px 0 0;color:#4a6074;font-size:13px">SilkRoad Experience OS</p></div></body></html>`;
   return { text, html };
 }
 
@@ -65,6 +66,11 @@ export function createMail({ db, config, transport = config.mail && nodemailer.c
     voucher(v) {
       const lang = LANGS.includes(v.lang) ? v.lang : "en", t = (k) => UI[k][lang];
       return queue(v.buyer_email, t("giftReady"), { title: t("giftReady"), lines: [`${t("giftCode")}: ${v.code}`, `${t("total")}: ${uzs(v.amount_uzs, lang)}`, ...(v.recipient ? [`${t("giftFor")}: ${v.recipient}`] : []), `${t("giftValid")}: ${longDate(v.valid_until, lang)}`], button: { text: t("giftOpen"), url: `${config.publicUrl}/?giftcard=${v.token}&lang=${lang}` } }, lang);
+    },
+    /** The provider answered a question asked before booking. */
+    answer(q) {
+      const lang = LANGS.includes(q.lang) ? q.lang : "en", t = (k) => UI[k][lang], title = q.i18n[lang]?.title ?? q.i18n.en.title;
+      return queue(q.email, `${title}: ${t("answerTitle")}`, { title: t("answerTitle"), lines: [title, `${t("yourQuestion")}: ${q.text}`, `${q.host_name}: ${q.answer_translated}`], button: { text: t("book"), url: `${config.publicUrl}/?l=${q.listing_id}&lang=${lang}` } }, lang);
     },
     /** For a guest who brought a friend. */
     reward(to, code, lg) {

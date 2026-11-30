@@ -7,6 +7,7 @@ import { cleanEmail, cleanPhone } from "./mail.mjs";
 import { hostListing } from "./catalog.mjs";
 import { effectivePlan, split } from "./plans.mjs";
 import { extrasCost, unitPrice } from "./pricing.mjs";
+import { cleanName, scan } from "./trust.mjs";
 
 export const HOLD_MIN = 30;
 export const CANCEL_HOURS = 24;
@@ -36,7 +37,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
     if (!b) throw notFound("Bron topilmadi");
     return b;
   }
-  const MSG = "sender, original, lang, translated, translated_lang, engine, created_at";
+  const MSG = "sender, original, lang, translated, translated_lang, engine, flags, created_at";
   const msgs = (bid) => db.all(`SELECT ${MSG} FROM messages WHERE booking_id=? ORDER BY id`, bid);
   const isExpired = (b) => b.status === "pending" && b.expires_at <= new Date().toISOString();
   const canCancel = (b) => (b.status === "pending" ? !isExpired(b) : ["paid", "confirmed"].includes(b.status) && !b.checked_in_at && startsAt(b.date, b.time) - Date.now() >= CANCEL_HOURS * 3600e3);
@@ -54,8 +55,9 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
       const rows = await db.all(`SELECT b.id, b.date, b.time, b.guests, b.guest_name, b.lang, b.channel, b.status, b.host_uzs, b.total_uzs, b.extras, b.created_at, b.checked_in_at, b.moved_at, b.decide_by, CASE WHEN b.status IN ('paid','confirmed') THEN b.guest_phone END guest_phone, l.i18n->'uz'->>'title' title, l.id listing_id
         FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE l.host_id=? AND b.status<>'pending' AND NOT (b.status='cancelled' AND b.expires_at IS NOT NULL)
         ORDER BY b.status='paid' DESC, (b.date >= ?) DESC, b.date, b.time LIMIT 100`, h.id, today());
-      const sums = await db.one(`SELECT COALESCE(SUM(b.host_uzs) FILTER (WHERE b.status='confirmed'),0) earned, COALESCE(SUM(b.guests) FILTER (WHERE b.status='confirmed'),0) guests, COUNT(*) FILTER (WHERE b.status='paid') waiting
-        FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE l.host_id=?`, h.id);
+      const sums = await db.one(`SELECT COALESCE(SUM(b.host_uzs) FILTER (WHERE b.status='confirmed'),0) earned, COALESCE(SUM(b.guests) FILTER (WHERE b.status='confirmed'),0) guests, COUNT(*) FILTER (WHERE b.status='paid') waiting,
+          (SELECT COUNT(*) FROM questions q JOIN listings ql ON ql.id=q.listing_id WHERE ql.host_id=? AND q.answered_at IS NULL AND q.created_at > now() - interval '60 days') questions
+        FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE l.host_id=?`, h.id, h.id);
       const talk = new Map();
       for (const { booking_id, ...m } of await db.all(`SELECT booking_id, ${MSG} FROM messages WHERE booking_id = ANY(?::text[]) ORDER BY id`, rows.map((b) => b.id))) talk.set(booking_id, [...(talk.get(booking_id) ?? []), m]);
       const d = today();
@@ -71,7 +73,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
       const l = await catalog.published(p.listing_id), { date } = p, time = String(p.time ?? "");
       availability.check(l, date, time);
       const guests = int(p.guests, "Mehmonlar soni", 1, via.quote ? 300 : 100);
-      const name = str(p.guest_name, "Ism", 80), email = cleanEmail(p.email), phone = cleanPhone(p.phone);
+      const name = cleanName(p.guest_name, "Ism", 80), email = cleanEmail(p.email), phone = cleanPhone(p.phone);
       const hotel = await catalog.hotel(p.hotel_code);
       const channel = via.reseller ? "partner" : p.source === "ai" ? "ai" : hotel ? "hotel" : p.source === "widget" ? "widget" : "web";
       const b = { id: id("b_"), token: secret() };
@@ -161,7 +163,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
       const b = await guestOwn(token);
       const twice = () => fail(409, "Baho tashrifdan keyin bir marta qo‘yiladi", "review");
       if (!canReview(b)) throw twice();
-      const rating = int(p.rating, "Baho", 1, 5), text = p.text ? str(p.text, "Izoh", 600) : null;
+      const rating = int(p.rating, "Baho", 1, 5), text = p.text ? scan(str(p.text, "Izoh", 600)).text : null; // a public review cannot carry a way to pay or reach anyone
       const r = await db.run("INSERT INTO reviews (booking_id,listing_id,rating,text,lang) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING", b.id, b.listing_id, rating, text, b.lang);
       if (!r.changes) throw twice();
       events.emit("listing", { listing: b.listing_id });
@@ -201,12 +203,31 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
       if (!b || (hostId && b.host_id !== hostId)) throw notFound("Bron topilmadi");
       if (!["paid", "confirmed"].includes(b.status)) throw fail(409, "Yozishma to‘lovdan keyin ochiladi", "state");
       const [from, to] = sender === "guest" ? [b.lang, "uz"] : ["uz", b.lang];
-      const t = await translate({ text: p.code ? null : str(p.text, "Xabar", 1000), code: p.code, from, to });
+      // Card and account numbers, links, e-mails and handles never pass; a phone only once the visit is confirmed, when the platform shares it anyway.
+      // What is hidden is hidden before translation, so neither language nor a notification can carry it.
+      const said = p.code ? null : scan(str(p.text, "Xabar", 1000), { keep: b.status === "confirmed" ? ["phone"] : [] });
+      const t = await translate({ text: said?.text ?? null, code: p.code, from, to });
       if (!t.original) throw bad("Xabar kerak");
-      await db.run("INSERT INTO messages (booking_id,sender,original,lang,translated,translated_lang,engine) VALUES (?,?,?,?,?,?,?)", b.id, sender, t.original, from, t.translated, to, t.engine);
+      const flags = [...(said?.found ?? [])].filter((k) => !(k === "phone" && b.status === "confirmed"));
+      await db.run("INSERT INTO messages (booking_id,sender,original,lang,translated,translated_lang,engine,flags) VALUES (?,?,?,?,?,?,?,?)", b.id, sender, t.original, from, t.translated, to, t.engine, flags);
+      if (flags.length) events.emit("flagged", { booking: b.id, sender, flags });
       if (sender === "guest") toHost(b, "message");
       else toGuest(b, "message", t.translated);
       return msgs(b.id);
+    },
+
+    /**
+     * A guest or a provider tells the platform the other side tried to deceive them, e.g. asked to pay outside it.
+     * The administrator sees the booking and its messages. One open report per side and booking.
+     */
+    async reportBooking(sender, auth, p = {}) {
+      const hostId = sender === "host" ? (await accounts.authHost(auth)).id : null;
+      const b = sender === "guest" ? await guestOwn(auth) : await byId(p.booking_id);
+      if (!b || (hostId && b.host_id !== hostId)) throw notFound("Bron topilmadi");
+      const details = p.details ? str(p.details, "Izoh", 600) : null;
+      await db.run("INSERT INTO reports (listing_id,reason,details,booking_id,reporter) VALUES (?,'scam',?,?,?) ON CONFLICT (booking_id, reporter) WHERE booking_id IS NOT NULL AND resolved_at IS NULL DO NOTHING", b.listing_id, details, b.id, sender);
+      events.emit("flagged", { booking: b.id, sender, flags: ["report"] });
+      return { ok: true };
     },
 
     /** Confirmed visits starting within 24 hours that nobody was reminded of yet. Each is returned once. */

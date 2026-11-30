@@ -1,4 +1,5 @@
-// Administration console. The session is an HttpOnly cookie that ends after eight hours.
+// Administration: the operations tab of the console (refunds, reports, payouts, codes, partners, audit) and the sign-in door.
+// The session is an HttpOnly cookie that ends after eight hours. dashboard.js is the page's entry point.
 import { PAY_NAME, act, api, ask, copy, el, som, toast } from "/common.js";
 import { icon } from "/art.js";
 import { themePicker } from "/pwa.js";
@@ -10,28 +11,32 @@ const theme = themePicker({ theme: "Mavzu", auto: "Avtomatik", light: "Yorug‘"
 const KIND = { plan: "Tarif", trip: "Sayohat", boost: "Reklama" };
 const PROVIDER = { ...PAY_NAME, octo: "Octo", click: "Click", test: "Sinov", credit: "Hisobdan", reseller: "Sotuv hamkori" };
 const PAY_STATUS = { created: ["Kutilmoqda", ".warn"], paid: ["To‘langan", ".ok"], cancelled: ["Bekor", ""], failed: ["Xato", ".bad"], refund_due: ["Qaytarish kerak", ".bad"], refunded: ["Qaytarilgan", ""] };
-const REASON = { unsafe: "Xavfli yoki noqonuniy", false: "Noto‘g‘ri ma’lumot", offensive: "Haqoratli", other: "Boshqa" };
-const ACTION = { payment_paid: "To‘lov keldi", refund_due: "Qaytarish navbatga qo‘yildi", refunded: "Pul qaytarildi", payout: "O‘tkazma yozildi", host_verified: "Mezbon tekshirildi", host_unverified: "Tekshiruv bekor qilindi", host_suspended: "Mezbon to‘xtatildi", host_restored: "Mezbon tiklandi", listing_blocked: "Taklif to‘xtatildi", listing_unblocked: "Taklif ochildi", report_resolved: "Shikoyat yopildi", recovery_link: "Tiklash havolasi", key_rotated: "Kalit almashtirildi", passkey_added: "Passkey qo‘shildi", passkey_removed: "Passkey o‘chirildi", calendar_link: "Taqvim havolasi", email_confirmed: "Email tasdiqlandi", anonymized: "Shaxsiy ma’lumot o‘chirildi", letter_verified: "Niyat xati tasdiqlandi", letter_joined: "Hamkor qo‘shildi", letter_rejected: "Niyat xati rad etildi", letter_signed: "Niyat xati qaytarildi", letter_withdrawn: "Niyat xati qaytarib olindi" };
+const REASON = { scam: "Firibgarlik: platformadan tashqarida to‘lov", unsafe: "Xavfli yoki noqonuniy", false: "Noto‘g‘ri ma’lumot", offensive: "Haqoratli", other: "Boshqa" };
+const FLAG = { card: "karta", account: "hisob raqami", phone: "telefon", email: "email", link: "havola", handle: "@nik", offsite: "tashqarida to‘lov", report: "shikoyat" };
+/** The dashboard sets these: what to redraw after a change, and what to open after signing in. */
+export const hooks = { refresh: async () => {}, boot: async () => {} };
+export const ACTION = { host_auto_verified: "Avtomatik tasdiqlandi", auto_verify_on: "Avtomatik tasdiqlash yoqildi", auto_verify_off: "Avtomatik tasdiqlash o‘chirildi", category_added: "Yo‘nalish qo‘shildi", category_changed: "Yo‘nalish o‘zgardi", category_removed: "Yo‘nalish o‘chirildi", bank_changed: "Bank hisobi o‘zgardi", bank_removed: "Bank hisobi o‘chirildi", phone_changed: "Telefon o‘zgardi", email_removed: "Email olib tashlandi", reauthenticated: "Qayta tasdiqladi", payment_paid: "To‘lov keldi", refund_due: "Qaytarish navbatga qo‘yildi", refunded: "Pul qaytarildi", payout: "O‘tkazma yozildi", host_verified: "Mezbon tekshirildi", host_unverified: "Tekshiruv bekor qilindi", host_suspended: "Mezbon to‘xtatildi", host_restored: "Mezbon tiklandi", listing_blocked: "Taklif to‘xtatildi", listing_unblocked: "Taklif ochildi", report_resolved: "Shikoyat yopildi", recovery_link: "Tiklash havolasi", key_rotated: "Kalit almashtirildi", passkey_added: "Passkey qo‘shildi", passkey_removed: "Passkey o‘chirildi", calendar_link: "Taqvim havolasi", email_confirmed: "Email tasdiqlandi", anonymized: "Shaxsiy ma’lumot o‘chirildi", letter_verified: "Niyat xati tasdiqlandi", letter_joined: "Hamkor qo‘shildi", letter_rejected: "Niyat xati rad etildi", letter_signed: "Niyat xati qaytarildi", letter_withdrawn: "Niyat xati qaytarib olindi" };
 const table = (label, head, rows) => el("div.scroll.tall", { tabindex: 0, role: "region", "aria-label": label }, el("table", {}, el("thead", {}, el("tr", {}, head.map((h) => el("th", { scope: "col" }, h)))), el("tbody", {}, rows.map((r) => el("tr", {}, r.map((c) => el("td", {}, c)))))));
 const card = (title, ...kids) => el("section.card", {}, el("h2", {}, title), ...kids);
-const explain = (e) => { if (e.status === 401) login(); return e.message; };
+export const explain = (e) => { if (e.status === 401) login(); return e.message; };
 const run = (fn) => act(fn, explain);
 
-async function login() {
+export async function login() {
   const { twoStep } = await api("/api/admin/door");
   prefs.replaceChildren(theme);
   const code = el("input", { inputmode: "numeric", autocomplete: "one-time-code", maxlength: 8, required: twoStep });
   const key = el("input", { type: "password", required: true, autocomplete: "current-password", maxlength: 200 });
-  const go = run(async () => { await api("/api/admin/login", { key: key.value, code: code.value }); key.value = ""; await start(); });
+  const go = run(async () => { await api("/api/admin/login", { key: key.value, code: code.value }); key.value = ""; await hooks.boot(); });
   page(el("form.card", { style: "max-width:460px;margin-inline:auto;width:100%", onsubmit: (e) => { e.preventDefault(); go({ currentTarget: e.submitter }); } }, el("h1", {}, "Ma’muriyat"), el("label", {}, "Ma’muriyat kaliti", key), twoStep && el("label", {}, "Ilovadagi 6 xonali kod", code), el("button.primary", { type: "submit" }, icon("key", 20), "Kirish"), el("p.small.muted", {}, "Kalit serverdagi ADMIN_KEY sozlamasida turadi.")));
 }
 
 let q = "";
+export const setQuery = (v) => { q = v; };
 const post = (path, body = {}) => api(`/api/admin/${path}`, body);
 
-async function hosts(box) {
+export async function hosts(box) {
   const rows = await api(`/api/admin/hosts?q=${encodeURIComponent(q)}`);
-  const change = (text, path, body, yes) => run(async () => { if (text && !(await ask(text, yes, "Yo‘q"))) return; await post(path, body); await start(); });
+  const change = (text, path, body, yes) => run(async () => { if (text && !(await ask(text, yes, "Yo‘q"))) return; await post(path, body); await hooks.refresh(); });
   box.replaceChildren(rows.length ? table("Mezbonlar", ["Mezbon", "Holati", "Takliflar", "To‘lashga tayyor", "Amallar"], rows.map((h) => [
     el("div", {}, el("b", {}, h.name), el("div.small.muted", {}, h.id, h.demo && " · namuna", h.certificates && ` · sertifikat: ${h.certificates}`)),
     el("div.row", {}, h.verified_at && el("span.badge.ok", {}, "Tekshirilgan"), h.suspended_at && el("span.badge.bad", {}, "To‘xtatilgan"), !h.verified_at && !h.suspended_at && el("span.badge", {}, "Yangi")),
@@ -47,25 +52,27 @@ async function hosts(box) {
 function payout(h) {
   const amount = el("input", { type: "number", min: 1, max: h.balance.available, value: h.balance.available, required: true, inputmode: "numeric" }), ref = el("input", { maxlength: 80, required: true, placeholder: "Bank hujjati raqami" });
   const d = el("dialog", { "aria-label": "O‘tkazma" }, el("form.stack", { onsubmit: (e) => { e.preventDefault(); save({ currentTarget: e.submitter }); } }, el("h2", {}, `${h.name}: o‘tkazma`), el("p", {}, "Avval pulni bank orqali o‘tkazing. Bu yerda faqat yozib qo‘yiladi, server pul yubormaydi."), el("label", {}, "Summa, so‘m", amount), el("label", {}, "Bank to‘lov raqami", ref), el("div.row", {}, el("button", { type: "button", onclick: () => d.close() }, "Yopish"), el("button.primary", { type: "submit" }, "Yozib qo‘yish"))));
-  const save = run(async () => { await post(`hosts/${h.id}/payout`, { amount: Number(amount.value), reference: ref.value }); d.close(); toast("Yozildi"); await start(); });
+  const save = run(async () => { await post(`hosts/${h.id}/payout`, { amount: Number(amount.value), reference: ref.value }); d.close(); toast("Yozildi"); await hooks.refresh(); });
   d.onclose = () => d.remove();
   document.body.append(d);
   d.showModal();
 }
 
-async function start() {
+/** Refunds, reports, flagged messages, payouts, codes, partners and the audit trail, drawn into `box`. */
+export async function operations(root) {
   const a = await api("/api/admin");
-  prefs.replaceChildren(theme, el("button", { onclick: run(async () => { await api("/api/admin/logout", {}); login(); }) }, "Chiqish"));
   sample ??= !a.methods.some((m) => m !== "test"); // a demonstration starts with its sample data
   const c = a.counts, box = el("div"), letters = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), sellers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), codes = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), payouts = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), numbers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), search = el("input", { type: "search", value: q, placeholder: "Ism yoki ID", "aria-label": "Mezbon qidirish" });
   const pay = (p) => el("span.badge" + (PAY_STATUS[p.status]?.[1] ?? ""), {}, PAY_STATUS[p.status]?.[0] ?? p.status);
-  page(el("h1", {}, "Boshqaruv"),
+  root.replaceChildren(el("div.stack.ops", {},
     el("div.tiles", {}, [["Mezbonlar", c.hosts], ["Sotuvdagi takliflar", c.listings], ["Javob kutayotgan bronlar", c.waiting], ["Tasdiqlangan bronlar", c.confirmed], ["Qabul qilingan pul", som(c.received)]].map(([k, v]) => el("div.card.tile", {}, el("b", {}, String(v)), el("span.muted", {}, k)))),
     el("div.note" + (a.methods.some((m) => m !== "test") ? ".ok" : ".warn"), {}, a.methods.some((m) => m !== "test") ? `Ulangan to‘lovlar: ${a.methods.map((m) => PROVIDER[m]).join(", ")}` : "Haqiqiy to‘lov hali ulanmagan: Octo, Click yoki Payme shartnomasi va kalitlari kerak. Tekshirish: npm run doctor"),
     a.refunds.length > 0 && card(`Qaytarilishi kerak bo‘lgan pul (${a.refunds.length})`, el("p.small.muted", {}, "Payme pulini uning kabinetida qaytaring: tizim buni o‘zi biladi. Octo va Click avtomatik qaytaradi, bo‘lmasa shu yerdan takrorlang."),
-      table("Qaytarishlar", ["To‘lov", "Summa", "Sabab", "Urinish", "Amallar"], a.refunds.map((r) => [el("div", {}, PROVIDER[r.provider], el("div.small.muted", {}, r.payment_id)), el("div", {}, som(r.amount_uzs), r.amount_uzs < r.payment_uzs && el("div.small.muted", {}, `${som(r.payment_uzs)} dan`)), r.note ?? "", String(r.attempts), el("div.row", {}, r.provider !== "payme" && el("button.mini.text", { onclick: run(async () => { await post(`refunds/${r.id}/retry`); await start(); }) }, "Takrorlash"), el("button.mini.text", { onclick: run(async () => { if (!(await ask("Pul to‘lov kabinetida haqiqatan qaytarildimi? Buni bekor qilib bo‘lmaydi.", "Ha, qaytarildi", "Yo‘q"))) return; await post(`refunds/${r.id}/done`); await start(); }) }, "Qaytarildi"))]))),
-    a.reports.length > 0 && card(`Shikoyatlar (${a.reports.length})`, table("Shikoyatlar", ["Taklif", "Sabab", "Izoh", "Vaqt", "Amallar"], a.reports.map((r) => [el("div", {}, el("a", { href: `/?l=${r.listing_id}`, target: "_blank", rel: "noopener" }, r.title), el("div.small.muted", {}, r.host)), REASON[r.reason], r.details ?? "", when(r.created_at),
-      el("div.row", {}, el("button.mini.text.danger", { onclick: run(async () => { const on = r.status !== "blocked"; if (!(await ask(on ? "Taklif sotuvdan olinsinmi?" : "Taklif qayta ochilsinmi?", "Ha", "Yo‘q"))) return; await post(`listings/${r.listing_id}/block`, { on }); await start(); }) }, r.status === "blocked" ? "Ochish" : "To‘xtatish"), el("button.mini.text", { onclick: run(async () => { await post(`reports/${r.id}/resolve`); await start(); }) }, "Yopish"))]))),
+      table("Qaytarishlar", ["To‘lov", "Summa", "Sabab", "Urinish", "Amallar"], a.refunds.map((r) => [el("div", {}, PROVIDER[r.provider], el("div.small.muted", {}, r.payment_id)), el("div", {}, som(r.amount_uzs), r.amount_uzs < r.payment_uzs && el("div.small.muted", {}, `${som(r.payment_uzs)} dan`)), r.note ?? "", String(r.attempts), el("div.row", {}, r.provider !== "payme" && el("button.mini.text", { onclick: run(async () => { await post(`refunds/${r.id}/retry`); await hooks.refresh(); }) }, "Takrorlash"), el("button.mini.text", { onclick: run(async () => { if (!(await ask("Pul to‘lov kabinetida haqiqatan qaytarildimi? Buni bekor qilib bo‘lmaydi.", "Ha, qaytarildi", "Yo‘q"))) return; await post(`refunds/${r.id}/done`); await hooks.refresh(); }) }, "Qaytarildi"))]))),
+    a.reports.length > 0 && card(`Shikoyatlar (${a.reports.length})`, table("Shikoyatlar", ["Taklif", "Sabab", "Izoh", "Vaqt", "Amallar"], a.reports.map((r) => [el("div", {}, el("a", { href: `/?l=${r.listing_id}`, target: "_blank", rel: "noopener" }, r.title), el("div.small.muted", {}, r.host)), el("div", {}, el("span.badge" + (r.reason === "scam" ? ".bad" : ""), {}, REASON[r.reason]), r.reporter && r.reporter !== "visitor" && el("div.small.muted", {}, r.reporter === "guest" ? "mehmon xabar berdi" : "mezbon xabar berdi")), el("div", {}, r.details ?? "", r.messages?.length > 0 && el("details", {}, el("summary", {}, `Yozishma (${r.messages.length})`), el("ul.plain.small", {}, r.messages.map((m) => el("li", { dir: "auto" }, el("b", {}, m.sender === "host" ? "Mezbon: " : "Mehmon: "), m.text))))), when(r.created_at),
+      el("div.row", {}, el("button.mini.text.danger", { onclick: run(async () => { const on = r.status !== "blocked"; if (!(await ask(on ? "Taklif sotuvdan olinsinmi?" : "Taklif qayta ochilsinmi?", "Ha", "Yo‘q"))) return; await post(`listings/${r.listing_id}/block`, { on }); await hooks.refresh(); }) }, r.status === "blocked" ? "Ochish" : "To‘xtatish"), el("button.mini.text", { onclick: run(async () => { await post(`reports/${r.id}/resolve`); await hooks.refresh(); }) }, "Yopish"))]))),
+    a.flagged?.length > 0 && card(`Shubhali xabarlar, 30 kun (${a.flagged.length})`, el("p.small.muted", {}, "Karta, hisob raqami, havola yoki platformadan tashqarida to‘lov so‘rovi topilib yashirilgan xabarlar. Takrorlansa, mezbonni to‘xtating."),
+      table("Shubhali xabarlar", ["Vaqt", "Mezbon", "Kim yozdi", "Topildi", "Matn"], a.flagged.map((m) => [when(m.created_at), m.host, m.sender === "host" ? "mezbon" : "mehmon", el("div.row", {}, m.flags.map((f) => el("span.badge.warn", {}, FLAG[f] ?? f))), el("span.small", { dir: "auto" }, m.text)]))),
     card("Mezbonlarga to‘lov", payouts),
     card("Promo kodlar", codes),
     card("Sotuv hamkorlari (OCTO API)", sellers),
@@ -73,14 +80,15 @@ async function start() {
     card("Investor ko‘rsatkichlari", numbers),
     card("Mezbonlar", el("form.compose", { role: "search", onsubmit: (e) => { e.preventDefault(); q = search.value.trim(); hosts(box).catch((x) => toast(explain(x), true)); } }, search, el("button", { type: "submit" }, icon("search", 20), "Qidirish")), box),
     card("So‘nggi to‘lovlar", a.payments.length ? table("To‘lovlar", ["Vaqt", "Turi", "Usul", "Summa", "Holati", "Izoh"], a.payments.map((p) => [when(p.created_at), KIND[p.kind] ?? "Bron", PROVIDER[p.provider], som(p.amount_uzs), pay(p), p.note ?? ""])) : el("p.muted", {}, "Hali to‘lov yo‘q.")),
-    card("Amallar jurnali", a.audit.length ? table("Jurnal", ["Vaqt", "Kim", "Amal", "Obyekt"], a.audit.map((x) => [when(x.at), x.actor === "system" ? "tizim" : x.actor === "admin" ? "ma’mur" : x.actor, ACTION[x.action] ?? x.action, x.target])) : el("p.muted", {}, "Hali yozuv yo‘q.")));
+    card("Amallar jurnali", a.audit.length ? table("Jurnal", ["Vaqt", "Kim", "Amal", "Obyekt"], a.audit.map((x) => [when(x.at), x.actor === "system" ? "tizim" : x.actor === "admin" ? "ma’mur" : x.actor, ACTION[x.action] ?? x.action, x.target])) : el("p.muted", {}, "Hali yozuv yo‘q."))));
   await Promise.all([hosts(box), investor(numbers), letterList(letters), sellerList(sellers), promoList(codes), payoutList(payouts)]);
 }
 
 // ---- payouts ----------------------------------------------------------------------------------------
 /** What each maker is owed, as a list the bank imports; recorded in one step once the bank carried it out. */
+const HELD = { unverified: "tekshirilmagan", suspended: "to‘xtatilgan", bank_hold: "bank hisobi yangi, 72 soat" };
 async function payoutList(box) {
-  const list = await api("/api/admin/payouts"), again = () => payoutList(box).catch((x) => toast(explain(x), true));
+  const { list, held } = await api("/api/admin/payouts"), again = () => payoutList(box).catch((x) => toast(explain(x), true));
   const ready = list.filter((x) => x.account), missing = list.filter((x) => !x.account), total = ready.reduce((s, x) => s + x.amount_uzs, 0);
   const csv = () => {
     const rows = [["hisob_raqami", "mfo", "oluvchi", "summa_som", "izoh"], ...ready.map((x) => [x.account, x.mfo, x.holder ?? x.name, x.amount_uzs, `SilkRoad ${x.id}`])];
@@ -93,9 +101,10 @@ async function payoutList(box) {
     list.length ? [el("p.small.muted", {}, "Ro‘yxatni CSV qilib bankka yuklang. Bank o‘tkazgandan keyin hujjat raqamini yozib, bir bosishda belgilang. Sotuv hamkorlari puli kelmagan bo‘lsa, kutib turing."),
       table("To‘lovlar ro‘yxati", ["Mezbon", "Hisob", "Summa"], list.map((x) => [el("b", {}, x.name), x.account ? `${x.account} · ${x.mfo}` : el("span.badge.warn", {}, "Bank ma’lumoti yo‘q"), som(x.amount_uzs)])),
       missing.length > 0 && el("div.note.warn", {}, `${missing.length} ta mezbon bank hisobini kiritmagan: ular ro‘yxatga kirmaydi.`),
+      held.length > 0 && el("div.note", {}, el("b", {}, `Kutayotgan to‘lovlar (${held.length}): `), held.map((x) => `${x.name} — ${som(x.amount_uzs)} (${HELD[x.why]})`).join("; ")),
       ready.length > 0 && el("div.row", {}, el("button", { onclick: csv }, `CSV yuklash (${ready.length}, ${som(total)})`)),
       ready.length > 0 && el("form.compose", { onsubmit: (e) => { e.preventDefault(); done({ currentTarget: e.submitter }); } }, ref, el("button.primary", { type: "submit" }, "O‘tkazildi deb belgilash"))]
-      : el("p.muted", {}, "Hozir to‘lanadigan pul yo‘q.")));
+      : el("div.stack", {}, el("p.muted", {}, "Hozir to‘lanadigan pul yo‘q."), held.length > 0 && el("div.note", {}, el("b", {}, `Kutayotgan to‘lovlar (${held.length}): `), held.map((x) => `${x.name} — ${som(x.amount_uzs)} (${HELD[x.why]})`).join("; ")))));
 }
 
 // ---- promo codes -----------------------------------------------------------------------------------
@@ -156,4 +165,4 @@ async function investor(box) {
       el("div.stack", {}, el("h3", {}, "Mezbonlar"), el("dl.sum", {}, [["Ro‘yxatdan o‘tgan", m.hosts.registered], ["Qoralama yaratgan", m.hosts.drafted], ["E’lon qilgan", m.hosts.published], ["Sotgan", m.hosts.selling], ["5 va undan ko‘p sotgan", m.hosts.five], ["E’longacha, kun (mediana)", m.hosts.days_to_publish ?? "—"], ["Javob vaqti, soat (mediana)", m.quality.reply_hours ?? "—"], ["Rad etish", pct(m.quality.decline_rate)], ["Kelmaganlar", pct(m.quality.no_show)], ["O‘rtacha baho", m.quality.rating ?? "—"]].map(([k, v]) => [el("dt", {}, k), el("dd", {}, String(v))])))),
     el("div.stack", {}, el("h3", {}, "Oylar bo‘yicha"), table("Oylik natija", ["Oy", "Bron", "Aylanma", "Komissiya", "Obuna", "Faol mezbon", "Yangi mezbon"], m.months.map((x) => [x.month, String(x.bookings), el("div", {}, som(x.gmv), el("div.meter", {}, el("i", { style: `width:${(x.gmv / top) * 100}%` }))), som(x.fees), som(x.plans), String(x.active), String(x.joined)])))));
 }
-start().catch((e) => { if (e.status === 401) login(); else page(el("div.note.bad", { role: "alert" }, e.message), el("button", { onclick: () => location.reload() }, "Qayta urinish")); });
+
