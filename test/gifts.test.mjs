@@ -117,6 +117,13 @@ test("payouts: bank details are checked, the list shows what is owed, and record
   await s.payTest(b.token);
   await s.core.decide(h.key, await s.core.bookingId(b.token), true);
   await s.db.run("UPDATE bookings SET date=current_date - 2");
+  // Money waits for a verified provider and for a new bank account to settle
+  assert.deepEqual(await s.payments.payoutList(), []);
+  assert.equal((await s.payments.payoutList({ held: true })).held[0].why, "unverified");
+  await s.admin.verifyHost(h.id, true);
+  assert.equal((await s.payments.payoutList({ held: true })).held[0].why, "bank_hold");
+  await status(s.payments.recordPayout(h.id, 1000, "BANK-0"), 409);
+  await s.db.run("UPDATE hosts SET bank_changed_at = now() - interval '73 hours'");
   const [row] = await s.payments.payoutList();
   assert.deepEqual([row.account, row.amount_uzs > 0], ["20208000000000000001", true]);
   await assert.rejects(s.db.tx(async () => { for (const x of [row, { ...row, amount_uzs: 1 }]) await s.payments.recordPayout(x.id, x.amount_uzs, "BANK-1"); }), { status: 409 });

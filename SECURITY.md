@@ -29,6 +29,8 @@ Please report a vulnerability privately through GitHub: **Security → Report a 
 | Referral codes | A reward is given once per paying friend and never for booking with one's own code. Guest codes are kept apart from campaign codes. |
 | Gift vouchers | The code exists only once paid. The balance is taken inside the booking's payment, with a check that it is still there, so two bookings cannot spend the same money; a refund gives it back once. Checking codes is limited per address and every refusal looks the same. |
 | Bank details | A provider's account number is shown only to that provider and to administrators, and every change is in the audit log. Recording a payout list is all or nothing. |
+| Guest sign-in | A six-digit code, one use, 10 minutes, five tries, stored as a hash; only addresses that booked get one, and the reply is the same either way. A guest session is separate from a provider session and sees only that guest's bookings. |
+| Questions before booking | Contacts are hidden from questions, answers and provider stories, so payment stays on the platform. The provider never sees the guest's e-mail. |
 | Guessing who has an account | Sign-in and "find my booking" by e-mail give the same answer for every address. |
 | Double sale, double payment, double refund | Row locks, unique constraints and idempotent steps, tested with simultaneous requests. |
 | Insider or leaked server account | The server's database account cannot change tables or rewrite the audit log. A trigger stops even the owner from editing it. |
@@ -36,6 +38,12 @@ Please report a vulnerability privately through GitHub: **Security → Report a 
 | Malicious upload | Only JPEG, PNG and WebP by content, with random names and size limits. |
 | Server pointed at inside addresses | Push endpoints are limited to real push services. Payment redirects only go to the payment company. |
 | Prompt injection | Guest and provider text is passed to the AI as data. The assistant can only propose; the provider approves; normal checks apply. |
+| Stolen session changing where money goes | Bank account, phone, e-mail, passkeys and the backup key can be changed only within 15 minutes of a real sign-in, or after confirming again with a passkey, a code to the confirmed e-mail or the backup link. Every such change is e-mailed and pushed to the owner. |
+| Payout to a scammer's account | Money goes only to a provider an administrator verified (or the automatic rules, which are off by default), who is not suspended, and whose bank account has not changed for 72 hours. The account holder's name is checked like a display name. |
+| A provider posing as the platform | Names may not contain SilkRoad, administration, support, a bank or a payment company, in any alphabet or with look-alike letters; no word may mix alphabets; hidden and direction-changing characters are removed; no phone, link or card in a name. The same holds for guest names. |
+| Paying outside the platform | Card and account numbers, links, e-mails and @handles are hidden in messages before translation, so neither side nor a notification sees them; a phone passes only once a visit is confirmed. Requests for cash, transfers or "cancel and pay me" are flagged to the reader and to the administrator. Offers cannot be published with a phone, link or card in their text, and public reviews lose them. |
+| Fake receipts and "pay here" e-mails | Every e-mail ends with a line, in the reader's language, that SilkRoad never asks for a card number, SMS code or password and that payment happens only on the booking page. The booking page and the provider's cabinet say the same. |
+| Reporting a scam | Guests and providers report the other side of a booking in one tap. The administrator sees the booking's messages with what was hidden in them, scam reports first. |
 | Old personal data | Guest names and messages are removed `RETENTION_DAYS` (365) after a visit. Amounts stay for accounting. |
 
 ## Running it safely

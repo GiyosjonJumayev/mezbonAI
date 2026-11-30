@@ -4,6 +4,10 @@ import { LANGS, UI } from "../lib/i18n.mjs";
 import { asHost } from "../domain/accounts.mjs";
 import { REGIONS } from "../lib/i18n.mjs";
 import { extractFacts, norm } from "../ai/extract.mjs";
+import { cleanName } from "../domain/trust.mjs";
+
+/** A Telegram first name that would pose as the platform, or carries a link, becomes a plain "Mezbon". */
+const telegramName = (n) => { try { return cleanName(String(n ?? "").slice(0, 60)); } catch { return "Mezbon"; } };
 
 const ASK = {
   price_uzs: "So‘mda yozing, masalan: 150000",
@@ -41,7 +45,7 @@ export function createBot(core, send, { baseUrl = "http://localhost:4321" } = {}
         const t = (k) => UI[k][b && LANGS.includes(b.lang) ? b.lang : "en"];
         return await send(chat, b ? `${t("tgOn")}\n${b.i18n[b.lang]?.title ?? b.i18n.en.title}\n${baseUrl}/?b=${b.token}` : t("tgBad"));
       }
-      const host = (await core.hostByTelegram(chat)) ?? (await core.createHost((from?.first_name || "Mezbon").slice(0, 60), { telegramChat: chat })), me = asHost(host.id);
+      const host = (await core.hostByTelegram(chat)) ?? (await core.createHost(telegramName(from?.first_name), { telegramChat: chat })), me = asHost(host.id);
       if (u.callback_query) {
         const [act, lid] = String(u.callback_query.data).split(":");
         if (act === "acc" || act === "dec") {

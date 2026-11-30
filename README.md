@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 13.0
+# SilkRoad Experience OS 15.0
 
 **AI-powered Tourism Business Operating System.** Every Local Experience. One Digital Platform. [O‘zbekcha](docs/README.uz.md)
 
@@ -20,6 +20,28 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Six-digit e-mail codes** | Sign in on any device with a code that arrives by e-mail. It works once, for 10 minutes and 5 tries, is stored only as a hash, and the answer never reveals whether an address has an account. The e-mail link still works too. |
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
+
+## New in 15.0
+
+| | |
+|---|---|
+| **Month calendar** | A whole month at a glance on every offer: which days have room and from what price. Works with the keyboard (arrows by day and week) and a screen reader. |
+| **Ask before booking** | A traveller asks the maker a question; phone numbers and links are hidden, the answer arrives by e-mail in the traveller's language. |
+| **The maker's inbox** | One "Messages" tab for questions before booking and booked guests who wrote last, with a count, voice alerts and replies in place. |
+| **Maker profiles** | A photo, a short story in Uzbek (translated for travellers when AI is on) and the languages spoken, on the maker's page and every offer. |
+| **Guest sign-in** | Travellers sign in with a 6-digit e-mail code to see every booking and their saved offers on any device. No password, and no hint whether an address has bookings. |
+
+## New in 14.0: protection from scams, and a live console
+
+| | |
+|---|---|
+| **No paying outside the platform** | Cards, accounts, links, e-mails and @handles are hidden in messages before translation; requests to pay in cash or by transfer are flagged to the reader and the administrator. Offers cannot carry contacts, and every e-mail and booking page says how to tell us from a scammer. |
+| **Fresh sign-in for money and codes** | Changing the bank account, phone, e-mail, passkeys or backup key needs a sign-in from the last 15 minutes or a new confirmation (passkey, e-mail code, backup link). The owner is told at once; a new bank account receives nothing for 72 hours. |
+| **Names that cannot pose as us** | No "SilkRoad Support", "Payme", look-alike letters or hidden characters in provider or guest names. |
+| **Scam reports from both sides** | One tap on the booking for the guest and for the provider. |
+| **Console at `/admin`** | Tabs for overview, statistics, money, providers, activities and operations. By day, week, month or year: tourists who came, who booked, who made contact and did not book (and why), by activity, region and provider, with CSV export. Numbers refresh by themselves. |
+| **Verification** | A queue with what speaks for and against each provider, bulk approval, and automatic verification that can be switched on or off with its own rules. Only verified providers are paid. |
+| **New activities without a release** | Add an activity with names in ten languages; providers can choose it and travellers find it in search at once. |
 
 ## New in 12.0
 

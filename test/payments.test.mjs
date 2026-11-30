@@ -323,6 +323,7 @@ test("plans are paid the same way, delivered once, and never lost when the plan 
 
 test("payouts: only delivered visits count, never more than the balance, never test money on a real site", async () => {
   const { confirm, payments, host, core, db } = await setup(), pay = (n, ref = "BANK-1") => payments.recordPayout(host.id, n, ref);
+  await db.run("UPDATE hosts SET verified_at=now() WHERE id=?", host.id); // only a verified provider is paid
   const a = await confirm({ date: day(3) });
   assert.deepEqual([(await payments.balance(host.id)).available, (await payments.balance(host.id)).upcoming], [0, 264_000]);
   await status(pay(1000), 409);

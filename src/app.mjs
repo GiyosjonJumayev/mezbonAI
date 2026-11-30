@@ -21,9 +21,20 @@ function hostNotice(b, type) {
 }
 
 const PUSHED = new Set(["confirmed", "declined", "message"]);
+const SECURITY = {
+  bank_changed: "Pul o‘tkaziladigan bank hisobi o‘zgartirildi",
+  bank_removed: "Bank hisobi olib tashlandi",
+  phone_changed: "Mehmonlarga ko‘rinadigan telefon raqami o‘zgartirildi",
+  email_changed: "Kabinet emaili boshqa manzilga o‘zgartirildi",
+  email_removed: "Kabinet emaili olib tashlandi",
+  passkey_added: "Yangi passkey qo‘shildi",
+  passkey_removed: "Passkey o‘chirildi",
+  key_rotated: "Barcha qurilmalar chiqarildi va yangi zaxira havola yaratildi",
+};
 
 export async function createApp({ db, config, pushSend, mailer, telegram = config.telegramToken ? telegramSender(config.telegramToken) : null, fetchFn = fetch }) {
   const domain = createDomain({ db, config, fetchFn }), { core, payments, admin, events } = domain;
+  await domain.console.loadCategories(); // activities added from the console, next to the built-in ones
   const push = await createPush({ db, contact: config.pushContact, ...(pushSend && { send: pushSend }) });
   const mail = createMail({ db, config, ...(mailer && { transport: mailer }) }), rates = await createRates({ db, config, fetchFn });
   const live = createLive(), http = createHttp({ ...domain, push, mail, rates, live });
@@ -36,12 +47,28 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
   events.on("listing", async ({ listing }) => { live.listing(listing, await listed(listing)); live.numbers(); });
   events.on("numbers", () => live.numbers());
   events.on("voucher", async ({ token }) => { const v = await db.one("SELECT * FROM vouchers WHERE token=?", token); if (v) await mail.voucher(v); });
+  events.on("answer", async ({ id }) => { const q = await core.questionById(id); if (q) await mail.answer(q); });
   events.on("reward", async ({ to, lang }) => mail.reward(to, await domain.promos.rewardCode(), lang));
   events.on("quote", async ({ token }) => mail.quote(await core.groupRequest(token), (await db.one("SELECT email FROM group_requests WHERE token=?", token)).email));
+
+  // A change that decides where money or sign-in codes go is told to the owner at once, so a stranger's change is seen in time.
+  events.on("security", async ({ hostId, what, to }) => {
+    const says = SECURITY[what];
+    if (!says) return;
+    const h = await db.one("SELECT email FROM hosts WHERE id=?", hostId), lines = [says, "Bu siz bo‘lsangiz, hech narsa qilish shart emas.", "Siz bo‘lmasangiz: passkey yoki emailga kelgan kod bilan kiring, «Hammasidan chiqish va yangi havola» tugmasini bosing va ma’muriyatga yozing. Bank hisobi o‘zgargan bo‘lsa, unga pul 72 soat o‘tkazilmaydi."];
+    await Promise.all([
+      push.toHost(hostId, "Xavfsizlik: hisobingiz o‘zgardi", says, "/mezbon#hisob"),
+      ...[...new Set([h?.email, to].filter(Boolean))].map((addr) => mail.queue(addr, `SilkRoad xavfsizlik: ${says}`, { title: "Hisobingizda o‘zgarish", lines, button: { text: "Kabinetni ochish", url: `${config.publicUrl}/mezbon#hisob` } })),
+    ]);
+  });
 
   events.on("host", async ({ hostId, listing, ...ev }) => {
     http.push(hostId, ev);
     if (listing) bookingChanged(ev.id, listing).catch(() => {}); // open pages are told alongside, never before, the people involved
+    if (ev.type === "question") { // a traveller asks before booking
+      const q = await db.one("SELECT q.name, q.translated, l.i18n->'uz'->>'title' title FROM questions q JOIN listings l ON l.id=q.listing_id WHERE q.id=?", ev.id), h = await db.one("SELECT email FROM hosts WHERE id=?", hostId);
+      return Promise.all([push.toHost(hostId, `Savol: ${q.name}`, q.translated.slice(0, 120), "/mezbon#xabarlar"), mail.queue(h.email, `Savol: ${q.title}`, { title: `${q.name} so‘ramoqda`, lines: [q.title, q.translated], button: { text: "Javob berish", url: `${config.publicUrl}/mezbon#xabarlar` } })]);
+    }
     if (ev.type === "request") { // a group asks for a price
       const g = await db.one("SELECT g.name, g.guests, g.date, l.i18n->'uz'->>'title' title FROM group_requests g JOIN listings l ON l.id=g.listing_id WHERE g.id=?", ev.id), h = await db.one("SELECT email FROM hosts WHERE id=?", hostId), text = `${g.name}, ${g.guests} kishi, ${uzDate(g.date)}: ${g.title}`;
       return Promise.all([push.toHost(hostId, "Guruh so‘rovi", text, "/mezbon#sorovlar"), mail.queue(h.email, `Guruh so‘rovi: ${g.title}`, { title: "Guruh so‘rovi", lines: [text, "Narx va vaqtni yozing."], button: { text: "Javob berish", url: `${config.publicUrl}/mezbon#sorovlar` } })]);
@@ -92,6 +119,7 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
     [24 * 60, "waitlist cleanup", core.cleanWaitlist],
     [6 * 60, "rates", rates.work],
     [60, "cleanup", admin.cleanup],
+    [5, "auto verify", domain.console.autoVerify],
     [60, "stage", domain.stage.cleanStage],
     [24 * 60, "partners", domain.partners.cleanPartners],
     [24 * 60, "retention", admin.retention],

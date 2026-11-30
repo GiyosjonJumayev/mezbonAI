@@ -259,6 +259,20 @@ function priceRules(l, form, touch) {
 }
 
 // ---- bookings -------------------------------------------------------------------------------
+/** Asks what happened before a scam report. Resolves the text (maybe empty), or null when cancelled. */
+function reason() {
+  return new Promise((resolve) => {
+    let out = null;
+    const text = el("textarea", { maxlength: 600, "aria-label": "Nima bo‘ldi?" });
+    const d = el("dialog", { "aria-label": "Firibgarlik haqida xabar" }, el("form.stack", { onsubmit: (e) => { e.preventDefault(); out = text.value.trim(); d.close(); } },
+      el("h2", {}, "Firibgarlik haqida xabar"), el("p", {}, "Masalan: mehmon soxta to‘lov chekini yubordi, pulni boshqa kartaga qaytarishni yoki platformadan tashqarida to‘lashni so‘radi. Ma’muriyat bron va yozishmani ko‘radi."),
+      el("label", {}, "Nima bo‘ldi? (ixtiyoriy)", text), el("div.row", {}, el("button", { type: "button", onclick: () => d.close() }, "Bekor qilish"), el("button.primary", { type: "submit" }, "Yuborish"))));
+    d.onclose = () => { d.remove(); resolve(out); };
+    document.body.append(d);
+    d.showModal();
+  });
+}
+
 function bookingCard(b) {
   const [label, tone] = STATUS[b.status], live = ["paid", "confirmed"].includes(b.status);
   const send = (body) => act(async () => { await api(`/api/host/bookings/${b.id}/messages`, body()); await reload(); draw(); });
@@ -274,7 +288,10 @@ function bookingCard(b) {
     b.status === "paid" && el("div.row", {}, el("button.primary", { onclick: decide("accept") }, "Qabul qilish"),
       el("button", { onclick: act(async () => { if (await ask("Bron rad etilsinmi? Mehmonga xabar boradi va puli qaytariladi.", "Rad etish", "Yo‘q")) { home = await api(`/api/host/bookings/${b.id}/decline`, {}); draw(); } }) }, "Rad etish")),
     b.messages.length > 0 && el("div.chat", { role: "log" }, b.messages.map((m) => { const mine = m.sender === "host"; return el("div.msg" + (mine ? ".me" : ""), { dir: "auto" }, mine ? m.original : m.translated,
-      m.engine === "untranslated" ? el("small", {}, "Tarjima qilinmadi (AI ulanmagan)") : !mine && m.original !== m.translated && el("small", {}, m.original)); })),
+      m.engine === "untranslated" ? el("small", {}, "Tarjima qilinmadi (AI ulanmagan)") : !mine && m.original !== m.translated && el("small", {}, m.original),
+      m.flags?.length > 0 && el("small.warn", { role: "note" }, !mine && m.flags.includes("offsite") ? "Ehtiyot bo‘ling: mehmon platformadan tashqarida to‘lov yoki aloqani so‘rayotganga o‘xshaydi. Pul faqat platforma orqali keladi: «to‘ladim» degan skrinshotga ishonmang, holatni kabinetdan tekshiring." : "Xavfsizlik uchun karta, havola yoki kontakt yashirildi. Platformadan tashqarida to‘lov so‘rash qoidaga zid va hisob to‘xtatilishiga olib keladi.")); })),
+    live && el("p.small.muted", {}, "Pul faqat platforma orqali keladi. Kabinetda «To‘langan» ko‘rinmasa, to‘lov bo‘lmagan."),
+    ["paid", "confirmed"].includes(b.status) && el("div", {}, el("button.ghost.mini.text", { onclick: act(async () => { const why = await reason(); if (why == null) return; await api(`/api/host/bookings/${b.id}/report`, { details: why || null }); toast("Rahmat. Ma’muriyat tekshiradi"); }) }, icon("flag", 18), "Firibgarlik haqida xabar berish")),
     live && guestMsg && el("div.chips", {}, el("button", { onclick: () => speak(guestMsg.translated) }, "Eshitish"), Object.keys(cfg.phrases).filter((k) => k[0] === "r").map((k) => el("button", { onclick: send(() => ({ code: k })) }, cfg.phrases[k].uz))),
     live && el("form.compose", { onsubmit: (e) => { e.preventDefault(); const v = draft.value; draft.value = ""; send(() => ({ text: v }))({ currentTarget: e.submitter }); } }, draft, el("button", { type: "submit" }, "Yuborish")));
 }
@@ -301,6 +318,30 @@ function bookings() {
   fill();
   return el("div.stack", { style: "gap:20px" }, dayLine(next), next.length ? [el("div.toolbar", {}, chips, next.length > 4 && word), grid] : el("p.muted", {}, "Kutilayotgan bron yo‘q."),
     past.length > 0 && el("details", {}, el("summary", { style: "cursor:pointer;padding:8px 0;font-weight:600" }, `O‘tgan bronlar (${past.length})`), el("div.grid.wide", { style: "margin-block-start:12px" }, past.map(bookingCard))));
+}
+
+// ---- inbox ------------------------------------------------------------------------------------
+/** Every conversation that waits for the provider: questions before booking, and booked guests who wrote last. */
+function inbox() {
+  const box = el("div.stack", { style: "gap:18px" }, el("p.muted", { role: "status" }, "Yuklanmoqda…"));
+  const chats = home.bookings.filter((b) => ["paid", "confirmed"].includes(b.status) && b.messages.at(-1)?.sender === "guest");
+  api("/api/host/questions").then((qs) => {
+    const open = qs.filter((q) => !q.answered_at), done = qs.filter((q) => q.answered_at);
+    const answer = (q) => {
+      const text = el("textarea", { required: true, maxlength: 1000, rows: 2, "aria-label": `${q.name}ga javob`, dataset: { keep: q.id } });
+      return el("form.stack", { style: "gap:8px", onsubmit: act(async (e) => { e.preventDefault(); await api(`/api/host/questions/${q.id}`, { text: text.value }); toast("Javob mehmonga yuborildi"); draw(); }) }, text, el("div.row", {}, el("button.primary", { type: "submit" }, "Javob yuborish"), el("button", { type: "button", onclick: () => speak(q.translated) }, "Eshitish")));
+    };
+    const item = (q) => el("article.card.qa", {}, el("div.row.between", {}, el("b", {}, q.name), el("span.small.muted", {}, `${cfg.langNames[q.lang]} · ${q.title}`)),
+      el("p", { dir: "auto" }, q.translated), q.translated !== q.text && el("p.small.muted", { dir: "auto", lang: q.lang }, q.text),
+      q.flags?.length > 0 && el("p.note.warn", {}, "Xabarda telefon, havola yoki to‘lov haqida gap bor edi: ular yashirildi. Pul faqat platforma orqali."),
+      q.answered_at ? el("p.small.deal", {}, "Javob berilgan: ", q.answer) : answer(q));
+    box.replaceChildren(...[
+      !open.length && !chats.length && el("div.card.empty", {}, plate("xabar", "embroidery"), el("h2", {}, "Hamma xabarga javob berilgan"), el("p.muted", {}, "Mehmon savol yozsa yoki bron yozishmasida xabar qoldirsa, shu yerda chiqadi va ovoz bilan aytiladi.")),
+      open.length > 0 && el("section.stack", { style: "gap:12px" }, el("h2", {}, `Bron qilishdan oldingi savollar (${open.length})`), el("div.grid.wide", {}, open.map(item))),
+      chats.length > 0 && el("section.stack", { style: "gap:12px" }, el("h2", {}, `Bron yozishmalari (${chats.length})`), el("div.grid.wide", {}, chats.map(bookingCard))),
+      done.length > 0 && el("details", {}, el("summary", { style: "cursor:pointer;padding:8px 0;font-weight:600" }, `Javob berilgan savollar (${done.length})`), el("div.grid.wide", { style: "margin-block-start:12px" }, done.map(item)))].filter(Boolean));
+  }).catch((e) => box.replaceChildren(el("div.note.bad", { role: "alert" }, e.message)));
+  return box;
 }
 
 // ---- group requests ---------------------------------------------------------------------------
@@ -363,12 +404,14 @@ function draw() {
   const [where, lid] = tab().split("/");
   const l = home.listings.find((x) => x.id === lid);
   const ctx = { cfg, home, reload, speak };
-  const body = where === "yordamchi" ? assistant(ctx) : where === "yangi" ? composer() : where === "sorovlar" ? requests() : where === "kalendar" ? calendar(ctx) : where === "chipta" || where === "chiptalar" ? tickets(ctx, lid) : where === "tahlil" ? analytics(ctx) : where === "bozor" ? market(ctx) : where === "tarif" ? plans(ctx) : where === "taklif" && l ? editor(l) : where === "tayyor" && l ? done(l) : where === "takliflar" || (lid && where !== "chipta") ? listings() : where === "hisob" ? account({ home, cfg, planName: PLAN_NAME[home.plan.plan], onKey: (k) => { freshKey = k; draw(); }, signOut, redraw: draw }) : bookings();
+  const body = where === "yordamchi" ? assistant(ctx) : where === "yangi" ? composer() : where === "xabarlar" ? inbox() : where === "sorovlar" ? requests() : where === "kalendar" ? calendar(ctx) : where === "chipta" || where === "chiptalar" ? tickets(ctx, lid) : where === "tahlil" ? analytics(ctx) : where === "bozor" ? market(ctx) : where === "tarif" ? plans(ctx) : where === "taklif" && l ? editor(l) : where === "tayyor" && l ? done(l) : where === "takliflar" || (lid && where !== "chipta") ? listings() : where === "hisob" ? account({ home, cfg, planName: PLAN_NAME[home.plan.plan], onKey: (k) => { freshKey = k; draw(); }, signOut, redraw: draw }) : bookings();
   const cur = { taklif: "takliflar", tayyor: "takliflar", chipta: "chiptalar" }[where] ?? where;
-  const GROUPS = [["AI yordamchi", [["yordamchi", "AI yordamchi"]]], ["Smart bron", [["bronlar", "Bronlar"], ["sorovlar", "Guruh so‘rovlari"], ["takliflar", "Takliflarim"], ["kalendar", "Kalendar"], ["chiptalar", "Chiptalar"]]], ["Tahlil", [["tahlil", "Daromad"], ["bozor", "Bozor tahlili"]]], ["Hisob", [["tarif", "Tarif"], ["hisob", "Sozlamalar"]]]];
+  const GROUPS = [["AI yordamchi", [["yordamchi", "AI yordamchi"]]], ["Smart bron", [["bronlar", "Bronlar"], ["xabarlar", "Xabarlar"], ["sorovlar", "Guruh so‘rovlari"], ["takliflar", "Takliflarim"], ["kalendar", "Kalendar"], ["chiptalar", "Chiptalar"]]], ["Tahlil", [["tahlil", "Daromad"], ["bozor", "Bozor tahlili"]]], ["Hisob", [["tarif", "Tarif"], ["hisob", "Sozlamalar"]]]];
   const group = GROUPS.find(([, t]) => t.some(([id]) => id === cur)) ?? GROUPS[1];
-  const ICON = { yordamchi: "spark", sorovlar: "people", bronlar: "calendar", takliflar: "home", kalendar: "clock", chiptalar: "ticket", tahlil: "chart", bozor: "globe", tarif: "check", hisob: "gear" };
-  const count = (id) => id === "bronlar" && home.sums.waiting > 0 && el("span.count", { "aria-label": `${home.sums.waiting} ta yangi` }, String(home.sums.waiting));
+  const ICON = { yordamchi: "spark", xabarlar: "bell", sorovlar: "people", bronlar: "calendar", takliflar: "home", kalendar: "clock", chiptalar: "ticket", tahlil: "chart", bozor: "globe", tarif: "check", hisob: "gear" };
+  const unread = home.sums.questions + home.bookings.filter((b) => ["paid", "confirmed"].includes(b.status) && b.messages.at(-1)?.sender === "guest").length;
+  const badge = (n) => n > 0 && el("span.count", { "aria-label": `${n} ta yangi` }, String(n));
+  const count = (id) => (id === "bronlar" ? badge(home.sums.waiting) : id === "xabarlar" ? badge(unread) : false);
   document.getElementById("bottom").replaceChildren(...GROUPS.map((g) => el("a", { href: "#" + g[1][0][0], "aria-current": g === group ? "true" : null }, icon(ICON[g[1][0][0]], 23), g[0], count(g[1][0][0]))));
   page(el("div.shell", {}, el("nav.side", { "aria-label": "Kabinet" }, GROUPS.map(([name, items]) => el("section", {}, el("h2", {}, name), items.map(([id, text]) => el("a", { href: "#" + id, "aria-current": cur === id ? "page" : null }, icon(ICON[id], 20), text, count(id)))))), el("div.stack", {},
     el("div.row.between", {}, el("div.row", {}, el("h1", {}, home.name), home.verified && el("span.verified", {}, icon("shield", 18), "Tekshirilgan"), home.plan.plan !== "free" && el("span.badge.ok", {}, PLAN_NAME[home.plan.plan])), el("a.btn.primary", { href: "#yangi" }, "Yangi taklif")),
@@ -407,6 +450,13 @@ async function start() {
     // A search being typed is not interrupted either.
     if (["bronlar", "takliflar"].includes(tab()) && document.activeElement?.type !== "search") draw();
     else if (tab() === "yordamchi") app.querySelector(".shell > .stack > .stack:last-child")?.refresh?.();
+    if (ev.type === "question" || ev.type === "request") { // a traveller asks before booking, or a group asks for a price
+      const say = ev.type === "question" ? "Yangi savol keldi. Xabarlar bo‘limida javob bering." : "Guruh narx so‘ramoqda. Guruh so‘rovlari bo‘limida javob bering.";
+      toast(say);
+      speak(say);
+      if (["xabarlar", "sorovlar"].includes(tab()) && document.activeElement?.tagName !== "TEXTAREA") draw();
+      return;
+    }
     const b = home.bookings.find((x) => x.id === ev.id);
     if (!b) return;
     const say = ev.type === "booking" ? `Yangi bron! ${b.guest_name}, ${b.guests} kishi, ${uzDate(b.date)}, soat ${b.time}. Sizga ${som(b.host_uzs)}.`

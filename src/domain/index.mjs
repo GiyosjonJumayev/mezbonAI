@@ -14,9 +14,12 @@ import { createWaitlist } from "./waitlist.mjs";
 import { createResellers } from "./resellers.mjs";
 import { createPromos } from "./promos.mjs";
 import { createGroups } from "./groups.mjs";
+import { createGuests } from "./guests.mjs";
 import { createVouchers } from "./vouchers.mjs";
 import { createTrips } from "./trips.mjs";
 import { createPayments } from "../payments/payments.mjs";
+import { createStats } from "./stats.mjs";
+import { createConsole } from "./console.mjs";
 
 /** Listeners hear about a change only after PostgreSQL has saved it. A failing listener never breaks the change. */
 export function createEvents(db) {
@@ -34,14 +37,14 @@ export function createDomain({ db, config, fetchFn = fetch }) {
   let payments;
   const refunds = { summary: (...a) => payments.summary(...a), refundBooking: (...a) => payments.refundBooking(...a) };
 
-  const accounts = createAccounts({ db, audit, site: config });
+  const accounts = createAccounts({ db, audit, site: config, events });
   const plans = createPlans({ db, accounts });
   const catalog = createCatalog({ db, accounts, plans, events });
   const availability = createAvailability({ db, catalog, events });
   const promos = createPromos({ db, audit }), vouchers = createVouchers({ db, audit });
   const bookings = createBookings({ db, events, accounts, catalog, availability, plans, refunds, promos, vouchers });
   payments = createPayments({ db, config, fetchFn, accounts, catalog, bookings, plans, vouchers, events, audit });
-  const groups = createGroups({ db, events, accounts, catalog, bookings });
+  const groups = createGroups({ db, events, accounts, catalog, bookings }), guests = createGuests({ db, events, accounts, catalog, config });
   const trips = createTrips({ db, catalog, availability, bookings });
   const waitlist = createWaitlist({ db, catalog, availability });
   const insights = createInsights({ db, accounts, availability, plans });
@@ -49,9 +52,10 @@ export function createDomain({ db, config, fetchFn = fetch }) {
   const resellers = createResellers({ db, audit, catalog, availability, bookings, payments });
   const metrics = createMetrics({ db, config, partners });
   const admin = createAdmin({ db, accounts, payments, audit, events, config });
+  const stats = createStats({ db }), console_ = createConsole({ db, audit, events, admin });
 
   const core = {};
-  for (const part of [accounts, plans, catalog, availability, bookings, trips, insights, waitlist, groups, vouchers]) for (const [k, fn] of Object.entries(part)) {
+  for (const part of [accounts, plans, catalog, availability, bookings, trips, insights, waitlist, groups, vouchers, guests]) for (const [k, fn] of Object.entries(part)) {
     if (k in core) throw new Error(`Two domain functions are named ${k}`);
     core[k] = typeof fn === "function" ? fn.bind(part) : fn;
   }
@@ -61,5 +65,5 @@ export function createDomain({ db, config, fetchFn = fetch }) {
   for (const k of Object.keys(helper)) if (k in core) throw new Error(`Two domain functions are named ${k}`);
   Object.assign(core, helper);
 
-  return { core, payments, admin, metrics, partners, stage, resellers, promos, vouchers, events, config, db };
+  return { core, payments, admin, stats, console: console_, metrics, partners, stage, resellers, promos, vouchers, events, config, db };
 }

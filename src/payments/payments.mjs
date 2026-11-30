@@ -2,11 +2,19 @@
 // Card data never reaches this server: guests pay on the payment company's own page.
 import { ago, fail, id, str, tashkentNow } from "../lib/util.mjs";
 import { BOOST } from "../domain/plans.mjs";
+import { BANK_HOLD_HOURS } from "../domain/trust.mjs";
 import { clickLink, createClick, createClickApi } from "./click.mjs";
 import { createOcto } from "./octo.mjs";
 import { checkoutLink, createPayme } from "./payme.mjs";
 
 const MAX_ATTEMPTS = 8;
+/** Why a provider's money waits, or nothing. Takes BANK_HOLD_HOURS as its one parameter. */
+const PAYOUT_BLOCK = "CASE WHEN suspended_at IS NOT NULL THEN 'suspended' WHEN verified_at IS NULL THEN 'unverified' WHEN bank_changed_at > now() - make_interval(hours => ?::int) THEN 'bank_hold' END";
+const PAYOUT_WHY = {
+  suspended: "Hisob to‘xtatilgan: pul o‘tkazilmaydi",
+  unverified: "Avval mezbonni tekshiring (shaxsi va hujjati): tekshirilmagan hisobga pul o‘tkazilmaydi",
+  bank_hold: `Bank hisobi yaqinda o‘zgargan: ${BANK_HOLD_HOURS} soat kutiladi`,
+};
 /** A trip is refunded booking by booking, so it needs a company that can send part of a payment back. */
 const PARTIAL = ["octo", "test"];
 
@@ -239,18 +247,29 @@ export function createPayments({ db, config, fetchFn, accounts, catalog, booking
       return { available: Math.max(0, r.earned - paid), upcoming: r.upcoming, paid_out: paid, payouts: await db.all("SELECT id, amount_uzs, reference, created_at FROM payouts WHERE host_id=? ORDER BY created_at DESC LIMIT 24", hostId) };
     },
     /** Every provider with money to receive, and where it goes. */
-    async payoutList() {
-      const hosts = await db.all("SELECT id, name, bank_account, bank_mfo, bank_holder FROM hosts WHERE NOT demo AND NOT stage ORDER BY name");
-      const out = [];
-      for (const h of hosts) { const b = await api.balance(h.id); if (b.available > 0) out.push({ id: h.id, name: h.name, holder: h.bank_holder, account: h.bank_account, mfo: h.bank_mfo, amount_uzs: b.available }); }
-      return out;
+    /**
+     * What the bank should transfer. Money goes only to a provider the administrator verified, who is not suspended,
+     * and whose bank account has not changed in the last BANK_HOLD_HOURS. Who waits, and why, is listed apart.
+     */
+    async payoutList({ held = false } = {}) {
+      const hosts = await db.all(`SELECT id, name, bank_account, bank_mfo, bank_holder, ${PAYOUT_BLOCK} blocked FROM hosts WHERE NOT demo AND NOT stage ORDER BY name`, BANK_HOLD_HOURS);
+      const out = [], wait = [];
+      for (const h of hosts) {
+        const b = await api.balance(h.id);
+        if (b.available <= 0) continue;
+        const row = { id: h.id, name: h.name, holder: h.bank_holder, account: h.bank_account, mfo: h.bank_mfo, amount_uzs: b.available };
+        (h.blocked ? wait : out).push(h.blocked ? { ...row, why: h.blocked } : row);
+      }
+      return held ? { list: out, held: wait } : out;
     },
     async hostBalance(credential) { return api.balance((await accounts.authHost(credential)).id); },
     /** Records a transfer the administrator has already made at the bank. This server moves no money. */
     recordPayout: (hostId, amount, reference, by = "admin") => db.tx(async () => {
       const ref = str(reference, "Bank to‘lov raqami", 80);
       if (!Number.isInteger(amount) || amount <= 0) throw fail(400, "Summa noto‘g‘ri");
-      if (!(await db.one("SELECT id FROM hosts WHERE id=? FOR UPDATE", String(hostId)))) throw fail(404, "Hisob topilmadi", "notfound");
+      const h = await db.one(`SELECT id, ${PAYOUT_BLOCK} blocked FROM hosts WHERE id=? FOR UPDATE`, BANK_HOLD_HOURS, String(hostId));
+      if (!h) throw fail(404, "Hisob topilmadi", "notfound");
+      if (h.blocked) throw fail(409, PAYOUT_WHY[h.blocked], "payout");
       if (amount > (await api.balance(hostId)).available) throw fail(409, "Summa mavjud qoldiqdan katta");
       const pid = id("o_");
       await db.run("INSERT INTO payouts (id,host_id,amount_uzs,reference) VALUES (?,?,?,?)", pid, hostId, amount, ref);
