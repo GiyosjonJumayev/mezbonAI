@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 15.0
+# SilkRoad Experience OS 17.0
 
 **AI-powered Tourism Business Operating System.** Every Local Experience. One Digital Platform. [O‘zbekcha](docs/README.uz.md)
 
@@ -20,6 +20,27 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Six-digit e-mail codes** | Sign in on any device with a code that arrives by e-mail. It works once, for 10 minutes and 5 tries, is stored only as a hash, and the answer never reveals whether an address has an account. The e-mail link still works too. |
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
+
+## New in 17.0: heritage for tourists, tour firms, makers and investors
+
+| | |
+|---|---|
+| **Live group tours** | A guide taps "Lead a group tour" and shows a code and QR. Every traveller's phone follows the guide's stops, time of day and camera, and reads each stop aloud in that traveller's own language: one guide, a group speaking ten languages. Nothing is installed and nothing is stored; rooms close after four idle hours. |
+| **3D tour on any website** | Each site page gives tour companies a one-line code to embed the 3D model, the tour and the AI guide in their own website, with a link back to the full page. |
+| **Day, sunset and night** | The models can be seen in daylight, at sunset or at night with warm floodlights, like Registan in the evening. Numbered points on the model take you to each stop. |
+| **Heritage passport** | Finishing a tour earns a stamp; tapping "I'm here" next to the monument earns a gold one (checked against the location, kept only on the phone). |
+| **Chor Minor** | A seventh site: the four-towered gatehouse in Bukhara (1807). |
+| **Numbers** | Views, tours started and finished, guide questions, AR, clicks to offers, group tours and embeds per site, counted once per visitor and half hour without personal data. The administrator sees them next to the investor numbers; makers see the sites of their regions in their analytics. |
+
+## New in 16.0: historic sites in 3D and AR
+
+| | |
+|---|---|
+| **3D reconstructions** | Six sites in Bukhara, Khiva and Samarkand as interactive 3D models: Kalon Minaret, the Samanid Mausoleum, Kalta Minor, Gur-e-Amir, Bibi-Khanym and Registan. Turn them with a finger, the mouse or the keyboard. Three show another moment in time: Kalta Minor as planned (about 70 m), Bibi-Khanym before restoration and Registan in 1420. The models are schematic and say so: shape and proportion, not survey drawings. |
+| **AR with the phone camera** | On Android (WebXR) the model is placed on the floor or a table, at table size or real size. On iPhone and other phones the camera picture shows the monument standing in front of you, steered by the gyroscope. |
+| **Virtual tour with an audio guide** | Each site has 4–5 stops; the camera flies to each one while the guide reads it aloud in the visitor's language, using the device's own voices. Texts are written by hand in Uzbek, English and Russian and translated once by AI into the other seven languages, then kept. |
+| **AI historical guide** | Ask anything about the site in any of the 10 languages. With Claude the guide answers from our notes plus well-established history, marks legends as legends and stays on the topic; without AI it answers from the notes. |
+| **Listen on every offer** | Each offer page can be read aloud, and links to the historic sites in the same region; each site page shows the local experiences nearby, so sightseeing leads to bookings. |
 
 ## New in 15.0
 

@@ -23,10 +23,10 @@ function sniffImage(b) {
   return null;
 }
 
-export function createRoutes({ core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, promos, config, db, push, mail, rates, photos }) {
+export function createRoutes({ tours, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, promos, config, db, push, mail, rates, photos }) {
   mkdirSync(photos, { recursive: true });
   const limitAi = limiter(20, 60e3), limitSignup = limiter(10, 10 * 60e3), limitLogin = limiter(20, 10 * 60e3), limitTicket = limiter(60, 60e3), limitAdmin = limiter(5, 15 * 60e3), limitReport = limiter(5, 3600e3), limitLetter = limiter(6, 3600e3), limitStage = limiter(10, 3600e3), limitPay = limiter(20, 60e3), limitMail = limiter(5, 10 * 60e3), limitAddress = limiter(3, 3600e3), limitBook = limiter(20, 10 * 60e3), limitTrip = limiter(5, 10 * 60e3);
-  const limitCode = limiter(10, 3600e3), limitPromo = limiter(15, 10 * 60e3), newSearch = counter(1, 10 * 60e3); // one visitor repeating a search is one signal of demand
+  const limitCode = limiter(10, 3600e3), limitPromo = limiter(15, 10 * 60e3), newSearch = counter(1, 10 * 60e3), limitGuide = limiter(40, 3600e3), limitTour = limiter(10, 3600e3), limitLead = limiter(240, 60e3), seenOnce = counter(1, 30 * 60e3); // one visitor repeating a search is one signal of demand
   const newView = counter(1, 30 * 60e3);
   const dropPhoto = (f) => (f ? unlink(path.join(photos, path.basename(f))).catch(() => {}) : null);
   const tripView = async (token) => { const { id, ...t } = await core.trip(token); return { ...t, payMethods: payments.tripMethods() }; };
@@ -86,6 +86,15 @@ export function createRoutes({ core, payments, admin, stats, console: desk, metr
     },
     "GET /api/listings/:id/availability": ({ id, q }) => core.availability(id, q.get("from"), Number(q.get("days")) || 21),
     "GET /api/providers/:id": ({ id }) => core.provider(id),
+    "GET /api/heritage": ({ q }) => core.heritageList(q.get("lang")),
+    "GET /api/heritage/:id": ({ id, q }) => core.heritageSite(id, q.get("lang")),
+    "POST /api/heritage/:id/ask": ({ id, body, ip }) => { limitAi(ip); limitGuide(ip); return core.heritageAsk(id, body); },
+    // One count per visitor, site and kind each half hour: reloading a page does not inflate the numbers.
+    "POST /api/heritage/:id/seen": ({ id, body, ip }) => (seenOnce([ip, id, body.kind].join("|")) ? core.heritageCount(id, body.kind) : { ok: true }),
+    "POST /api/tours": async ({ body, ip }) => { limitTour(ip); const t = tours.create(body.site); await core.heritageCount(t.site, "group"); return t; },
+    "GET /api/tours/:id": ({ id }) => tours.get(id),
+    "POST /api/tours/:id": ({ id, body, ip }) => { limitLead(ip); return tours.update(id, body); },
+    "POST /api/tours/:id/end": ({ id, body }) => tours.end(id, body.key),
     "POST /api/trips/plan": ({ body, ip }) => { limitAi(ip); return core.planTrip(body); },
     "POST /api/trips": async ({ body, ip }) => { limitTrip(ip); return tripView((await core.bookTrip(body)).token); },
     "GET /api/trips/:id": ({ id }) => tripView(id),
@@ -237,6 +246,12 @@ export function createRoutes({ core, payments, admin, stats, console: desk, metr
     "POST /api/host/listings/:id/boost": ({ key, id, body, ip }) => { limitPay(ip); return payments.startBoost(key, id, body.method); },
     "POST /api/host/bank": ({ key, body }) => core.setBank(key, body),
     "GET /api/host/questions": ({ key }) => core.questions(key),
+    /** The historic-site pages of the regions where this provider sells: they show the provider's offers. */
+    "GET /api/host/heritage": async ({ key }) => {
+      const h = await core.authHost(key), regions = (await db.all("SELECT DISTINCT region FROM listings WHERE host_id=? AND status='published'", h.id)).map((r) => r.region);
+      const st = await core.heritageStats(30);
+      return { days: st.days, regions, sites: st.sites.filter((x) => regions.includes(x.region)) };
+    },
     "POST /api/host/questions/:id": ({ key, id, body }) => core.answerQuestion(key, id, body.text),
     "POST /api/host/profile": ({ key, body }) => core.setProfile(key, body),
     "POST /api/host/avatar": async ({ key, body }) => {
@@ -271,6 +286,7 @@ export function createRoutes({ core, payments, admin, stats, console: desk, metr
     "POST /api/admin/resellers/:id": ({ id, body }) => resellers.setReseller(id, body),
     "GET /api/admin/partners": async () => ({ totals: await partners.letterTotals(), list: await partners.partners() }),
     "POST /api/admin/partners/:id": ({ id, body }) => partners.setPartner(id, body),
+    "GET /api/admin/heritage": ({ q }) => core.heritageStats(Number(q.get("days")) || 30),
     "GET /api/admin/metrics": ({ q }) => metrics.investor({ days: Number(q.get("days")) || 90, sample: q.get("sample") === "1" }),
     "GET /api/admin/hosts": ({ q }) => admin.hosts(q.get("q") ?? ""),
     // The dashboard: numbers by period, activity, region and provider; money; the verification queue; activities.

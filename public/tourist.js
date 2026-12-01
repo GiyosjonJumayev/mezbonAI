@@ -3,12 +3,13 @@ import { art, icon } from "/art.js";
 import { explore } from "/explore.js";
 import { extrasCost, unitPrice } from "/price.js";
 import { planner, tripPage } from "/trip.js";
+import { heritageList, heritageSite, listenButton, sitesIn } from "/heritage.js";
 import { demoBanner, enablePush, installButton, pushSupported, themePicker } from "/pwa.js";
 
 const app = document.getElementById("app");
 const query = () => new URLSearchParams(location.search);
 /** Shown inside a provider's own website: the booking box of one offer, nothing around it. */
-const embedded = query().get("embed") === "1" && Boolean(query().get("l"));
+const embedded = query().get("embed") === "1" && Boolean(query().get("l") || query().get("meros"));
 if (embedded) document.documentElement.classList.add("embed");
 let cfg;
 try { cfg = await api("/api/config"); } catch (e) {
@@ -258,6 +259,7 @@ async function detail(id, lid) {
   const fav = heart(l);
   fav.style.position = "static";
   const similar = el("section.stack", { style: "gap:18px" });
+  const sites = el("span.row");
   const bar = days.length && el("div.buybar", {}, buy, el("button.primary", { onclick: () => { form.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "start" }); } }, t("book")));
   if (embedded) { // the booking box alone, with the offer's name and a way to the full page
     app.replaceChildren(el("div.wrap.embedbox", {}, el("div.row.between", {}, el("h1.h2", {}, l.i18n[lang].title), el("a.small", { href: `/?l=${l.id}&lang=${lang}`, target: "_blank", rel: "noopener" }, t("poweredBy"))), form, wait));
@@ -269,6 +271,7 @@ async function detail(id, lid) {
         el("ul.specs", {}, [["pin", placeOf(l)], ["clock", `${l.duration_min} ${t("minutes")}`], ["people", `${l.capacity} ${t("upTo")}`]].map(([i, v]) => el("li", {}, icon(i, 20), v)), l.reviews > 0 && el("li", {}, rating(l)), l.instant && el("li.deal", {}, icon("check", 20), t("instantBadge")))),
       el("div.who", {}, avatar(l.host, l.host_avatar), el("div", {}, l.host_languages?.length > 0 && el("p.small.muted", {}, `${t("speaks")}: ${l.host_languages.map((g) => cfg.langNames[g]).join(", ")}`), el("b", {}, link({ host: l.host_id }, "a", {}, l.host)), el("div.muted.small", {}, cfg.providerTypes[l.host_type][lang], l.hosted > 0 && ` · ${l.hosted} ${t("hosted")}`), verified(l))),
       el("p", { style: "font-size:1.08rem;max-width:62ch" }, l.i18n[lang].description),
+      el("div.row", {}, listenButton(() => `${l.i18n[lang].title}. ${l.i18n[lang].description}`, lang, t), sites),
       el("ul.promise", {}, [["check", "freeCancel"], ["chart", "trustPrice"], ["globe", "trustTalk"]].map(([i, k]) => el("li", {}, icon(i, 26), t(k)))),
       l.reviewList.length > 0 && el("section.card", {}, el("h2", {}, t("reviews")), l.reviewList.map((r) => el("div.review", {}, el("div.row", {}, el("span.star", { role: "img", "aria-label": `${r.rating} / 5` }, "★".repeat(r.rating)), el("b", {}, r.by), el("span.muted.small", {}, r.date)), r.text && el("p", { dir: "auto", lang: r.lang }, r.text)))),
       el("div", {}, el("button.ghost.mini.text", { type: "button", onclick: () => reportForm(l) }, icon("flag", 18), t("report")))),
@@ -278,6 +281,7 @@ async function detail(id, lid) {
     watch = new IntersectionObserver(([e]) => { e.isIntersecting ? bar.setAttribute("data-off", "") : bar.removeAttribute("data-off"); });
     watch.observe(form);
   }
+  sitesIn(l.region, lang).then((xs) => { if (id === renderId) sites.replaceChildren(...xs.slice(0, 3).map((x) => link({ meros: x.id }, "a.btn.ghost.mini", {}, icon("dome", 18), `${x.name}: ${t("exploreIn3d")}`))); });
   const rest = (await api("/api/listings?log=0").catch(() => [])).filter((x) => x.id !== l.id).map((x) => [x, (x.category === l.category) * 2 + (x.region === l.region)]).filter(([, s]) => s).sort((a, b) => b[1] - a[1]).slice(0, 4);
   if (id === renderId && rest.length) similar.replaceChildren(el("h2", {}, t("similar")), el("div.grid", {}, rest.map(([x]) => card(x))));
 }
@@ -651,9 +655,9 @@ async function saved(id) {
 
 // ---- shell ------------------------------------------------------------------------------------
 function chrome(q) {
-  const here = q.has("my") || q.has("b") || q.has("trip") ? "my" : q.has("saved") ? "saved" : q.has("plan") ? "trip" : "explore";
-  const items = [["explore", "search", {}], ["trip", "route", { plan: 1 }], ["saved", "heart", { saved: 1 }], ["my", "ticket", { my: 1 }]];
-  const label = { explore: "explore", trip: "trip", saved: "saved", my: "myBookings" };
+  const here = q.has("my") || q.has("b") || q.has("trip") ? "my" : q.has("saved") ? "saved" : q.has("plan") ? "trip" : q.has("meros") ? "heritage" : "explore";
+  const items = [["explore", "search", {}], ["heritage", "dome", { meros: 1 }], ["trip", "route", { plan: 1 }], ["saved", "heart", { saved: 1 }], ["my", "ticket", { my: 1 }]];
+  const label = { explore: "explore", heritage: "heritage", trip: "trip", saved: "saved", my: "myBookings" };
   const build = (size) => [...items.map(([k, i, p]) => link(p, "a", { "aria-current": k === here ? "page" : null }, icon(i, size), t(label[k]))), el("a", { href: "/mezbon" }, icon("user", size), t("forHosts"))];
   document.getElementById("nav").replaceChildren(...build(19));
   document.getElementById("bottom").replaceChildren(...build(23));
@@ -663,7 +667,7 @@ function chrome(q) {
   document.getElementById("prefs").replaceChildren(...[cur].filter(Boolean), installButton(t("install")), themePicker({ theme: t("theme"), auto: t("auto"), light: t("light"), dark: t("dark") }), el("a.back", { href: `/impact?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("impact")), el("a.back", { href: "/?gift=1" }, t("giftNav")), el("a.back", { href: "/panel" }, "Talab paneli"));
 }
 
-const tripCtx = () => ({ app, query, swap, card, dayName, keep, offlineNote, calm, t, cfg, lang, run, why: whyNot, money, longDate, regionName, placeOf, link, page, back, go, hotel, contactFields, addDays, today, copy, alive: (id) => id === renderId, every: (fn, ms) => { poll = setInterval(() => { if (!document.hidden) fn().catch(() => {}); }, ms); } });
+const tripCtx = () => ({ embedded, app, query, swap, card, dayName, keep, offlineNote, calm, t, cfg, lang, run, why: whyNot, money, longDate, regionName, placeOf, link, page, back, go, hotel, contactFields, addDays, today, copy, alive: (id) => id === renderId, every: (fn, ms) => { poll = setInterval(() => { if (!document.hidden) fn().catch(() => {}); }, ms); } });
 
 async function render() {
   const id = ++renderId;
@@ -688,6 +692,8 @@ async function render() {
     else if (q.has("plan")) planner(tripCtx(), id);
     else if (q.get("leave")) leavePage(q.get("leave"));
     else if (q.get("host")) await hostPage(id, q.get("host"));
+    else if (q.get("meros") && q.get("meros") !== "1") await heritageSite(tripCtx(), id, q.get("meros"));
+    else if (q.has("meros")) await heritageList(tripCtx(), id);
     else if (q.get("l")) await detail(id, q.get("l"));
     else if (q.has("my")) await mine(id);
     else if (q.has("saved")) await saved(id);
