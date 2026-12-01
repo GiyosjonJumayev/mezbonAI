@@ -119,7 +119,7 @@ function busyTable(rows) {
 export function analytics({ cfg }) {
   let days = 30;
   return live(async (refresh) => {
-    const a = await api(`/api/host/analytics?days=${days}`), t = a.totals;
+    const [a, her] = await Promise.all([api(`/api/host/analytics?days=${days}`), api("/api/host/heritage").catch(() => null)]), t = a.totals;
     const diff = a.previous.earned ? `${t.earned >= a.previous.earned ? "+" : "−"}${Math.abs(Math.round((t.earned / a.previous.earned - 1) * 100))}% oldingi davrga nisbatan` : null;
     const download = () => {
       const head = ["bron_sanasi", "tashrif_sanasi", "vaqt", "taklif", "mehmonlar", "kanal", "holat", "jami_som", "platforma_som", "mehmonxona_som", "sizga_som"];
@@ -145,6 +145,8 @@ export function analytics({ cfg }) {
         card("Eng band vaqtlar (mehmonlar soni)", busyTable(a.busy)),
         el("div.two", {}, share(a.channels, (k) => CHANNEL[k], "Savdo kanallari"), share(a.languages, (k) => cfg.langNames[k], "Mehmonlar tili"))]
         : lock("Takliflar, kanallar va tillar kesimi, uzoq davr va CSV eksport Pro tarifida ochiladi."),
+      her?.sites.length > 0 && card("Obida sahifalari, 30 kun", el("p.small.muted", {}, "Sayyohlar shu obidalarni 3D’da ko‘rganda, sahifa ostida sizning viloyatingizdagi takliflar chiqadi. «Taklifga o‘tdi» — obida sahifasidan taklifga bosganlar (hamma mezbonlar uchun jami)."),
+        table([["Obida", 0], ["Ko‘rishlar", 1], ["Sayohat tinglandi", 1], ["AI gidga savol", 1], ["Taklifga o‘tdi", 1]], her.sites.map((x) => [x.name, String(x.views), String(x.tours), String(x.questions), String(x.clicks)]))),
     ].flat();
   });
 }

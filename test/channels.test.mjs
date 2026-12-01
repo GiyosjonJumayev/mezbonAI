@@ -102,6 +102,8 @@ test("OCTO: a hold expires, a full time is refused, and cancelling gives the pla
   const soon = randomUUID(), tomorrow = day(1);
   await call("POST", "/bookings", { uuid: soon, productId: l.id, optionId: "DEFAULT", availabilityId: `${tomorrow}T10:00+05:00`, unitItems: [{ unitId: "adult" }] });
   await call("POST", `/bookings/${soon}/confirm`, { contact: { fullName: "Late Guest" } });
+  // Today at 10:00 is always less than 24 hours away (or already past), whatever the time of the test run.
+  await s.db.run("UPDATE bookings SET date=? WHERE reseller_uuid=?", day(0), soon);
   assert.equal((await call("POST", `/bookings/${soon}/cancel`, {})).body.error, "UNPROCESSABLE_ENTITY");
 });
 

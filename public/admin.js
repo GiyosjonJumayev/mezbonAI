@@ -62,7 +62,7 @@ function payout(h) {
 export async function operations(root) {
   const a = await api("/api/admin");
   sample ??= !a.methods.some((m) => m !== "test"); // a demonstration starts with its sample data
-  const c = a.counts, box = el("div"), letters = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), sellers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), codes = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), payouts = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), numbers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), search = el("input", { type: "search", value: q, placeholder: "Ism yoki ID", "aria-label": "Mezbon qidirish" });
+  const c = a.counts, box = el("div"), letters = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), sellers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), codes = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), payouts = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), numbers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), heritage = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), search = el("input", { type: "search", value: q, placeholder: "Ism yoki ID", "aria-label": "Mezbon qidirish" });
   const pay = (p) => el("span.badge" + (PAY_STATUS[p.status]?.[1] ?? ""), {}, PAY_STATUS[p.status]?.[0] ?? p.status);
   root.replaceChildren(el("div.stack.ops", {},
     el("div.tiles", {}, [["Mezbonlar", c.hosts], ["Sotuvdagi takliflar", c.listings], ["Javob kutayotgan bronlar", c.waiting], ["Tasdiqlangan bronlar", c.confirmed], ["Qabul qilingan pul", som(c.received)]].map(([k, v]) => el("div.card.tile", {}, el("b", {}, String(v)), el("span.muted", {}, k)))),
@@ -78,10 +78,11 @@ export async function operations(root) {
     card("Sotuv hamkorlari (OCTO API)", sellers),
     card("Niyat xatlari", letters),
     card("Investor ko‘rsatkichlari", numbers),
+    card("Meros: 3D, AR va AI gid", heritage),
     card("Mezbonlar", el("form.compose", { role: "search", onsubmit: (e) => { e.preventDefault(); q = search.value.trim(); hosts(box).catch((x) => toast(explain(x), true)); } }, search, el("button", { type: "submit" }, icon("search", 20), "Qidirish")), box),
     card("So‘nggi to‘lovlar", a.payments.length ? table("To‘lovlar", ["Vaqt", "Turi", "Usul", "Summa", "Holati", "Izoh"], a.payments.map((p) => [when(p.created_at), KIND[p.kind] ?? "Bron", PROVIDER[p.provider], som(p.amount_uzs), pay(p), p.note ?? ""])) : el("p.muted", {}, "Hali to‘lov yo‘q.")),
     card("Amallar jurnali", a.audit.length ? table("Jurnal", ["Vaqt", "Kim", "Amal", "Obyekt"], a.audit.map((x) => [when(x.at), x.actor === "system" ? "tizim" : x.actor === "admin" ? "ma’mur" : x.actor, ACTION[x.action] ?? x.action, x.target])) : el("p.muted", {}, "Hali yozuv yo‘q."))));
-  await Promise.all([hosts(box), investor(numbers), letterList(letters), sellerList(sellers), promoList(codes), payoutList(payouts)]);
+  await Promise.all([hosts(box), investor(numbers), heritageNumbers(heritage), letterList(letters), sellerList(sellers), promoList(codes), payoutList(payouts)]);
 }
 
 // ---- payouts ----------------------------------------------------------------------------------------
@@ -143,6 +144,18 @@ async function letterList(box) {
     el("div.tiles.three", {}, [["Tasdiqlangan xat", t.confirmed, `${t.waiting} ta qo‘ng‘iroq kutmoqda`], ["Hunarmand / mehmonxona", `${t.hosts} / ${t.hotels}`, `${t.regions} ta hudud`], ["Haftasiga guruh", t.groups_week, t.price ? `narx medianasi ${som(t.price)}` : null], ["12% ga rozi", share(t.c12)], ["15% ga rozi", share(t.c15)], ["18% ga rozi", share(t.c18)]].map(([k, v, sub]) => el("div.card.tile", {}, el("b", {}, String(v)), el("span.muted", {}, k), sub && el("span.small.muted", {}, sub)))),
     list.length ? table("Niyat xatlari", ["Hamkor", "Taklif", "Komissiya", "Holati", "Amallar"], list.map((p) => [el("div", {}, el("b", {}, p.name), el("div.small.muted", {}, WHO[p.kind], " · ", p.region), p.phone && el("a", { href: `tel:${p.phone}` }, p.phone)), el("div", {}, p.offer, el("div.small.muted", {}, [p.price_uzs && som(p.price_uzs), p.groups_week && `haftasiga ${p.groups_week}`].filter(Boolean).join(" · "))), p.max_commission ? `${p.max_commission}%` : "keyin", el("span.badge" + LETTER[p.status][1], {}, LETTER[p.status][0]),
       p.status === "withdrawn" ? "" : el("div.row", {}, p.status === "signed" && el("button.mini.text", { onclick: set(p, "verified", `${p.name}: qo‘ng‘iroq qildingizmi va niyatini tasdiqladimi?`) }, "Tasdiqlash"), p.status === "verified" && el("button.mini.text", { onclick: set(p, "joined") }, "Platformada"), p.status !== "rejected" && el("button.mini.text.danger", { onclick: set(p, "rejected", "Xat rad etilsinmi?") }, "Rad etish"))])) : el("p.muted", {}, "Hali xat yo‘q.")));
+}
+
+// ---- historic sites ------------------------------------------------------------------------------
+let heritageDays = 30;
+async function heritageNumbers(box) {
+  const h = await api(`/api/admin/heritage?days=${heritageDays}`), pct = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`), again = () => heritageNumbers(box).catch((x) => toast(explain(x), true));
+  const T = h.total;
+  box.replaceChildren(el("div.stack", { style: "gap:16px" },
+    el("div.chips", { role: "group", "aria-label": "Davr" }, [7, 30, 90, 365].map((d) => el("button", { "aria-pressed": String(d === h.days), onclick: () => { heritageDays = d; again(); } }, d === 365 ? "1 yil" : `${d} kun`))),
+    el("p.small.muted", {}, "Har bir tashrifchi har bir obida va amal uchun yarim soatda bir marta sanaladi. Shaxsiy ma’lumot saqlanmaydi."),
+    el("div.tiles.three", {}, [["Obida sahifasi ko‘rildi", T.views], ["Sayohat boshlandi", T.tours, `oxirigacha: ${pct(h.finish_rate)}`], ["AI gidga savollar", T.questions], ["AR ochildi", T.ar], ["Taklifga o‘tdi", T.clicks, `ko‘rishdan: ${pct(h.click_rate)}`], ["Guruh sayohatlari / saytlarga qo‘yilgan", `${T.groups} / ${T.embeds}`]].map(([k, v, sub]) => el("div.card.tile", {}, el("b", {}, String(v)), el("span.muted", {}, k), sub && el("span.small.muted", {}, sub)))),
+    table("Obidalar", ["Obida", "Ko‘rish", "Sayohat", "Oxirigacha", "Savol", "AR", "Taklifga", "Guruh", "Saytda"], h.sites.map((x) => [x.name, x.views, x.tours, x.finished, x.questions, x.ar, x.clicks, x.groups, x.embeds].map(String)))));
 }
 
 // ---- numbers for investors ----------------------------------------------------------------------

@@ -9,13 +9,15 @@ import { createOctoApi } from "./octo.mjs";
 import { createRoutes } from "./routes.mjs";
 import { createSeo } from "./seo.mjs";
 import { createStatic } from "./static.mjs";
+import { createTours } from "./tours.mjs";
 
 const device = (ua = "") => [/Edg/.test(ua) ? "Edge" : /Firefox/.test(ua) ? "Firefox" : /Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Brauzer", /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : ""].filter(Boolean).join(", ");
 
 export function createHttp(app) {
   const { core, payments, config, live } = app;
   const photos = path.join(config.dataDir, "photos");
-  const octo = createOctoApi(app), routes = createRoutes({ ...app, photos }), seo = createSeo(app), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
+  const tours = createTours();
+  const octo = createOctoApi(app), routes = createRoutes({ ...app, photos, tours }), seo = createSeo(app), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
   const streams = new Map(); // host id → Set of open event streams
   const limitWrite = limiter(90, 60e3), limitPayCallback = limiter(1200, 60e3), limitRead = limiter(600, 60e3);
   const SESSION = config.https ? "__Host-sr" : "sr", ADMIN = config.https ? "__Host-sra" : "sra", GUEST = config.https ? "__Host-srg" : "srg";
@@ -69,6 +71,8 @@ export function createHttp(app) {
         });
         return;
       }
+      const followTour = req.method === "GET" && /^\/api\/tours\/([A-Za-z0-9]{6})\/live$/.exec(pathname);
+      if (followTour) { limitRead(ip); return tours.open(res, followTour[1]); }
       const stream = req.method === "GET" && /^\/api\/(?:live|listings\/([\w-]{1,64})\/live|bookings\/([\w-]{1,64})\/live)$/.exec(pathname);
       if (stream) {
         limitRead(ip);
