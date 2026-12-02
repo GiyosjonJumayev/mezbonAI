@@ -99,6 +99,14 @@ export function createAdmin({ db, accounts, payments, audit, events, config }) {
     async retention() {
       const cut = addDays(today(), -config.retentionDays);
       return db.tx(async () => {
+        // Conversations, requests and questions hold an e-mail: they go once nobody has written for the retention period.
+        const talk = await db.all("DELETE FROM conversations WHERE last_at < ? RETURNING id", cut);
+        await db.run("DELETE FROM leads WHERE created_at < ?", cut);
+        await db.run("DELETE FROM questions WHERE created_at < ?", cut);
+        // Old links to a conversation expire; the newest one of each conversation stays, so an e-mail link keeps working.
+        await db.run(`DELETE FROM chat_tokens t WHERE t.created_at < now() - interval '180 days'
+          AND t.created_at < (SELECT MAX(created_at) FROM chat_tokens n WHERE n.conversation_id=t.conversation_id)`);
+        if (talk.length) await audit("system", "chats_removed", `${talk.length} conversations`);
         const rows = await db.all("UPDATE bookings SET guest_name='—', guest_email=NULL, guest_phone=NULL, anonymized_at=now() WHERE anonymized_at IS NULL AND date < ? AND status NOT IN ('paid') RETURNING id", cut);
         if (!rows.length) return 0;
         const ids = rows.map((r) => r.id);

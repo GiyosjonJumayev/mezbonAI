@@ -15,7 +15,13 @@ export function createMaps({ config, fetchFn = fetch }) {
   const dir = path.join(config.dataDir, "tiles"), upstream = config.mapTiles ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const agent = `SilkRoadExperienceOS/1.0 (+${config.publicUrl ?? "https://localhost"})`;
   const pending = new Map();
-  let lastSearch = 0;
+  let lastSearch = 0, minute = 0, fetched = 0;
+  /** All visitors together may make the server fetch only so many new pictures a minute: the map service is shared. */
+  const budget = () => {
+    const now = Date.now();
+    if (now - minute > 60e3) { minute = now; fetched = 0; }
+    if (++fetched > (config.tileBudget ?? 240)) throw fail(503, "Xarita band, birozdan keyin urinib ko‘ring", "busy");
+  };
   const cache = new Map();
 
   async function fetchTile(z, x, y) {
@@ -23,6 +29,7 @@ export function createMaps({ config, fetchFn = fetch }) {
     try { return await readFile(file); } catch {}
     const key = `${z}/${x}/${y}`;
     if (!pending.has(key)) {
+      budget();
       pending.set(key, (async () => {
         const r = await fetchFn(upstream.replace("{z}", z).replace("{x}", x).replace("{y}", y), { headers: { "User-Agent": agent }, signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw fail(502, "Xarita vaqtincha ishlamayapti", "map");

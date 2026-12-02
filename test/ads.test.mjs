@@ -129,6 +129,9 @@ test("map pictures: only around Uzbekistan, fetched once and kept", async () => 
   const b = res(); await maps.tile(b, 12, 2809, 1559);
   assert.deepEqual([a.head[0], b.head[0], calls], [200, 200, 1]);
   await assert.rejects(maps.tile(res(), 12, 2100, 1360), (e) => e.status === 404);
+  const busy = createMaps({ config: { ...testConfig(), tileBudget: 2 }, fetchFn: async () => new Response(png) });
+  await busy.tile(res(), 12, 2809, 1560); await busy.tile(res(), 12, 2809, 1561);
+  await assert.rejects(busy.tile(res(), 12, 2809, 1562), (e) => e.status === 503, "all visitors together have a budget");
   const s = await serve();
   assert.equal((await fetch(`${s.base}/tiles/12/2809/1559.png`)).status, 502, "no network in tests: the page shows a note instead");
 });

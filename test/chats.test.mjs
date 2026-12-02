@@ -95,3 +95,14 @@ test("open pages hear about new messages; a request from an advertisement opens 
   assert.ok((await s.core.leads(guide.key))[0].answered_at, "answering in the chat answers the request");
   assert.equal((await s.core.guestChats("ANNA@example.com")).length, 2);
 });
+
+test("old conversations and their e-mail addresses are removed after the retention period; old links expire", async () => {
+  const s = await app();
+  const r = await (await s.start()).json(), fresh = await (await s.start({ email: "new@example.com" })).json();
+  await s.db.run("UPDATE conversations SET last_at = now() - interval '400 days' WHERE id=?", r.id);
+  await s.db.run("INSERT INTO chat_tokens (token_hash, conversation_id, created_at) VALUES (decode('00ff', 'hex'), ?, now() - interval '200 days')", fresh.id);
+  await s.admin.retention();
+  assert.equal((await fetch(`${s.base}/api/chats/${r.token}`)).status, 404);
+  assert.equal((await s.db.one("SELECT COUNT(*)::int n FROM chat_tokens WHERE conversation_id=?", fresh.id)).n, 1, "the newest link stays");
+  assert.equal((await s.get(`/api/chats/${fresh.token}`)).id, fresh.id);
+});
