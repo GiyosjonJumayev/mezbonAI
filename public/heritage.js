@@ -3,6 +3,7 @@ import { api, copy, el, listen, store, toast } from "/common.js";
 import { icon } from "/art.js";
 import { buildModel, hasModel } from "/monuments.js";
 import { cameraAR, startXR, viewer, webglOk, xrSupported } from "/scene3d.js";
+import { adsSection, siteMap } from "/guides.js";
 
 // ---- speech -----------------------------------------------------------------------------------
 const VOICE = { uz: "uz-UZ", en: "en-GB", ru: "ru-RU", zh: "zh-CN", ko: "ko-KR", ja: "ja-JP", tr: "tr-TR", ar: "ar-SA", de: "de-DE", fr: "fr-FR" };
@@ -111,6 +112,7 @@ export async function heritageList(ctx, id) {
     sites.some((s) => s.lang !== lang) && el("p.note", {}, t(sites.some((s) => s.translating) ? "translatingNote" : "englishNote")),
     el("div.grid.sites", {}, cards),
     el("div.two.even", {}, passport(sites, t), joinBox(ctx)),
+    el("section.card.firms", {}, el("div.row", {}, icon("people", 24), el("h2", {}, ctx.t("guidesTitle"))), el("p", {}, ctx.t("guidesText")), el("div", {}, link({ gidlar: 1 }, "a.btn.primary", {}, ctx.t("guidesTitle")))),
     el("section.card.firms", {}, el("div.row", {}, icon("people", 24), el("h2", {}, t("forFirms"))), el("p", { style: "max-width:70ch" }, t("forFirmsText"))));
   for (const job of queue) { if (!alive(id)) return; await job(); }
 }
@@ -294,8 +296,10 @@ export async function heritageSite(ctx, id, sid) {
       el("div.stack", { style: "gap:14px" }, stage, how,
         el("div.row", {}, arBtn, listenButton(() => s.summary, s.lang, t), here, el("a.btn.ghost", { href: `https://www.google.com/maps/search/?api=1&query=${s.geo.join(",")}`, target: "_blank", rel: "noopener noreferrer" }, icon("pin", 18), t("openMap"))),
         el("p", { dir: "auto", style: "font-size:1.08rem;max-width:66ch" }, s.summary),
-        el("section.card", {}, el("h2", {}, t("facts")), el("ul.facts", {}, s.facts.map((f) => el("li", { dir: "auto" }, f))))),
+        el("section.card", {}, el("h2", {}, t("facts")), el("ul.facts", {}, s.facts.map((f) => el("li", { dir: "auto" }, f)))),
+        siteMap(ctx, s.geo, s.name)),
       el("div.stack", { style: "gap:18px" }, tourCard, guide)),
+    !code && adsSection(ctx, { site: s.id }),
     nearby,
     !code && el("section.card.firms", {}, el("div.row", {}, icon("people", 24), el("h2", {}, t("forFirms"))), el("p", { style: "max-width:70ch" }, t("forFirmsText")),
       el("div.two.even", {}, el("div.stack", { style: "gap:10px" }, el("h3", {}, t("leadTour")), leadBox),

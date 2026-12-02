@@ -20,6 +20,22 @@ Oddiy marketplace emas. Bu mahalliy turizm bizneslarini raqamlashtiradigan, ular
    - Daromad, konversiya, eng band vaqtlar, kelmaganlar, CSV.
    - Narx taqqosi, javobsiz talab, turistlar qidirgan sanalar va tillar.
 
+## 19.0 da yangi: har kim o‘z tilida chat
+
+- Sayyoh mezbon, gid yoki tur firmaga profil, taklif yoki reklamadan yozadi: ism, email va xabar yetarli.
+- Har kim o‘z tilida o‘qiydi va yozadi: xabar o‘quvchi tiliga tarjima qilinadi, asl matn bir bosishda; istalgan xabarni 10 tilning istalganiga o‘girish mumkin.
+- Tayyor iboralar («Narxi qancha?», «Shu kuni bo‘shman» va boshqalar) AI’siz ham 10 tilda aniq.
+- Xabarlar sahifani yangilamay keladi, «Ko‘rildi» belgisi bor; o‘qilmasa emailga xabar boradi.
+- Telefon, havola va karta raqami yashiriladi; mezbon sayyoh emailini ko‘rmaydi; suhbatni yopish mumkin.
+
+## 18.0 da yangi: xaritalar, profillar, gidlar va pullik reklama
+
+- **Xarita:** har bir obida, mezbon, gid, tur firma va taklif xaritada; Google, Yandex va 2GIS orqali yo‘nalish. Xarita rasmlari serverimiz orqali keladi — begona xizmat kim qayerni ko‘rayotganini bilmaydi. Uy manzili bron qilgunga qadar faqat ~1 km hudud bo‘lib ko‘rinadi.
+- **Profil:** rasmlar, tajriba yillari, xizmatlar va narxlar, tillar, obidalar, manzil, reyting. Gid va tur firma — yangi faoliyat turlari; litsenziyani ma’muriyat tekshiradi.
+- **«Bu yerda kim olib boradi»:** obida sahifasida va «Gidlar» katalogida; sayyoh platforma orqali yozadi, javob emailiga keladi.
+- **Reklama:** 14 kun bepul, so‘ng 1 hafta 39 000, 1 oy 119 000, 3 oy 299 000, 1 yil 990 000 so‘m. O‘zi yangilanmaydi; tugashidan 3 kun oldin eslatma keladi.
+- **Statistika:** mezbon o‘z profilini necha kishi ko‘rgani, bog‘langani va xizmatdan foydalanganini ko‘radi; ma’muriyatda Profillar, Reklama va Meros bo‘limlari.
+
 ## 13.0 da yangi: kirish va ro‘yxatdan o‘tish
 
 - **Avval passkey**: brauzer saqlangan passkeyni email maydonining o‘zida taklif qiladi. Parol yo‘q.

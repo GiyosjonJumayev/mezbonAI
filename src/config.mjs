@@ -50,7 +50,7 @@ export function loadConfig(env = process.env) {
     production, publicUrl, https, origin: site.origin, rpId: site.hostname, problems,
     databaseUrl: env.DATABASE_URL, migrateUrl: env.MIGRATE_URL || env.DATABASE_URL, dbSsl: env.DATABASE_SSL === "1" ? { rejectUnauthorized: true } : undefined,
     port: Number(env.PORT) || 4321, host: env.HOST || "127.0.0.1", trustProxy: env.TRUST_PROXY === "1",
-    dataDir: env.MEZBON_DATA || path.join(ROOT, "data"), seed: demoSite || (env.SEED !== "0" && !production), demoSite, stage: demoSite || (!production && testPayments), usdRate: Number(env.USD_RATE) || null,
+    dataDir: env.MEZBON_DATA || path.join(ROOT, "data"), mapTiles: env.MAP_TILES || undefined, geocoder: env.GEOCODER_URL || undefined, seed: demoSite || (env.SEED !== "0" && !production), demoSite, stage: demoSite || (!production && testPayments), usdRate: Number(env.USD_RATE) || null,
     octo, payme, click, fiscal, testPayments, adminKey, adminTotp, mail,
     telegramToken: env.TELEGRAM_BOT_TOKEN || null, telegramBot: /^[A-Za-z0-9_]{5,32}$/.test(env.TELEGRAM_BOT_NAME ?? "") ? env.TELEGRAM_BOT_NAME : null, pushContact: env.PUSH_CONTACT || (https ? publicUrl : "mailto:noreply@example.com"),
     retentionDays: Math.max(30, Number(env.RETENTION_DAYS) || 365),

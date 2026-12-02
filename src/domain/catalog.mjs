@@ -5,6 +5,7 @@ import { CATEGORIES, LANGS, REGIONS } from "../lib/i18n.mjs";
 import { bad, fail, id, int, isDate, known, lang, notFound, str, today } from "../lib/util.mjs";
 import { cleanExtras, cleanPricing, unitPrice } from "./pricing.mjs";
 import { listingGaps } from "./trust.mjs";
+import { publicPlace } from "./ads.mjs";
 
 export const MAX_PHOTOS = 6;
 const OPEN = "l.status='published' AND h.suspended_at IS NULL";
@@ -20,6 +21,8 @@ export const publicListing = (r) => ({
   capacity: r.capacity, weekdays: r.weekdays, times: r.times, i18n: r.i18n, photo: r.photos[0] ?? null, photos: r.photos, hosted: r.hosted, pricing: r.pricing, extras: r.extras, instant: r.instant, promoted: Boolean(r.promoted_until && new Date(r.promoted_until) > new Date()),
   host: r.host_name, host_avatar: r.host_avatar, host_languages: r.host_languages, host_type: r.host_type, verified: Boolean(r.host_verified), demo: r.host_demo,
   rating: r.rating == null ? null : Math.round(r.rating * 10) / 10, reviews: r.review_count,
+  // About 1 km: the exact meeting point is for a guest who booked.
+  area: r.lat == null ? null : [Math.round(r.lat * 100) / 100, Math.round(r.lng * 100) / 100],
 });
 export const hostListing = (r) => ({ ...publicListing(r), status: r.status, cert_no: r.cert_no, address: r.address, lat: r.lat, lng: r.lng, transcript: r.transcript, engine: r.engine, edited: r.edited, closed: r.closed, resell: r.resell, promoted_until: r.promoted_until, missing: [...missing(r), ...listingGaps(r.i18n)] });
 
@@ -179,13 +182,13 @@ export function createCatalog({ db, accounts, plans, events }) {
     },
     /** A provider's public page. Only what helps a traveller decide. */
     async provider(hid) {
-      const h = await db.one(`SELECT h.id, h.name, h.type, h.verified_at, h.demo, h.created_at, h.bio, h.bio_i18n, h.languages, h.avatar FROM hosts h WHERE h.id=? AND h.suspended_at IS NULL AND EXISTS (SELECT 1 FROM listings l WHERE l.host_id=h.id AND l.status='published')`, String(hid));
+      const h = await db.one(`SELECT h.id, h.name, h.type, h.verified_at, h.demo, h.created_at, h.bio, h.bio_i18n, h.languages, h.avatar, h.address, h.region, h.lat, h.lng, h.exact_public, h.licence_checked_at, h.sites, h.regions, h.day_rate_uzs, h.experience_since, h.services, h.photos, h.contacts_public AND (h.public_phone IS NOT NULL OR h.telegram IS NOT NULL OR h.website IS NOT NULL) has_contacts FROM hosts h WHERE h.id=? AND h.suspended_at IS NULL AND (EXISTS (SELECT 1 FROM listings l WHERE l.host_id=h.id AND l.status='published') OR EXISTS (SELECT 1 FROM ads a WHERE a.host_id=h.id AND a.stopped_at IS NULL AND NOT a.paused AND a.until > now()))`, String(hid));
       if (!h) throw notFound("Mezbon topilmadi");
       const stats = await db.one(`SELECT COUNT(b.decided_at) answered, percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM b.decided_at - b.asked_at)) seconds FROM bookings b JOIN listings l ON l.id=b.listing_id
         WHERE l.host_id=? AND b.decided_at >= b.asked_at AND b.decided_at > now() - interval '180 days'`, h.id);
       const rows = (await db.all(`${LISTING} WHERE l.host_id=? AND ${ON_SALE} ORDER BY l.published_at DESC`, h.id)).map(publicListing), rated = rows.filter((l) => l.reviews), reviews = rated.reduce((s, l) => s + l.reviews, 0);
       return {
-        id: h.id, name: h.name, type: h.type, verified: Boolean(h.verified_at), demo: h.demo, bio: h.bio, bio_i18n: h.bio_i18n, languages: h.languages, avatar: h.avatar, since: h.created_at.slice(0, 7), hosted: rows.reduce((s, l) => s + l.hosted, 0), reviews,
+        id: h.id, name: h.name, type: h.type, verified: Boolean(h.verified_at), demo: h.demo, bio: h.bio, bio_i18n: h.bio_i18n, languages: h.languages, avatar: h.avatar, place: publicPlace(h), licence: Boolean(h.licence_checked_at), sites: h.sites, regions: h.regions, day_rate_uzs: h.day_rate_uzs, experience_since: h.experience_since, services: h.services, gallery: h.photos, has_contacts: Boolean(h.has_contacts), since: h.created_at.slice(0, 7), hosted: rows.reduce((s, l) => s + l.hosted, 0), reviews,
         rating: reviews ? Math.round((rated.reduce((s, l) => s + l.rating * l.reviews, 0) / reviews) * 10) / 10 : null,
         reply_hours: stats.answered >= 3 ? Math.max(1, Math.ceil(stats.seconds / 3600)) : null, listings: rows,
       };

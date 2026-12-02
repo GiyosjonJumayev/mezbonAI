@@ -6,6 +6,8 @@ import { icon } from "/art.js";
 import { demoBanner, installButton, themePicker } from "/pwa.js";
 import { EXTRAS, PRICE_LIMITS, unitPrice } from "/price.js";
 import { analytics, calendar, market, PLAN_NAME, plans, tickets } from "/studio.js";
+import { adsTab } from "/adsdesk.js";
+import { chatDesk } from "/chatdesk.js";
 
 const app = document.getElementById("app");
 let cfg;
@@ -322,9 +324,12 @@ function bookings() {
 
 // ---- inbox ------------------------------------------------------------------------------------
 /** Every conversation that waits for the provider: questions before booking, and booked guests who wrote last. */
+let chats = null; // the conversations panel while the inbox is open
 function inbox() {
   const box = el("div.stack", { style: "gap:18px" }, el("p.muted", { role: "status" }, "Yuklanmoqda…"));
-  const chats = home.bookings.filter((b) => ["paid", "confirmed"].includes(b.status) && b.messages.at(-1)?.sender === "guest");
+  const talks = home.bookings.filter((b) => ["paid", "confirmed"].includes(b.status) && b.messages.at(-1)?.sender === "guest");
+  const desk = chatDesk({ cfg, speak });
+  chats = desk;
   api("/api/host/questions").then((qs) => {
     const open = qs.filter((q) => !q.answered_at), done = qs.filter((q) => q.answered_at);
     const answer = (q) => {
@@ -336,9 +341,10 @@ function inbox() {
       q.flags?.length > 0 && el("p.note.warn", {}, "Xabarda telefon, havola yoki to‘lov haqida gap bor edi: ular yashirildi. Pul faqat platforma orqali."),
       q.answered_at ? el("p.small.deal", {}, "Javob berilgan: ", q.answer) : answer(q));
     box.replaceChildren(...[
-      !open.length && !chats.length && el("div.card.empty", {}, plate("xabar", "embroidery"), el("h2", {}, "Hamma xabarga javob berilgan"), el("p.muted", {}, "Mehmon savol yozsa yoki bron yozishmasida xabar qoldirsa, shu yerda chiqadi va ovoz bilan aytiladi.")),
+      desk,
+      !open.length && !talks.length && el("div.card.empty", {}, plate("xabar", "embroidery"), el("h2", {}, "Hamma xabarga javob berilgan"), el("p.muted", {}, "Mehmon savol yozsa yoki bron yozishmasida xabar qoldirsa, shu yerda chiqadi va ovoz bilan aytiladi.")),
       open.length > 0 && el("section.stack", { style: "gap:12px" }, el("h2", {}, `Bron qilishdan oldingi savollar (${open.length})`), el("div.grid.wide", {}, open.map(item))),
-      chats.length > 0 && el("section.stack", { style: "gap:12px" }, el("h2", {}, `Bron yozishmalari (${chats.length})`), el("div.grid.wide", {}, chats.map(bookingCard))),
+      talks.length > 0 && el("section.stack", { style: "gap:12px" }, el("h2", {}, `Bron yozishmalari (${talks.length})`), el("div.grid.wide", {}, talks.map(bookingCard))),
       done.length > 0 && el("details", {}, el("summary", { style: "cursor:pointer;padding:8px 0;font-weight:600" }, `Javob berilgan savollar (${done.length})`), el("div.grid.wide", { style: "margin-block-start:12px" }, done.map(item)))].filter(Boolean));
   }).catch((e) => box.replaceChildren(el("div.note.bad", { role: "alert" }, e.message)));
   return box;
@@ -404,12 +410,12 @@ function draw() {
   const [where, lid] = tab().split("/");
   const l = home.listings.find((x) => x.id === lid);
   const ctx = { cfg, home, reload, speak };
-  const body = where === "yordamchi" ? assistant(ctx) : where === "yangi" ? composer() : where === "xabarlar" ? inbox() : where === "sorovlar" ? requests() : where === "kalendar" ? calendar(ctx) : where === "chipta" || where === "chiptalar" ? tickets(ctx, lid) : where === "tahlil" ? analytics(ctx) : where === "bozor" ? market(ctx) : where === "tarif" ? plans(ctx) : where === "taklif" && l ? editor(l) : where === "tayyor" && l ? done(l) : where === "takliflar" || (lid && where !== "chipta") ? listings() : where === "hisob" ? account({ home, cfg, planName: PLAN_NAME[home.plan.plan], onKey: (k) => { freshKey = k; draw(); }, signOut, redraw: draw }) : bookings();
+  const body = where === "yordamchi" ? assistant(ctx) : where === "yangi" ? composer() : where === "xabarlar" ? inbox() : where === "sorovlar" ? requests() : where === "kalendar" ? calendar(ctx) : where === "chipta" || where === "chiptalar" ? tickets(ctx, lid) : where === "tahlil" ? analytics(ctx) : where === "bozor" ? market(ctx) : where === "tarif" ? plans(ctx) : where === "reklama" ? adsTab(ctx) : where === "taklif" && l ? editor(l) : where === "tayyor" && l ? done(l) : where === "takliflar" || (lid && where !== "chipta") ? listings() : where === "hisob" ? account({ home, cfg, planName: PLAN_NAME[home.plan.plan], onKey: (k) => { freshKey = k; draw(); }, signOut, redraw: draw }) : bookings();
   const cur = { taklif: "takliflar", tayyor: "takliflar", chipta: "chiptalar" }[where] ?? where;
-  const GROUPS = [["AI yordamchi", [["yordamchi", "AI yordamchi"]]], ["Smart bron", [["bronlar", "Bronlar"], ["xabarlar", "Xabarlar"], ["sorovlar", "Guruh so‘rovlari"], ["takliflar", "Takliflarim"], ["kalendar", "Kalendar"], ["chiptalar", "Chiptalar"]]], ["Tahlil", [["tahlil", "Daromad"], ["bozor", "Bozor tahlili"]]], ["Hisob", [["tarif", "Tarif"], ["hisob", "Sozlamalar"]]]];
+  const GROUPS = [["AI yordamchi", [["yordamchi", "AI yordamchi"]]], ["Smart bron", [["bronlar", "Bronlar"], ["xabarlar", "Xabarlar"], ["sorovlar", "Guruh so‘rovlari"], ["takliflar", "Takliflarim"], ["kalendar", "Kalendar"], ["chiptalar", "Chiptalar"]]], ["Tahlil", [["tahlil", "Daromad"], ["bozor", "Bozor tahlili"]]], ["Reklama", [["reklama", "Reklama"]]], ["Hisob", [["tarif", "Tarif"], ["hisob", "Sozlamalar"]]]];
   const group = GROUPS.find(([, t]) => t.some(([id]) => id === cur)) ?? GROUPS[1];
-  const ICON = { yordamchi: "spark", xabarlar: "bell", sorovlar: "people", bronlar: "calendar", takliflar: "home", kalendar: "clock", chiptalar: "ticket", tahlil: "chart", bozor: "globe", tarif: "check", hisob: "gear" };
-  const unread = home.sums.questions + home.bookings.filter((b) => ["paid", "confirmed"].includes(b.status) && b.messages.at(-1)?.sender === "guest").length;
+  const ICON = { reklama: "megaphone", yordamchi: "spark", xabarlar: "bell", sorovlar: "people", bronlar: "calendar", takliflar: "home", kalendar: "clock", chiptalar: "ticket", tahlil: "chart", bozor: "globe", tarif: "check", hisob: "gear" };
+  const unread = Number(home.sums.questions) + Number(home.sums.chats ?? 0) + home.bookings.filter((b) => ["paid", "confirmed"].includes(b.status) && b.messages.at(-1)?.sender === "guest").length;
   const badge = (n) => n > 0 && el("span.count", { "aria-label": `${n} ta yangi` }, String(n));
   const count = (id) => (id === "bronlar" ? badge(home.sums.waiting) : id === "xabarlar" ? badge(unread) : false);
   document.getElementById("bottom").replaceChildren(...GROUPS.map((g) => el("a", { href: "#" + g[1][0][0], "aria-current": g === group ? "true" : null }, icon(ICON[g[1][0][0]], 23), g[0], count(g[1][0][0]))));
@@ -450,6 +456,11 @@ async function start() {
     // A search being typed is not interrupted either.
     if (["bronlar", "takliflar"].includes(tab()) && document.activeElement?.type !== "search") draw();
     else if (tab() === "yordamchi") app.querySelector(".shell > .stack > .stack:last-child")?.refresh?.();
+    if (ev.type === "chat") { // a traveller wrote, or another tab of this provider answered
+      if (tab() === "xabarlar" && chats?.isConnected) chats.refresh();
+      else { home = await api("/api/host"); toast("Yangi xabar keldi"); speak("Yangi xabar keldi. Xabarlar bo‘limida javob bering."); draw(); }
+      return;
+    }
     if (ev.type === "question" || ev.type === "request") { // a traveller asks before booking, or a group asks for a price
       const say = ev.type === "question" ? "Yangi savol keldi. Xabarlar bo‘limida javob bering." : "Guruh narx so‘ramoqda. Guruh so‘rovlari bo‘limida javob bering.";
       toast(say);

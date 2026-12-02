@@ -18,7 +18,7 @@ const PAYOUT_WHY = {
 /** A trip is refunded booking by booking, so it needs a company that can send part of a payment back. */
 const PARTIAL = ["octo", "test"];
 
-export function createPayments({ db, config, fetchFn, accounts, catalog, bookings, plans, vouchers, events, audit }) {
+export function createPayments({ db, config, fetchFn, accounts, catalog, bookings, plans, vouchers, ads, events, audit }) {
   const { octo, payme, click, publicUrl, testPayments } = config;
   const octoApi = octo && createOcto({ octo, fiscal: config.fiscal, publicUrl, fetchFn });
   const clickApi = click && createClickApi({ click, fetchFn });
@@ -31,6 +31,7 @@ export function createPayments({ db, config, fetchFn, accounts, catalog, booking
     if (p.fulfilled_at) return;
     await db.run("UPDATE payments SET fulfilled_at=now(), updated_at=now() WHERE id=?", p.id);
     if (p.kind === "plan") return plans.activatePlan(p.ref, p);
+    if (p.kind === "ad") return ads.activateAd(p.ref, p.meta.period);
     if (p.kind === "voucher") { const v = await vouchers.activateVoucher(p.ref); if (v) events.emit("voucher", { token: v.token }); return; }
     if (p.kind === "boost") return db.run(`UPDATE listings SET promoted_until = GREATEST(now(), COALESCE(promoted_until, now())) + make_interval(days => ?) WHERE id=?`, BOOST.days, p.ref);
     for (const { booking_id: bid } of await db.all("SELECT booking_id FROM payment_items WHERE payment_id=? ORDER BY booking_id", p.id)) {
@@ -138,7 +139,7 @@ export function createPayments({ db, config, fetchFn, accounts, catalog, booking
 
   /** What the Payme and Click protocols need to know. They run inside the protocol's own transaction. */
   const hooks = {
-    canPay: async (p) => ["plan", "boost"].includes(p.kind) || (p.kind === "voucher" ? Boolean(await db.one("SELECT 1 x FROM vouchers WHERE id=? AND status='unpaid'", p.ref)) : bookings.canPay(p.ref)),
+    canPay: async (p) => ["plan", "boost", "ad"].includes(p.kind) || (p.kind === "voucher" ? Boolean(await db.one("SELECT 1 x FROM vouchers WHERE id=? AND status='unpaid'", p.ref)) : bookings.canPay(p.ref)),
     extendHold: async (p) => { if (p.kind === "booking") await bookings.extendHold(p.ref); },
     settle: (p) => settle(p.id),
     canRefund: async (p) => p.kind === "booking" && bookings.canRefund(p.ref),
@@ -185,6 +186,11 @@ export function createPayments({ db, config, fetchFn, accounts, catalog, booking
       const l = await catalog.ownListing(credential, lid);
       if (l.status !== "published") throw fail(409, "Avval taklifni e’lon qiling", "state");
       return start("boost", l.id, provider, { amount: BOOST.price, lang: "uz", title: "SilkRoad: tavsiya", returnUrl: `${publicUrl}/mezbon#takliflar` });
+    },
+    /** Advertising for a week, a month, three months or a year; the days are added to what is left. */
+    async startAd(credential, period, provider) {
+      const q = await ads.adQuote(credential, period);
+      return start("ad", q.adId, provider, { amount: q.amount, lang: "uz", title: `SilkRoad reklama: ${q.days} kun`, meta: { period }, returnUrl: `${publicUrl}/mezbon#reklama` });
     },
     async startPlan(credential, plan, provider) {
       const { hostId, quote } = await plans.planQuote(credential, plan);

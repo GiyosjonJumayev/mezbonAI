@@ -40,12 +40,14 @@ export function createMetrics({ db, config, partners }) {
         SELECT to_char(m.d,'YYYY-MM') "month", COALESCE(t.bookings,0) bookings, COALESCE(t.gmv,0) gmv, COALESCE(t.fees,0) fees, COALESCE(v.plans,0) plans, COALESCE(t.active,0) active, COALESCE(k.joined,0) joined FROM m LEFT JOIN t ON t.d=m.d LEFT JOIN k ON k.d=m.d LEFT JOIN v ON v.d=m.d ORDER BY m.d`, s, s, s, s);
       const group = (col) => db.all(`SELECT ${col} k, COUNT(*) n, SUM(b.total_uzs) gmv ${FROM} WHERE b.created_at >= ? AND ${REAL} AND ${SOLD} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10`, since, s, s);
       const boosts = (await db.one("SELECT COALESCE(SUM(p.amount_uzs),0) n FROM payments p WHERE p.kind='boost' AND p.paid_at >= ? AND (?::boolean OR p.provider <> 'test')", since, s)).n;
-      const revenue = money.fees + plans.uzs + boosts;
+      const ads = (await db.one("SELECT COALESCE(SUM(p.amount_uzs),0) n FROM payments p WHERE p.kind='ad' AND p.paid_at >= ? AND (?::boolean OR p.provider <> 'test')", since, s)).n;
+      const advertisers = (await db.one("SELECT COUNT(*) FILTER (WHERE a.until > now() AND a.stopped_at IS NULL AND NOT a.paused) live, COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM payments p WHERE p.kind='ad' AND p.ref=a.id AND p.paid_at IS NOT NULL AND (?::boolean OR p.provider <> 'test'))) paying FROM ads a JOIN hosts h ON h.id=a.host_id WHERE (?::boolean OR NOT h.demo)", s, s));
+      const revenue = money.fees + plans.uzs + boosts + ads;
       const gifts = await db.one("SELECT COUNT(*) FILTER (WHERE status='active') sold, COALESCE(SUM(amount_uzs) FILTER (WHERE status='active' AND paid_at >= ?),0) amount, COALESCE(SUM(balance_uzs) FILTER (WHERE status='active' AND valid_until >= current_date),0) open FROM vouchers", since);
       return {
         days: n, sample: s, since: since.slice(0, 10), real: !config.testPayments,
         funnel, conversion: { view_hold: pct(funnel.holds, funnel.views), hold_paid: pct(funnel.paid, funnel.holds), paid_confirmed: pct(funnel.confirmed, funnel.paid) },
-        money: { ...money, plans: plans.uzs, boosts, gifts, revenue, take_rate: pct(money.fees, money.gmv), average: money.bookings ? Math.round(money.gmv / money.bookings) : 0, refunds: back.uzs, refund_rate: pct(back.n, money.bookings + back.n) },
+        advertisers, money: { ...money, plans: plans.uzs, boosts, ads, gifts, revenue, take_rate: pct(money.fees, money.gmv), average: money.bookings ? Math.round(money.gmv / money.bookings) : 0, refunds: back.uzs, refund_rate: pct(back.n, money.bookings + back.n) },
         hosts: { ...hosts, days_to_publish: hosts.to_publish == null ? null : Math.round((hosts.to_publish / 86400) * 10) / 10 },
         quality: { reply_hours: quality.reply == null ? null : Math.round((quality.reply / 3600) * 10) / 10, decline_rate: pct(quality.declined, quality.answered), no_show: pct(quality.no_show, quality.past), rating: quality.rating == null ? null : Math.round(quality.rating * 10) / 10 },
         repeat: { guests: repeat.guests, again: repeat.again, rate: pct(repeat.again, repeat.guests) },

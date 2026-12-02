@@ -53,6 +53,8 @@ export function createLive({ gather = 400, slow = 2000 } = {}) {
       if (listed) { catalog = true; soon(); }
     },
     booking: (bid) => send(`b:${bid}`, { t: "booking" }),
+    /** A new message in a conversation: the traveller's open page fetches it. */
+    chat: (cid) => send(`c:${cid}`, { t: "chat" }),
     /** Totals change often, so they are announced at most every two seconds. */
     numbers() { numbers ??= setTimeout(() => { numbers = null; send("all", { t: "numbers" }); }, slow).unref(); },
     count: () => total,

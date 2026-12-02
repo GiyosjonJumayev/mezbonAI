@@ -56,13 +56,15 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
         FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE l.host_id=? AND b.status<>'pending' AND NOT (b.status='cancelled' AND b.expires_at IS NOT NULL)
         ORDER BY b.status='paid' DESC, (b.date >= ?) DESC, b.date, b.time LIMIT 100`, h.id, today());
       const sums = await db.one(`SELECT COALESCE(SUM(b.host_uzs) FILTER (WHERE b.status='confirmed'),0) earned, COALESCE(SUM(b.guests) FILTER (WHERE b.status='confirmed'),0) guests, COUNT(*) FILTER (WHERE b.status='paid') waiting,
-          (SELECT COUNT(*) FROM questions q JOIN listings ql ON ql.id=q.listing_id WHERE ql.host_id=? AND q.answered_at IS NULL AND q.created_at > now() - interval '60 days') questions
-        FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE l.host_id=?`, h.id, h.id);
+          (SELECT COUNT(*) FROM questions q JOIN listings ql ON ql.id=q.listing_id WHERE ql.host_id=? AND q.answered_at IS NULL AND q.created_at > now() - interval '60 days') questions,
+          (SELECT COUNT(*) FROM leads ld WHERE ld.host_id=? AND ld.answered_at IS NULL AND ld.created_at > now() - interval '90 days') leads,
+          (SELECT COUNT(*) FROM conversations c WHERE c.host_id=? AND EXISTS (SELECT 1 FROM chat_messages m WHERE m.conversation_id=c.id AND m.sender='guest' AND m.created_at > COALESCE(c.host_read_at, 'epoch'))) chats
+        FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE l.host_id=?`, h.id, h.id, h.id, h.id);
       const talk = new Map();
       for (const { booking_id, ...m } of await db.all(`SELECT booking_id, ${MSG} FROM messages WHERE booking_id = ANY(?::text[]) ORDER BY id`, rows.map((b) => b.id))) talk.set(booking_id, [...(talk.get(booking_id) ?? []), m]);
       const d = today();
       return {
-        id: h.id, name: h.name, type: h.type, verified: Boolean(h.verified_at), suspended: Boolean(h.suspended_at), plan: await plans.planOf(h), sums,
+        id: h.id, name: h.name, type: h.type, avatar: h.avatar ?? null, verified: Boolean(h.verified_at), suspended: Boolean(h.suspended_at), plan: await plans.planOf(h), sums,
         listings: (await catalog.ownListings(h.id)).map(hostListing),
         bookings: rows.map((b) => ({ ...b, past: b.date < d, messages: talk.get(b.id) ?? [] })),
       };

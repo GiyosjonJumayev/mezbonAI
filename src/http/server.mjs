@@ -10,16 +10,17 @@ import { createRoutes } from "./routes.mjs";
 import { createSeo } from "./seo.mjs";
 import { createStatic } from "./static.mjs";
 import { createTours } from "./tours.mjs";
+import { createMaps } from "./maps.mjs";
 
 const device = (ua = "") => [/Edg/.test(ua) ? "Edge" : /Firefox/.test(ua) ? "Firefox" : /Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Brauzer", /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : ""].filter(Boolean).join(", ");
 
 export function createHttp(app) {
   const { core, payments, config, live } = app;
   const photos = path.join(config.dataDir, "photos");
-  const tours = createTours();
-  const octo = createOctoApi(app), routes = createRoutes({ ...app, photos, tours }), seo = createSeo(app), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
+  const tours = createTours(), maps = createMaps({ config, fetchFn: app.fetchFn });
+  const octo = createOctoApi(app), routes = createRoutes({ ...app, photos, tours, maps }), seo = createSeo(app), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
   const streams = new Map(); // host id → Set of open event streams
-  const limitWrite = limiter(90, 60e3), limitPayCallback = limiter(1200, 60e3), limitRead = limiter(600, 60e3);
+  const limitWrite = limiter(90, 60e3), limitTiles = limiter(900, 60e3), limitPayCallback = limiter(1200, 60e3), limitRead = limiter(600, 60e3);
   const SESSION = config.https ? "__Host-sr" : "sr", ADMIN = config.https ? "__Host-sra" : "sra", GUEST = config.https ? "__Host-srg" : "srg";
 
   const server = http.createServer(async (req, res) => {
@@ -71,6 +72,10 @@ export function createHttp(app) {
         });
         return;
       }
+      const tile = req.method === "GET" && /^\/tiles\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/.exec(pathname);
+      if (tile) { limitTiles(ip); return await maps.tile(res, +tile[1], +tile[2], +tile[3]); }
+      const chatLive = req.method === "GET" && /^\/api\/chats\/([A-Za-z0-9_-]{20,64})\/live$/.exec(pathname);
+      if (chatLive) { limitRead(ip); return live.open(res, `c:${await core.chatId(chatLive[1])}`, ip); }
       const followTour = req.method === "GET" && /^\/api\/tours\/([A-Za-z0-9]{6})\/live$/.exec(pathname);
       if (followTour) { limitRead(ip); return tours.open(res, followTour[1]); }
       const stream = req.method === "GET" && /^\/api\/(?:live|listings\/([\w-]{1,64})\/live|bookings\/([\w-]{1,64})\/live)$/.exec(pathname);
@@ -105,7 +110,7 @@ export function createHttp(app) {
           let body = {};
           if (req.method === "POST") {
             limitWrite(ip);
-            body = await readJson(req, pathname.endsWith("/photo") ? 4e6 : 20e3);
+            body = await readJson(req, /\/photo$|^\/api\/host\/(avatar|photos)$/.test(pathname) ? 4e6 : 20e3);
           } else limitRead(ip);
           return json(200, await r.fn({ id: m[1], q: url.searchParams, body, key, ip, label: device(req.headers["user-agent"]), session, adminSession, guest: { token: jar[GUEST], set: (v, age) => setCookie(cookie(GUEST, v, age, config.https)) } }));
         }

@@ -3,7 +3,7 @@
 import { act, api, ask, el, som, store, subscribe, toast } from "/common.js";
 import { icon } from "/art.js";
 import { themePicker } from "/pwa.js";
-import { explain, hooks, hosts as hostTable, login, operations, setQuery } from "/admin.js";
+import { adList, explain, heritageNumbers, hooks, hosts as hostTable, login, operations, profileNumbers, setQuery } from "/admin.js";
 
 const app = document.getElementById("app"), prefs = document.getElementById("prefs");
 const run = (fn) => act(fn, explain);
@@ -81,7 +81,7 @@ function lineChart({ labels, series, fmt = whole, tipFmt = fmt, unit }) {
       tip.style.cssText = `left:${x(i) > W - 210 ? x(i) - 200 : left}px;top:${T}px`;
     };
     let at = null;
-    const hit = svg("rect", { class: "hit", x: L, y: T, width: Math.max(1, iw), height: ih, tabindex: 0, role: "slider", "aria-label": "Davr bo‘yicha qiymatlar. Chap va o‘ng tugmalar bilan yuring", "aria-valuemin": 0, "aria-valuemax": n - 1 });
+    const hit = svg("rect", { class: "hit", x: L, y: T, width: Math.max(1, iw), height: ih, tabindex: 0, role: "slider", "aria-label": "Davr bo‘yicha qiymatlar. Chap va o‘ng tugmalar bilan yuring", "aria-valuemin": 0, "aria-valuemax": n - 1, "aria-valuenow": n - 1 });
     const pick = (cx) => { at = Math.max(0, Math.min(n - 1, Math.round(((cx - L) / iw) * (n - 1)))); show(at); hit.setAttribute("aria-valuenow", at); hit.setAttribute("aria-valuetext", `${label(labels[at], unit, true)}: ${series.map((s) => `${s.name} ${tipFmt(s.values[at])}`).join(", ")}`); };
     hit.addEventListener("pointermove", (e) => pick(e.clientX - hit.ownerSVGElement.getBoundingClientRect().left));
     hit.addEventListener("pointerleave", () => show(null));
@@ -96,7 +96,7 @@ function lineChart({ labels, series, fmt = whole, tipFmt = fmt, unit }) {
     // Direct labels at the line ends, nudged apart when they would touch.
     const ends = series.map((s, k) => ({ k, y: y(s.values.at(-1)), text: `${s.name}` }));
     if (ends.length === 2 && Math.abs(ends[0].y - ends[1].y) < 16) { const mid = (ends[0].y + ends[1].y) / 2, up = ends[0].y <= ends[1].y ? 0 : 1; ends[up].y = mid - 9; ends[1 - up].y = mid + 9; }
-    const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img", "aria-label": series.map((s) => `${s.name}: oxirgi qiymat ${tipFmt(s.values.at(-1))}`).join("; ") },
+    const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "group", "aria-label": series.map((s) => `${s.name}: oxirgi qiymat ${tipFmt(s.values.at(-1))}`).join("; ") },
       t.map((v) => [svg("line", { class: v ? "gridline" : "baseline", x1: L, x2: L + iw, y1: y(v), y2: y(v) }), svg("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, fmt(v))]),
       labels.map((d, i) => (i % every === 0 || i === n - 1) && svg("text", { x: x(i), y: H - 8, "text-anchor": i === 0 ? "start" : i === n - 1 ? "end" : "middle" }, label(d, unit))),
       series.length === 1 && svg("path", { class: "area", d: `${path(series[0].values)}L${x(n - 1)},${y(0)}L${x(0)},${y(0)}Z` }),
@@ -147,7 +147,7 @@ function csv(name, head, rows) {
 }
 
 // ---- state -----------------------------------------------------------------------------------------------
-const TABS = [["overview", "Umumiy", "chart"], ["stats", "Statistika", "search"], ["revenue", "Tushum", "wallet"], ["hosts", "Mezbonlar", "shield"], ["categories", "Yo‘nalishlar", "route"], ["ops", "Amallar", "flag"]];
+const TABS = [["overview", "Umumiy", "chart"], ["stats", "Statistika", "search"], ["revenue", "Tushum", "wallet"], ["hosts", "Mezbonlar", "shield"], ["categories", "Yo‘nalishlar", "route"], ["profiles", "Profillar", "people"], ["ads", "Reklama", "megaphone"], ["heritage", "Meros", "dome"], ["ops", "Amallar", "flag"]];
 const state = { tab: (location.hash.slice(1) in Object.fromEntries(TABS)) ? location.hash.slice(1) : read("tab", "overview"), period: read("period", "day"), category: "", region: "", sample: read("sample", "") === "1", queue: "waiting" };
 let cfg, body, liveBox, stamp, badges = {};
 const q = () => new URLSearchParams({ period: state.period, ...(state.category && { category: state.category }), ...(state.region && { region: state.region }), ...(state.sample && { sample: "1" }) });
@@ -327,11 +327,13 @@ async function categoriesTab(box) {
 }
 
 // ---- shell -------------------------------------------------------------------------------------------------
-const DRAW = { overview, stats: statistics, revenue, hosts: hostsTab, categories: categoriesTab, ops: operations };
+const DRAW = { overview, stats: statistics, revenue, hosts: hostsTab, categories: categoriesTab, profiles: (box) => panelled(box, "Profillar: ko‘rish, bog‘lanish va bronlar", profileNumbers), ads: (box) => panelled(box, "Reklamalar va litsenziyalar", adList), heritage: (box) => panelled(box, "Meros: 3D, AR va AI gid", heritageNumbers), ops: operations };
+/** A section of the admin page drawn by one of the admin.js parts. */
+async function panelled(box, title, fill) { const inner = el("div"); await fill(inner); box.replaceChildren(el("section.card", {}, el("h2", {}, title), inner)); }
 let busy = null;
 async function draw() {
   const tab = state.tab, box = el("div.stack", { style: "gap:22px" }, loading());
-  body.replaceChildren(["overview", "stats", "revenue"].includes(tab) ? filters({ dims: tab !== "revenue" }) : el("div.row.between", {}, el("span"), liveBox), (state.category || state.region) && ["overview", "stats"].includes(tab) ? el("div.note.row.between", { role: "status" }, `Saralangan: ${[state.category && catName(state.category), state.region && regName(state.region)].filter(Boolean).join(", ")}`, el("button.mini", { type: "button", onclick: () => { state.category = state.region = ""; draw(); } }, "Saralashni olib tashlash")) : null, box);
+  body.replaceChildren(...[["overview", "stats", "revenue"].includes(tab) ? filters({ dims: tab !== "revenue" }) : el("div.row.between", {}, el("span"), liveBox), (state.category || state.region) && ["overview", "stats"].includes(tab) ? el("div.note.row.between", { role: "status" }, `Saralangan: ${[state.category && catName(state.category), state.region && regName(state.region)].filter(Boolean).join(", ")}`, el("button.mini", { type: "button", onclick: () => { state.category = state.region = ""; draw(); } }, "Saralashni olib tashlash")) : null, box].filter(Boolean));
   try { await DRAW[tab](box); stamp.textContent = `Yangilandi ${new Date().toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`; }
   catch (e) { if (e.status === 401) return login(); box.replaceChildren(el("div.note.bad", { role: "alert" }, e.message), el("button", { type: "button", onclick: draw }, "Qayta urinish")); }
 }

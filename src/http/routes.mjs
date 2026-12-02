@@ -12,6 +12,8 @@ import { COMMISSIONS, KINDS } from "../domain/partners.mjs";
 import { BOOST, HOTEL_FEE, PLANS } from "../domain/plans.mjs";
 import { THEMES } from "../lib/themes.mjs";
 import { VOUCHER } from "../domain/vouchers.mjs";
+import { AD_PLANS, AD_TRIAL_DAYS } from "../domain/ads.mjs";
+import { SITES } from "../lib/heritage.mjs";
 import { CATEGORIES, LANGS, LANG_NAMES, PHRASES, PROVIDER_TYPES, REGIONS, REGION_NAMES, UI } from "../lib/i18n.mjs";
 import { fail } from "../lib/util.mjs";
 import { counter, limiter } from "./guard.mjs";
@@ -23,10 +25,10 @@ function sniffImage(b) {
   return null;
 }
 
-export function createRoutes({ tours, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, promos, config, db, push, mail, rates, photos }) {
+export function createRoutes({ tours, maps, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, promos, config, db, push, mail, rates, photos }) {
   mkdirSync(photos, { recursive: true });
   const limitAi = limiter(20, 60e3), limitSignup = limiter(10, 10 * 60e3), limitLogin = limiter(20, 10 * 60e3), limitTicket = limiter(60, 60e3), limitAdmin = limiter(5, 15 * 60e3), limitReport = limiter(5, 3600e3), limitLetter = limiter(6, 3600e3), limitStage = limiter(10, 3600e3), limitPay = limiter(20, 60e3), limitMail = limiter(5, 10 * 60e3), limitAddress = limiter(3, 3600e3), limitBook = limiter(20, 10 * 60e3), limitTrip = limiter(5, 10 * 60e3);
-  const limitCode = limiter(10, 3600e3), limitPromo = limiter(15, 10 * 60e3), newSearch = counter(1, 10 * 60e3), limitGuide = limiter(40, 3600e3), limitTour = limiter(10, 3600e3), limitLead = limiter(240, 60e3), seenOnce = counter(1, 30 * 60e3); // one visitor repeating a search is one signal of demand
+  const limitCode = limiter(10, 3600e3), limitPromo = limiter(15, 10 * 60e3), newSearch = counter(1, 10 * 60e3), limitGuide = limiter(40, 3600e3), limitTour = limiter(10, 3600e3), limitGeo = limiter(20, 60e3), limitReveal = limiter(30, 3600e3), limitChat = limiter(30, 60e3), limitTranslate = limiter(60, 10 * 60e3), limitLead = limiter(240, 60e3), seenOnce = counter(1, 30 * 60e3); // one visitor repeating a search is one signal of demand
   const newView = counter(1, 30 * 60e3);
   const dropPhoto = (f) => (f ? unlink(path.join(photos, path.basename(f))).catch(() => {}) : null);
   const tripView = async (token) => { const { id, ...t } = await core.trip(token); return { ...t, payMethods: payments.tripMethods() }; };
@@ -41,7 +43,7 @@ export function createRoutes({ tours, core, payments, admin, stats, console: des
 
   const open = {
     "GET /healthz": async () => ({ ok: await db.ping() }),
-    "GET /api/config": () => ({ telegramBot: config.telegramToken && config.telegramBot, voucher: VOUCHER, boost: BOOST, themes: THEMES, langs: LANGS, langNames: LANG_NAMES, regions: REGIONS, regionNames: REGION_NAMES, categories: CATEGORIES, ui: UI, phrases: PHRASES, providerTypes: PROVIDER_TYPES, plans: PLANS, hotelFee: HOTEL_FEE, cancelHours: CANCEL_HOURS, maxPhotos: MAX_PHOTOS, ai: aiEnabled(), payMethods: payments.methods(), testPayments: config.testPayments, fx: rates.get(), mail: mail.on, demoSite: config.demoSite, stage: config.stage, commissions: COMMISSIONS, partnerKinds: KINDS }),
+    "GET /api/config": () => ({ telegramBot: config.telegramToken && config.telegramBot, voucher: VOUCHER, boost: BOOST, adPlans: AD_PLANS, adTrialDays: AD_TRIAL_DAYS, sites: SITES.map((x) => ({ id: x.id, region: x.region, name: Object.fromEntries(Object.entries(x.i18n).map(([g, v]) => [g, v.name])) })), themes: THEMES, langs: LANGS, langNames: LANG_NAMES, regions: REGIONS, regionNames: REGION_NAMES, categories: CATEGORIES, ui: UI, phrases: PHRASES, providerTypes: PROVIDER_TYPES, plans: PLANS, hotelFee: HOTEL_FEE, cancelHours: CANCEL_HOURS, maxPhotos: MAX_PHOTOS, ai: aiEnabled(), payMethods: payments.methods(), testPayments: config.testPayments, fx: rates.get(), mail: mail.on, demoSite: config.demoSite, stage: config.stage, commissions: COMMISSIONS, partnerKinds: KINDS }),
     "GET /api/listings": async ({ q, ip }) => {
       const f = { region: q.get("region"), category: q.get("category"), date: q.get("date"), guests: Number(q.get("guests")), lang: q.get("lang"), source: q.get("source") === "ai" ? "ai" : "web" };
       return core.search({ ...f, log: newSearch([ip, f.source, f.region, f.category].join("|")) });
@@ -85,7 +87,22 @@ export function createRoutes({ tours, core, payments, admin, stats, console: des
       return l;
     },
     "GET /api/listings/:id/availability": ({ id, q }) => core.availability(id, q.get("from"), Number(q.get("days")) || 21),
-    "GET /api/providers/:id": ({ id }) => core.provider(id),
+    "GET /api/providers/:id": async ({ id, q }) => ({ ...(await core.provider(id)), ad: await core.adOf(id, q.get("lang")) }),
+    // Guides, tour companies and hosts who advertise: for a historic site, a region or the directory.
+    "GET /api/ads": ({ q }) => core.ads({ site: q.get("site"), region: q.get("region"), type: q.get("type"), language: q.get("language"), lang: q.get("lang"), limit: Number(q.get("limit")) || 12 }),
+    "POST /api/ads/:id/seen": ({ id, body, ip }) => (seenOnce([ip, "ad", id, body.kind].join("|")) ? core.adCount(id, body.kind) : { ok: true }),
+    "POST /api/providers/:id/seen": ({ id, ip }) => (seenOnce([ip, "profile", id].join("|")) ? core.profileSeen(id) : { ok: true }),
+    "POST /api/providers/:id/contacts": ({ id, ip }) => { limitReveal(ip); return core.revealContacts(id); },
+    "POST /api/providers/:id/lead": ({ id, body, ip }) => { limitMail(ip); if (typeof body.email === "string") limitAddress(`lead|${body.email.trim().toLowerCase()}`); return core.askLead(id, body); },
+    // Conversations: the traveller holds a secret link; every message is read in each side's own language.
+    "POST /api/chats": ({ body, ip }) => { limitMail(ip); if (typeof body.email === "string") limitAddress(`chat|${body.email.trim().toLowerCase()}`); return core.startChat(body.host_id, body); },
+    "POST /api/chats/list": ({ body }) => core.chatSummaries(body.tokens),
+    "GET /api/chats/:id": ({ id }) => core.guestThread(id),
+    "POST /api/chats/:id": ({ id, body }) => { limitChat(id); return core.guestSend(id, body); },
+    "POST /api/chats/:id/lang": ({ id, body }) => core.guestLang(id, body.lang),
+    "POST /api/chats/:id/translate": ({ id, body, ip }) => { limitTranslate(ip); return core.translateFor({ token: id }, body.message, body.to); },
+    "GET /api/guest/chats": async ({ guest }) => core.guestChats((await core.guestBy(guest.token)).email),
+    "GET /api/geo": ({ q, ip }) => { limitGeo(ip); return maps.search(q.get("q"), q.get("lang") ?? "uz"); },
     "GET /api/heritage": ({ q }) => core.heritageList(q.get("lang")),
     "GET /api/heritage/:id": ({ id, q }) => core.heritageSite(id, q.get("lang")),
     "POST /api/heritage/:id/ask": ({ id, body, ip }) => { limitAi(ip); limitGuide(ip); return core.heritageAsk(id, body); },
@@ -246,6 +263,33 @@ export function createRoutes({ tours, core, payments, admin, stats, console: des
     "POST /api/host/listings/:id/boost": ({ key, id, body, ip }) => { limitPay(ip); return payments.startBoost(key, id, body.method); },
     "POST /api/host/bank": ({ key, body }) => core.setBank(key, body),
     "GET /api/host/questions": ({ key }) => core.questions(key),
+    "GET /api/host/place": ({ key }) => core.myPlace(key),
+    "POST /api/host/place": ({ key, body }) => core.setPlace(key, body),
+    "POST /api/host/work": ({ key, body }) => core.setWork(key, body),
+    "GET /api/host/ad": ({ key }) => core.myAd(key),
+    "POST /api/host/ad": ({ key, body }) => core.saveAd(key, body),
+    "POST /api/host/ad/pause": ({ key, body }) => core.pauseAd(key, body.paused),
+    "POST /api/host/ad/trial": ({ key }) => core.startTrial(key),
+    "POST /api/host/ad/pay": ({ key, body, ip }) => { limitPay(ip); return payments.startAd(key, body.period, body.method); },
+    "GET /api/host/leads": ({ key }) => core.leads(key),
+    "GET /api/host/chats": ({ key }) => core.hostChats(key),
+    "GET /api/host/chats/:id": ({ key, id }) => core.hostThread(key, id),
+    "POST /api/host/chats/:id": ({ key, id, body }) => core.hostSend(key, id, body),
+    "POST /api/host/chats/:id/translate": ({ key, id, body, ip }) => { limitTranslate(ip); return core.translateFor({ credential: key, conversation: id }, body.message, body.to); },
+    "POST /api/host/chats/:id/block": ({ key, id, body }) => core.blockChat(key, id, body.blocked),
+    "POST /api/host/chat-lang": ({ key, body }) => core.setChatLang(key, body.lang),
+    "GET /api/host/stats": ({ key, q }) => core.profileStats(key, Number(q.get("days")) || 30),
+    "POST /api/host/photos": async ({ key, body }) => {
+      await core.authHost(key);
+      const buf = Buffer.from(String(body.data ?? ""), "base64"), ext = sniffImage(buf);
+      if (!ext) throw fail(400, "Faqat JPG, PNG yoki WebP rasm");
+      if (buf.length > 3e6) throw fail(400, "Rasm juda katta");
+      const name = randomBytes(8).toString("hex") + ext;
+      await writeFile(path.join(photos, name), buf);
+      try { return await core.addProfilePhoto(key, name); } catch (e) { await dropPhoto(name); throw e; }
+    },
+    "POST /api/host/photos/remove": async ({ key, body }) => { const r = await core.removeProfilePhoto(key, String(body.file ?? "")); await dropPhoto(r.removed); return { photos: r.photos }; },
+    "POST /api/host/leads/:id": ({ key, id, body }) => core.answerLead(key, id, body.text),
     /** The historic-site pages of the regions where this provider sells: they show the provider's offers. */
     "GET /api/host/heritage": async ({ key }) => {
       const h = await core.authHost(key), regions = (await db.all("SELECT DISTINCT region FROM listings WHERE host_id=? AND status='published'", h.id)).map((r) => r.region);
@@ -286,6 +330,10 @@ export function createRoutes({ tours, core, payments, admin, stats, console: des
     "POST /api/admin/resellers/:id": ({ id, body }) => resellers.setReseller(id, body),
     "GET /api/admin/partners": async () => ({ totals: await partners.letterTotals(), list: await partners.partners() }),
     "POST /api/admin/partners/:id": ({ id, body }) => partners.setPartner(id, body),
+    "GET /api/admin/ads": () => core.adminAds(),
+    "GET /api/admin/profiles": ({ q }) => core.adminProfiles(Number(q.get("days")) || 30),
+    "POST /api/admin/ads/:id/stop": ({ id, body }) => core.adminStopAd(id, body.reason),
+    "POST /api/admin/hosts/:id/licence": ({ id, body }) => core.adminLicence(id, body.ok),
     "GET /api/admin/heritage": ({ q }) => core.heritageStats(Number(q.get("days")) || 30),
     "GET /api/admin/metrics": ({ q }) => metrics.investor({ days: Number(q.get("days")) || 90, sample: q.get("sample") === "1" }),
     "GET /api/admin/hosts": ({ q }) => admin.hosts(q.get("q") ?? ""),

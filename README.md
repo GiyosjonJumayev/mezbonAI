@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 17.0
+# SilkRoad Experience OS 19.0
 
 **AI-powered Tourism Business Operating System.** Every Local Experience. One Digital Platform. [O‘zbekcha](docs/README.uz.md)
 
@@ -20,6 +20,27 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Six-digit e-mail codes** | Sign in on any device with a code that arrives by e-mail. It works once, for 10 minutes and 5 tries, is stored only as a hash, and the answer never reveals whether an address has an account. The e-mail link still works too. |
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
+
+## New in 19.0: chat in every language
+
+| | |
+|---|---|
+| **Write to anyone** | A traveller can write to a host, a guide or a tour company from their profile, from an offer or from an advertisement. A name, an e-mail and the first message are enough: no account, no app. The same traveller and provider keep one conversation. |
+| **Each side in its own language** | The traveller reads and writes in their language; the provider in the language they choose (Uzbek by default). Every message is translated for the reader, marked "translated from …", and the words as written are one tap away. Any message can also be shown in any of the ten languages, and either side can change their language at any time. |
+| **Ready phrases** | "How much does it cost?", "Are you available on that date?", "Where do we meet?", "Yes, I am available that day", "Thank you!" and more are exact in all ten languages, with or without AI. |
+| **Live, with read receipts** | New messages appear without reloading on both sides; the sender sees ✓✓ when the other side has read it. Messages can be listened to. If a message is not read, an e-mail goes out, at most one per 15 minutes, with a link that opens the chat on any device; a signed-in traveller sees all conversations in My bookings. |
+| **Safe** | Phone numbers, links and card numbers are hidden before translation and marked, so payment stays on the platform. The provider never sees the traveller's e-mail. A provider can close a conversation; the traveller then cannot write again. Requests from advertisements now open a conversation, so advertisers answer in the chat. |
+| **The provider's inbox** | Conversations sit at the top of "Xabarlar": the list and the open conversation side by side on a computer, one at a time on a phone, with the traveller's language, offer, date and group size, unread counts, ready answers and voice. |
+
+## New in 18.0: maps, provider profiles, guides and paid advertising
+
+| | |
+|---|---|
+| **Maps everywhere** | Every historic site, provider profile and offer has a map with directions in Google Maps, Yandex and 2GIS. Map pictures (OpenStreetMap) and address search come through this server and are kept on disk, so no third party sees who looks at which place, and only Uzbekistan is served. A home is shown only as an area of about 1 km until a guest books; offices of guides and tour companies can be exact. |
+| **Profiles for hosts, guides and tour companies** | Two new kinds of provider: licensed guides and tour companies. A profile shows photos (up to 8), years of experience, services with prices per hour, day, person, group or tour, languages, the historic sites and regions served, the address on a map, ratings and offers. An administrator marks a licence number as checked. |
+| **"Who can guide you here"** | Each historic site page lists the guides and companies who work there, and a directory (Guides) can be filtered by region, kind and language. Travellers write through the platform; phone numbers and links are hidden and the answer arrives by e-mail in their language. |
+| **Paid advertising** | 14 days free (once), then 1 week 39 000, 1 month 119 000, 3 months 299 000 or 1 year 990 000 so‘m, paid with Click, Payme or Octo. Paid days are always added to what is left; nothing renews by itself, and a reminder arrives three days before the end. Advertisements are always marked "Ad", rotate fairly every day and can be stopped by the administrator with a reason. Contact details (phone, Telegram, website) open only while advertising, after a tap. |
+| **Numbers for each profile** | The provider sees profile views, contacts (details opened and messages), bookings, guests, income, advertisement views and clicks, compared with the period before and day by day. The administrator has new Profiles, Advertising and Heritage tabs with every provider's numbers, totals by kind, CSV export, licence checks and advertising revenue, which is now part of the investor numbers. |
 
 ## New in 17.0: heritage for tourists, tour firms, makers and investors
 
