@@ -29,13 +29,14 @@ export function createChats({ db, events, accounts, config }) {
 
   /** A message as one reader sees it: in their language when possible, with the words as written alongside. */
   async function render(m, viewer, to, budget) {
-    let shown = m.lang === to ? m.text : m.code && PHRASES[m.code] ? PHRASES[m.code][to] : m.translations[to];
+    let shown = !m.text || m.lang === to ? m.text : m.code && PHRASES[m.code] ? PHRASES[m.code][to] : m.translations[to];
     if (shown == null && budget.left > 0 && aiEnabled()) {
       budget.left--;
       const t = await translate({ text: m.text, from: m.lang, to });
       if (t.engine === "claude") { shown = t.translated; await db.run("UPDATE chat_messages SET translations = translations || jsonb_build_object(?::text, ?::text) WHERE id=?", to, shown, m.id); }
     }
-    return { id: Number(m.id), mine: m.sender === viewer, sender: m.sender, text: shown ?? m.text, original: m.text, lang: m.lang, translated: shown != null && m.lang !== to, untranslated: shown == null, flags: m.flags, created_at: m.created_at };
+    return { id: Number(m.id), mine: m.sender === viewer, sender: m.sender, text: shown ?? m.text, original: m.text, lang: m.lang, translated: Boolean(m.text) && shown != null && m.lang !== to, untranslated: shown == null, flags: m.flags, created_at: m.created_at,
+      kind: m.kind, media: m.media.map((x) => ({ ...x, url: `/media/${x.file}`, poster: x.poster ? `/media/${x.poster}` : null })), place: m.lat == null ? null : { lat: m.lat, lng: m.lng } };
   }
   async function thread(c, viewer) {
     const to = viewer === "guest" ? c.guest_lang : await hostLang(c.host_id), budget = { left: LAZY };
@@ -49,12 +50,31 @@ export function createChats({ db, events, accounts, config }) {
     if (c.blocked_at) throw fail(403, "Bu suhbat yopilgan", "blocked");
     const from = sender === "guest" ? c.guest_lang : await hostLang(c.host_id), to = sender === "guest" ? await hostLang(c.host_id) : c.guest_lang;
     const code = p.code && Object.hasOwn(PHRASES, p.code) ? p.code : null;
-    const said = code ? null : scan(str(p.text, "Xabar", 2000), { self });
+    // Photos and videos must have been uploaded into this conversation and not used yet; a place is a point on Earth.
+    const media = p.media == null ? [] : Array.isArray(p.media) && p.media.length <= 6 ? p.media : (() => { throw fail(400, "Ko‘pi bilan 6 ta fayl", "invalid"); })();
+    const place = p.place ?? null;
+    if (place && !(Number.isFinite(place.lat) && Number.isFinite(place.lng) && Math.abs(place.lat) <= 90 && Math.abs(place.lng) <= 180)) throw fail(400, "Joylashuv noto‘g‘ri", "invalid");
+    if (media.length && place) throw fail(400, "Noto‘g‘ri", "invalid");
+    const caption = p.text == null || p.text === "" ? "" : p.text;
+    const said = code ? null : caption || !(media.length || place) ? scan(str(caption, "Xabar", 2000), { self }) : { text: "", found: new Set() };
     const text = code ? PHRASES[code][from] : said.text;
-    if (!text.trim()) throw fail(400, "Xabar kerak", "invalid");
+    if (!text.trim() && !media.length && !place) throw fail(400, "Xabar kerak", "invalid");
+    const files = [];
+    for (const x of media) {
+      const want = x?.type === "video" ? "video" : x?.type === "image" ? "image" : null;
+      const up = want && typeof x.file === "string" ? await db.one("SELECT * FROM chat_uploads WHERE file=? AND conversation_id=? AND NOT used AND kind=?", x.file, c.id, want) : null;
+      if (!up) throw fail(400, "Fayl topilmadi: qayta yuklang", "media");
+      const poster = want === "video" && typeof x.poster === "string" ? await db.one("SELECT * FROM chat_uploads WHERE file=? AND conversation_id=? AND NOT used AND kind='image'", x.poster, c.id) : null;
+      const n = (v, max) => (Number.isFinite(v) && v > 0 && v <= max ? Math.round(v) : null);
+      files.push({ type: want, file: up.file, poster: poster?.file ?? null, w: n(x.w, 10000), h: n(x.h, 10000), duration: want === "video" ? n(x.duration, 600) : null });
+    }
     const translations = {};
-    if (!code && from !== to) { const t = await translate({ text, from, to }); if (t.engine === "claude") translations[to] = t.translated; }
-    const m = await db.one("INSERT INTO chat_messages (conversation_id, sender, text, lang, code, translations, flags) VALUES (?,?,?,?,?,?,?) RETURNING *", c.id, sender, text, from, code, JSON.stringify(translations), [...(said?.found ?? [])]);
+    if (!code && text && from !== to) { const t = await translate({ text, from, to }); if (t.engine === "claude") translations[to] = t.translated; }
+    const kind = files.length ? "media" : place ? "location" : "text";
+    const m = await db.one("INSERT INTO chat_messages (conversation_id, sender, text, lang, code, translations, flags, kind, media, lat, lng) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING *", c.id, sender, text, from, code, JSON.stringify(translations), [...(said?.found ?? [])],
+      kind, JSON.stringify(files), place ? Math.round(place.lat * 1e6) / 1e6 : null, place ? Math.round(place.lng * 1e6) / 1e6 : null);
+    const used = files.flatMap((f) => [f.file, f.poster].filter(Boolean));
+    if (used.length) await db.run("UPDATE chat_uploads SET used=true WHERE file = ANY(?::text[])", used);
     await db.run(`UPDATE conversations SET last_at=now(), ${sender === "guest" ? "guest_read_at" : "host_read_at"}=now() WHERE id=?`, c.id);
     if (sender === "host") await db.run("UPDATE leads SET answer=?, answered_at=now() WHERE conversation_id=? AND answered_at IS NULL", text, c.id);
     events.emit("chat", { id: c.id, hostId: c.host_id, to: sender === "guest" ? "host" : "guest", message: Number(m.id) });
@@ -129,6 +149,23 @@ export function createChats({ db, events, accounts, config }) {
     /** A link for an e-mail to the traveller. */
     chatLink: (cid) => newToken(cid),
     chatId: async (token) => (await byToken(token)).id,
+    /** Throws unless this link or provider may write in the conversation. */
+    async chatCheck({ token, credential, conversation }) {
+      const c = token ? await byToken(token) : (await own(credential, conversation)).c;
+      if (c.blocked_at) throw fail(403, "Bu suhbat yopilgan", "blocked");
+      return { ok: true };
+    },
+    /** A file stored for a conversation, by the traveller's link or the provider. At most 40 files an hour per conversation. */
+    async chatUpload({ token, credential, conversation }, file, kind, bytes) {
+      const c = token ? await byToken(token) : (await own(credential, conversation)).c;
+      if (c.blocked_at) throw fail(403, "Bu suhbat yopilgan", "blocked");
+      const recent = (await db.one("SELECT COUNT(*)::int n FROM chat_uploads WHERE conversation_id=? AND created_at > now() - interval '1 hour'", c.id)).n;
+      if (recent >= 40) throw fail(429, "Juda ko‘p fayl. Birozdan keyin urinib ko‘ring", "rate");
+      await db.run("INSERT INTO chat_uploads (file, conversation_id, kind, bytes) VALUES (?,?,?,?)", file, c.id, kind, bytes);
+      return { file, url: `/media/${file}` };
+    },
+    /** Files uploaded but never sent within a day; their rows go, the caller removes the files. */
+    staleUploads: async () => (await db.all("DELETE FROM chat_uploads WHERE NOT used AND created_at < now() - interval '1 day' RETURNING file")).map((r) => r.file),
 
     // ---- either side: one message in any language ------------------------------------------------
     async translateFor({ token, credential, conversation }, messageId, to) {
@@ -147,7 +184,8 @@ export function createChats({ db, events, accounts, config }) {
           (SELECT row_to_json(m) FROM chat_messages m WHERE m.conversation_id=c.id ORDER BY m.id DESC LIMIT 1) last, l.i18n->'uz'->>'title' title
         FROM conversations c LEFT JOIN listings l ON l.id=c.listing_id WHERE c.host_id=? ORDER BY c.last_at DESC LIMIT 100`, h.id);
       return { lang: to, chats: rows.map((c) => ({ ...summary(c), title: c.title, unread: c.unread,
-        last: c.last && { sender: c.last.sender, text: (c.last.lang === to ? c.last.text : c.last.code ? PHRASES[c.last.code]?.[to] : c.last.translations?.[to]) ?? c.last.text } })) };
+        last: c.last && { sender: c.last.sender, kind: c.last.kind, count: c.last.media?.length ?? 0, video: c.last.media?.some((x) => x.type === "video") ?? false,
+          text: (!c.last.text || c.last.lang === to ? c.last.text : c.last.code ? PHRASES[c.last.code]?.[to] : c.last.translations?.[to]) ?? c.last.text } })) };
     },
     async hostThread(credential, cid) {
       const { c } = await own(credential, cid);

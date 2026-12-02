@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 19.0
+# SilkRoad Experience OS 20.0
 
 **AI-powered Tourism Business Operating System.** Every Local Experience. One Digital Platform. [O‘zbekcha](docs/README.uz.md)
 
@@ -20,6 +20,14 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Six-digit e-mail codes** | Sign in on any device with a code that arrives by e-mail. It works once, for 10 minutes and 5 tries, is stored only as a hash, and the answer never reveals whether an address has an account. The e-mail link still works too. |
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
+
+## New in 20.0: photos, videos and places in the chat
+
+| | |
+|---|---|
+| **Photos and videos** | Both sides can send up to six photos or videos at once, with a caption that is translated like any message: a host shows the courtyard and the workshop, a guide the route, a traveller their group. Choose files, paste or drag them in; each shows a preview and an upload bar before it goes. Photos are made smaller on the phone (longest side 1 920 px); videos can be up to 40 MB and 3 minutes and get a still picture. In the chat, one photo shows large, two side by side, more in a grid; a tap opens them full screen with swiping. Videos stream and can be scrubbed on phones. |
+| **Exact place** | "Share a location" sends the phone's current position or a point tapped on the map, with a note such as "the main gate". The other side sees a map with the pin and buttons for directions in Google Maps, Yandex and 2GIS. |
+| **Privacy** | Phones write the GPS position into photos and videos. It is removed before anything is stored: from JPEG, PNG and WebP, and from the movie header of MP4 and iPhone MOV files, without touching the picture. Files get unguessable names, belong to one conversation, can be used in one message, and are deleted with the conversation or after a day if never sent. |
 
 ## New in 19.0: chat in every language
 

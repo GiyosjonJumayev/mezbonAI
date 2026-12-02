@@ -11,16 +11,17 @@ import { createSeo } from "./seo.mjs";
 import { createStatic } from "./static.mjs";
 import { createTours } from "./tours.mjs";
 import { createMaps } from "./maps.mjs";
+import { LIMITS, createMedia } from "./media.mjs";
 
 const device = (ua = "") => [/Edg/.test(ua) ? "Edge" : /Firefox/.test(ua) ? "Firefox" : /Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Brauzer", /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : ""].filter(Boolean).join(", ");
 
 export function createHttp(app) {
   const { core, payments, config, live } = app;
   const photos = path.join(config.dataDir, "photos");
-  const tours = createTours(), maps = createMaps({ config, fetchFn: app.fetchFn });
+  const tours = createTours(), maps = createMaps({ config, fetchFn: app.fetchFn }), media = createMedia(config);
   const octo = createOctoApi(app), routes = createRoutes({ ...app, photos, tours, maps }), seo = createSeo(app), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
   const streams = new Map(); // host id → Set of open event streams
-  const limitWrite = limiter(90, 60e3), limitTiles = limiter(900, 60e3), limitPayCallback = limiter(1200, 60e3), limitRead = limiter(600, 60e3);
+  const limitWrite = limiter(90, 60e3), limitTiles = limiter(900, 60e3), limitUpload = limiter(60, 3600e3), limitPayCallback = limiter(1200, 60e3), limitRead = limiter(600, 60e3);
   const SESSION = config.https ? "__Host-sr" : "sr", ADMIN = config.https ? "__Host-sra" : "sra", GUEST = config.https ? "__Host-srg" : "srg";
 
   const server = http.createServer(async (req, res) => {
@@ -71,6 +72,20 @@ export function createHttp(app) {
           if (!set.size) streams.delete(h.id);
         });
         return;
+      }
+      // Photos and videos of conversations: by a 128-bit name only, in byte ranges for video players.
+      const mediaFile = ["GET", "HEAD"].includes(req.method) && /^\/media\/([a-f0-9]{32}\.[a-z0-9]{3,4})$/.exec(pathname);
+      if (mediaFile) { limitRead(ip); return await media.serve(req, res, mediaFile[1]); }
+      // An upload for a conversation, sent as raw bytes (no base64), by the traveller's link or the provider.
+      const upload = req.method === "POST" && (/^\/api\/chats\/([A-Za-z0-9_-]{20,64})\/upload$/.exec(pathname) ?? /^\/api\/host\/chats\/([A-Za-z0-9_-]{1,64})\/upload$/.exec(pathname));
+      if (upload) {
+        limitUpload(ip);
+        const kind = url.searchParams.get("kind") === "video" ? "video" : "image", host = pathname.startsWith("/api/host/");
+        const who = host ? { credential: key, conversation: upload[1] } : { token: upload[1] };
+        await core.chatCheck(who); // who may upload is checked before the bytes are read
+        const buf = await readBody(req, LIMITS[kind] + 1024), name = await media.save(buf, kind);
+        try { return json(200, await core.chatUpload(who, name, kind, buf.length)); }
+        catch (e) { await media.remove([name]); throw e; }
       }
       const tile = req.method === "GET" && /^\/tiles\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/.exec(pathname);
       if (tile) { limitTiles(ip); return await maps.tile(res, +tile[1], +tile[2], +tile[3]); }

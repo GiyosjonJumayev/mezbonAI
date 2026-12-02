@@ -20,6 +20,12 @@ Oddiy marketplace emas. Bu mahalliy turizm bizneslarini raqamlashtiradigan, ular
    - Daromad, konversiya, eng band vaqtlar, kelmaganlar, CSV.
    - Narx taqqosi, javobsiz talab, turistlar qidirgan sanalar va tillar.
 
+## 20.0 da yangi: chatda rasm, video va joylashuv
+
+- Ikkala tomon ham bir yo‘la 6 tagacha rasm yoki video yuboradi (izoh bilan, u ham tarjima qilinadi); yuborishdan oldin ko‘rib chiqish va yuklanish chizig‘i bor.
+- «Joylashuvni yuborish»: telefonning hozirgi joyi yoki xaritada bosilgan nuqta, izoh bilan; qabul qiluvchi xaritani va Google, Yandex, 2GIS tugmalarini ko‘radi.
+- Rasm va videolardagi yashirin GPS ma’lumoti saqlashdan oldin o‘chiriladi; fayllar faqat o‘z suhbatiga tegishli.
+
 ## 19.0 da yangi: har kim o‘z tilida chat
 
 - Sayyoh mezbon, gid yoki tur firmaga profil, taklif yoki reklamadan yozadi: ism, email va xabar yetarli.

@@ -276,7 +276,7 @@ ol.seals { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; padding:
 ol.seals li { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-weight: 750; border: 2px dashed var(--line); color: var(--muted); }
 ol.seals li.on { border: 2px solid var(--ok); color: var(--ok); background: var(--ok-bg); }
 ol.seals li.gold { border: 2px solid #c99a1e; color: #6b4a00; background: #fbe7a6; }
-.join input.code { text-transform: uppercase; letter-spacing: .3em; font-weight: 700; font-size: 1.15rem; }
+.joincode input.code { text-transform: uppercase; letter-spacing: .3em; font-weight: 700; font-size: 1.15rem; }
 .lead { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; }
 .lead img.qr { border-radius: 12px; background: #fff; padding: 6px; border: 1px solid var(--line); }
 .tourcode { font-size: 1.9rem; letter-spacing: .18em; font-variant-numeric: tabular-nums; }
@@ -388,6 +388,39 @@ ul.chatlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; 
   .deskback { display: inline-flex; }
 }
 .writehost { margin-block-end: 4px; }
+/* Photos, videos and places in messages */
+.bubble.rich { padding: 6px; max-width: min(86%, 440px); }
+.bubble.rich > .chattext, .bubble.rich > .small, .bubble.rich > .chatextra, .bubble.rich > .chatmeta { margin-inline: 8px; }
+.bubble.rich > .chatmeta { margin-block-end: 4px; }
+.chatmedia { display: grid; gap: 3px; border-radius: 13px; overflow: hidden; grid-template-columns: 1fr 1fr; }
+.chatmedia[data-n="1"] { grid-template-columns: 1fr; }
+.chatmedia[data-n="3"] > :first-child { grid-column: 1 / -1; }
+.chatmedia img, .chatmedia video { display: block; width: 100%; height: 100%; object-fit: cover; background: #0b1520; }
+.chatmedia[data-n="1"] img, .chatmedia[data-n="1"] video { height: auto; max-height: 420px; object-fit: contain; }
+.chatmedia:not([data-n="1"]) > * { aspect-ratio: 1; }
+.chatmedia video { aspect-ratio: auto; max-height: 420px; }
+button.chatpic { padding: 0; border: 0; min-height: 0; border-radius: 0; background: none; cursor: zoom-in; display: block; }
+button.chatpic:focus-visible { outline: 3px solid var(--cobalt); outline-offset: -3px; }
+.chatplace { display: grid; gap: 6px; inline-size: min(380px, 70vw); }
+.chatplace .map { border-radius: 12px; }
+.chatplace .maplinks { padding-inline: 4px; }
+.chatplace .maplinks .btn { min-height: 34px; padding: 4px 10px; font-size: .8rem; }
+.chattools { display: flex; gap: 2px; align-items: end; }
+.chattools .iconbtn { color: var(--muted); }
+.chattools .iconbtn:hover { color: var(--cobalt); }
+.chatform { grid-template-columns: auto minmax(0, 1fr) auto; }
+.chatform:has(> .chattools:empty), .chatform:not(:has(> .chattools)) { grid-template-columns: minmax(0, 1fr) auto; }
+ul.tray { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; overflow-x: auto; }
+ul.tray:empty { display: none; }
+ul.tray li { position: relative; flex: none; width: 84px; height: 84px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #0b1520; }
+ul.tray img, ul.tray video { width: 100%; height: 100%; object-fit: cover; display: block; }
+ul.tray .videoicon { display: grid; place-items: center; width: 100%; height: 100%; color: #fff; }
+ul.tray .dur { position: absolute; inset: auto auto 6px 6px; font-size: .72rem; font-weight: 700; color: #fff; background: rgb(0 0 0 / .6); padding: 1px 6px; border-radius: 6px; }
+ul.tray .bar { position: absolute; inset: auto 0 0 0; height: 4px; background: rgb(255 255 255 / .25); }
+ul.tray .bar i { display: block; height: 100%; inline-size: 0; background: var(--cobalt); transition: inline-size .15s; }
+ul.tray .drop { position: absolute; inset: 4px 4px auto auto; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: rgb(0 0 0 / .65); color: #fff; font-size: 1.1rem; line-height: 1; display: grid; place-items: center; }
+.composerbox.dropping { outline: 3px dashed var(--cobalt); outline-offset: -6px; border-radius: 12px; }
+dialog.placepick { width: min(620px, calc(100vw - 24px)); }
 @media (max-width: 720px) {
   .chatlog { max-height: max(220px, calc(100dvh - 440px)); min-height: 220px; padding-inline: 10px; }
   .chathead { padding: 10px 12px; }

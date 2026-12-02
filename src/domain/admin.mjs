@@ -4,6 +4,8 @@ import { asHost } from "./accounts.mjs";
 import { totpChecker } from "../lib/totp.mjs";
 import { BANK_HOLD_HOURS } from "./trust.mjs";
 import { ago, DAY, fail, notFound, safeEqual, today, addDays } from "../lib/util.mjs";
+import { unlink } from "node:fs/promises";
+import path from "node:path";
 
 const SESSION_HOURS = 8;
 
@@ -29,6 +31,8 @@ export function adminSessions(adminKey, totpSecret) {
 }
 
 export function createAdmin({ db, accounts, payments, audit, events, config }) {
+  /** Chat photos and videos of removed conversations. */
+  const removeMedia = (files) => Promise.all(files.map((f) => unlink(path.join(config.dataDir, "media", path.basename(f))).catch(() => {})));
   /** Open pages should not keep showing what is no longer on sale. */
   const hostChanged = async (hid) => { for (const l of await db.all("SELECT id FROM listings WHERE host_id=? AND status<>'draft'", hid)) events.emit("listing", { listing: l.id }); };
   const one = async (sql, ...p) => { const r = await db.one(sql, ...p); if (!r) throw notFound("Topilmadi"); return r; };
@@ -100,7 +104,9 @@ export function createAdmin({ db, accounts, payments, audit, events, config }) {
       const cut = addDays(today(), -config.retentionDays);
       return db.tx(async () => {
         // Conversations, requests and questions hold an e-mail: they go once nobody has written for the retention period.
+        const gone = (await db.all("SELECT file FROM chat_uploads u JOIN conversations c ON c.id=u.conversation_id WHERE c.last_at < ?", cut)).map((r) => r.file);
         const talk = await db.all("DELETE FROM conversations WHERE last_at < ? RETURNING id", cut);
+        if (gone.length) db.afterCommit(() => removeMedia?.(gone));
         await db.run("DELETE FROM leads WHERE created_at < ?", cut);
         await db.run("DELETE FROM questions WHERE created_at < ?", cut);
         // Old links to a conversation expire; the newest one of each conversation stays, so an e-mail link keeps working.

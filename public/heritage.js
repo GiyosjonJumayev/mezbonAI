@@ -92,7 +92,7 @@ function joinBox(ctx) {
   const { t, run, go } = ctx;
   const code = el("input.code", { required: true, maxlength: 6, minlength: 6, autocomplete: "off", autocapitalize: "characters", spellcheck: "false", pattern: "[A-Za-z0-9]{6}", "aria-label": t("tourCode"), oninput: () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); } });
   const send = run(async () => { const r = await api(`/api/tours/${code.value}`); go({ meros: r.site, tour: r.code }); });
-  return el("section.card.join", {}, el("h2", {}, t("joinTour")), el("p.muted.small", {}, t("joinText")),
+  return el("section.card.joincode", {}, el("h2", {}, t("joinTour")), el("p.muted.small", {}, t("joinText")),
     el("form.compose", { onsubmit: (e) => { e.preventDefault(); send({ currentTarget: e.submitter }); } }, code, el("button.primary", { type: "submit" }, t("joinTour"))));
 }
 

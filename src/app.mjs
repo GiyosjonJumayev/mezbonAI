@@ -9,6 +9,8 @@ import { createRates } from "./domain/rates.mjs";
 import { createLive } from "./http/live.mjs";
 import { createHttp } from "./http/server.mjs";
 import { PHRASES } from "./lib/i18n.mjs";
+import { unlink } from "node:fs/promises";
+import path from "node:path";
 
 const uzDate = (d) => d.split("-").reverse().join(".");
 /** What a provider reads on the lock screen. */
@@ -143,6 +145,7 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
     [24 * 60, "partners", domain.partners.cleanPartners],
     [24 * 60, "retention", admin.retention],
     [60, "ads ending", adsEnding],
+    [60, "chat uploads", async () => { const files = await core.staleUploads(); if (files.length) await Promise.all(files.map((f) => unlink(path.join(config.dataDir, "media", path.basename(f))).catch(() => {}))); }],
   ];
   /** Three days before an advertisement ends, the advertiser is told how to keep it running. */
   async function adsEnding() {
