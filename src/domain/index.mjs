@@ -12,6 +12,7 @@ import { createPlans } from "./plans.mjs";
 import { createStage } from "./stage.mjs";
 import { createWaitlist } from "./waitlist.mjs";
 import { createResellers } from "./resellers.mjs";
+import { createAgencies } from "./agencies.mjs";
 import { createPromos } from "./promos.mjs";
 import { createGroups } from "./groups.mjs";
 import { createGuests } from "./guests.mjs";
@@ -27,6 +28,7 @@ import { createTrips } from "./trips.mjs";
 import { createPayments } from "../payments/payments.mjs";
 import { createStats } from "./stats.mjs";
 import { createConsole } from "./console.mjs";
+import { createInvestors } from "./investors.mjs";
 
 /** Listeners hear about a change only after PostgreSQL has saved it. A failing listener never breaks the change. */
 export function createEvents(db) {
@@ -59,8 +61,9 @@ export function createDomain({ db, config, fetchFn = fetch }) {
   const waitlist = createWaitlist({ db, catalog, availability });
   const insights = createInsights({ db, accounts, availability, plans });
   const partners = createPartners({ db, audit }), stage = createStage({ db, accounts });
-  const resellers = createResellers({ db, audit, catalog, availability, bookings, payments, accounts });
-  const metrics = createMetrics({ db, config, partners });
+  const resellers = createResellers({ db, audit, catalog, availability, bookings, payments, accounts, events });
+  const agencies = createAgencies({ db, audit, availability, resellers, config });
+  const metrics = createMetrics({ db, config, partners }), investors = createInvestors({ db, audit, metrics, partners, config });
   const admin = createAdmin({ db, accounts, payments, audit, events, config });
   const stats = createStats({ db }), console_ = createConsole({ db, audit, events, admin });
 
@@ -75,5 +78,5 @@ export function createDomain({ db, config, fetchFn = fetch }) {
   for (const k of Object.keys(helper)) if (k in core) throw new Error(`Two domain functions are named ${k}`);
   Object.assign(core, helper);
 
-  return { core, payments, admin, stats, console: console_, metrics, partners, stage, resellers, promos, vouchers, events, config, db };
+  return { core, payments, admin, stats, console: console_, metrics, investors, partners, stage, resellers, agencies, promos, vouchers, events, config, db };
 }

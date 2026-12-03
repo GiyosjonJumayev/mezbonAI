@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 25.0
+# SilkRoad Experience OS 29.0
 
 **AI-powered Tourism Business Operating System.** Every Local Experience. One Digital Platform. [O‘zbekcha](docs/README.uz.md)
 
@@ -20,6 +20,42 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Six-digit e-mail codes** | Sign in on any device with a code that arrives by e-mail. It works once, for 10 minutes and 5 tries, is stored only as a hash, and the answer never reveals whether an address has an account. The e-mail link still works too. |
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
+
+## New in 29.0: a page for investors
+
+| | |
+|---|---|
+| **Public page** | `/investorlar` (also `/investors`), in English, Russian and Uzbek, covers what the system does, what is built, how it earns (plan prices and commission are read from the code, not typed in) and what still needs partners. Its live numbers come from the database: offers on sale, providers, regions, completed visits, guests, their languages and checked letters of intent. It shows no money. Sample providers and test payments are left out; a demonstration site says plainly that its numbers are sample data. |
+| **Private links** | In the admin, "Investor havolalari" creates a link for one investor, valid for 7, 30 or 90 days. It shows the full live numbers: GMV, SilkRoad revenue and take rate, average booking, repeat guests, provider counts, reply time, rating, refunds, the booking funnel, 12 months of growth as an accessible chart and table, sales channels and guest languages. The admin sees how often each link was opened and can withdraw it at once. |
+| **Contact** | Set `INVESTOR_EMAIL` to show a "Contact us" button. Without it, the page tells investors to ask the founder for a private link. |
+
+## New in 28.0: places held for agencies
+
+| | |
+|---|---|
+| **Held places** | In the cabinet's sales channels tab, a provider can hold places for one agency on one offer: a number of places at each time over a range of dates (up to a year). Nobody else can book those places, on the site, in the trip planner or through another agency. The agency sees them as its own, both in the portal and in the OCTO API. |
+| **Back on sale by themselves** | The provider picks when unused places are released: on the day, or 1, 3, 7, 14 or 30 days before the visit. From then on they are everyone's again. The provider can also end a hold early. Bookings already made are never touched. |
+| **Never oversold** | All holds on an offer together can never exceed its size. Holding is checked under the same lock as every booking, so two buyers can never get the last place. |
+| **Where it shows** | The provider sees each hold, with how much of it the agency has used, and the calendar marks the places still held at each time. The agency portal names each hold on the offer, opens the booking window on the first held day, and marks the times that include its places. |
+
+## New in 27.0: a portal for travel agencies
+
+| | |
+|---|---|
+| **Agency portal** | At `/agentlik` an agency signs in with the `sr_` key SilkRoad gave it. The key is exchanged for a 30-day HttpOnly session, so it is never kept in the browser. Switching the agency off in the admin ends its sessions. The portal is in English, Russian and Uzbek. |
+| **Trade prices** | The agency sees only the offers that providers chose to share with agencies, with the public price and its own price (the public price less its commission) side by side. It can filter them by region, activity and text. |
+| **Book for a traveller** | The agency picks a time in the next 7 days and enters the traveller's name, optional e-mail and phone, and its own reference. The booking goes through the same reseller path as the API, so places, payment and the provider's confirmation work the same way. The ticket link appears once the provider confirms. Cancelling is free until 24 hours before the visit. |
+| **One invoice a month** | A running statement shows what the agency sold that month and what it owes. Once a month is over and the company's legal name, INN (STIR), address and e-mail are filled in, the agency issues one invoice, numbered `SR-YYYY-NNNNNN` in the order invoices are issued. Its lines are frozen when it is issued, so later changes never rewrite a sent invoice. It can be printed or downloaded as a CSV that is safe to open in a spreadsheet. The admin API lists invoices and marks them paid. |
+| **Try it** | `npm run demo` creates a sample agency and prints its key. |
+
+## New in 26.0: what an offer suits, and tickets in the phone's wallet
+
+| | |
+|---|---|
+| **Good for** | A provider ticks what an offer suits: halal food, a vegetarian option, wheelchair access, children, a woman host. Travellers switch these on as chips under the search; every chosen one must hold, and the choice stays in the address so a filtered search can be shared. The offer page lists them with "as stated by the host" and a hint to ask in the chat when it matters. The API takes `?suits=halal,kids`. Nothing else can be claimed. |
+| **Google Wallet** | With `GOOGLE_WALLET_ISSUER_ID` and a service-account key file (`GOOGLE_WALLET_KEY_FILE`), a confirmed ticket gets "Add to Google Wallet": a signed save link with the same QR code the provider scans, the date, guests and what is paid on the day. Google keeps the pass, so it carries no booking link and no part of the booking secret. |
+| **Apple Wallet** | With `APPLE_PASS_TYPE_ID`, `APPLE_TEAM_ID`, the Pass Type ID certificate and key and Apple's WWDR certificate (`APPLE_PASS_CERT`, `APPLE_PASS_KEY`, `APPLE_WWDR_CERT`), Apple devices get "Add to Apple Wallet": a signed `.pkpass` that shows on the lock screen near the time and place of the visit. It is signed with Node's own crypto; OpenSSL accepts the signature. |
+| **Polish** | The compact search bar keeps the date readable on tablets; the provider's feature checkboxes sit in a tidy grid. |
 
 ## New in 25.0: deposits, SilkRoad credit and WhatsApp
 
@@ -351,6 +387,8 @@ With the server running, add this to your MCP client. It can search, plan a trip
 - **Translations** have not been reviewed by native speakers.
 - **Guide certificates and the verified badge** depend on an administrator really looking at documents. There is no registry check.
 - **Overnight stays** are not supported. Guesthouses can sell experiences such as dinners or workshops.
+- **Wallet passes** were checked with self-made certificates, not with Apple's and Google's live services. They need an Apple Developer account (Pass Type ID) and a Google Wallet issuer account.
+- **"Good for" features** are what providers say. Nobody checks a kitchen or a ramp.
 - **GetYourGuide, Viator and Klook** are not connected. There is a neutral export at `/feeds/products.json`.
 - **The waiting list**, win-back, after-visit, referral reward and group quote e-mails work only with a mail server.
 - **The OCTO API** follows the published core specification and was tested with this project's own tests, not yet with a real reseller. GetYourGuide and Viator need their own certification.

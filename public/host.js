@@ -244,14 +244,18 @@ function channels(l, touch) {
   const resell = el("input", { type: "checkbox", checked: l.resell, onchange: touch }), instant = el("input", { type: "checkbox", checked: l.instant, onchange: touch });
   const deposit = el("select", { onchange: touch }, [["", "Yo‘q: hammasi oldindan"], ["20", "20% oldindan"], ["30", "30% oldindan"], ["50", "50% oldindan"]].map(([v, text]) => el("option", { value: v }, text)));
   deposit.value = l.deposit_pct ? String(l.deposit_pct) : "";
+  // What the offer suits: travellers filter on these, so only tick what is true every time.
+  const suits = cfg.suits.map((x) => ({ x, box: el("input", { type: "checkbox", checked: l.suits?.includes(x), onchange: touch }) }));
   const code = `<iframe src="${location.origin}/?l=${l.id}&embed=1&lang=en" title="${l.i18n.en.title.replace(/"/g, "")}" width="100%" height="760" style="border:0" loading="lazy"></iframe>`;
   const node = el("div.stack.rules", { style: "gap:12px" },
     el("div.stack", { style: "gap:2px" }, el("h3", {}, "Qo‘shimcha xizmatlar"), el("span.small.muted", {}, "Mehmon bron qilayotganda belgilaydi. Bo‘sh qoldirilgani ko‘rinmaydi.")), el("div.stack", { style: "gap:8px" }, rows.map((r) => r.node)),
     el("label.check", {}, instant, el("span", {}, el("b", {}, "Darhol tasdiqlash"), el("br"), el("span.small.muted", {}, "To‘langan bron o‘zi tasdiqlanadi va mehmon chiptani darhol oladi. Ko‘proq mehmon bron qiladi, lekin har bir bronga tayyor bo‘lishingiz kerak."))),
     el("label", {}, el("b", {}, "Qisman oldindan to‘lov"), el("span.small.muted", {}, "Mehmon bir qismini hozir to‘laydi, qolganini uchrashuvda sizga beradi. SilkRoad ulushi oldindan to‘lovdan olinadi; qolgan summa chiptada va bronda ko‘rinadi."), deposit),
+    el("fieldset.suitpick", {}, el("legend", {}, el("b", {}, "Kimga mos")), el("span.small.muted", {}, "Mehmonlar shu belgilar bo‘yicha qidiradi. Faqat har safar to‘g‘ri bo‘ladiganini belgilang: sahifada \"mezbon ma’lumoti\" deb ko‘rsatiladi."),
+      el("div.chips", {}, suits.map(({ x, box }) => el("label.check", {}, box, el("span", {}, cfg.ui[`s_${x}`].uz))))),
     el("label.check", {}, resell, el("span", {}, el("b", {}, "Sotuv hamkorlari ham sotsin"), el("br"), el("span.small.muted", {}, "Turoperatorlar, mehmonxonalar va bron saytlari. Hamkor ulushi (odatda 10–15%) sizning ulushingizdan olinadi."))),
     l.status === "published" && el("details", {}, el("summary", { style: "cursor:pointer;font-weight:600" }, "O‘z saytingizga bron oynasi"), el("p.small.muted", {}, "Bu kodni saytingizga qo‘ying. Mehmon sizning saytingizda bron qiladi."), el("code.secret", {}, code), el("button", { type: "button", onclick: async () => { if (await copy(code)) toast("Nusxalandi"); } }, "Kodni nusxalash")));
-  const value = () => ({ instant: instant.checked, resell: resell.checked, deposit_pct: deposit.value ? Number(deposit.value) : null, extras: rows.filter((r) => r.price.value !== "").map((r) => ({ kind: r.kind, price: Number(r.price.value), per: r.per.value })) });
+  const value = () => ({ instant: instant.checked, resell: resell.checked, deposit_pct: deposit.value ? Number(deposit.value) : null, suits: suits.filter((s) => s.box.checked).map((s) => s.x), extras: rows.filter((r) => r.price.value !== "").map((r) => ({ kind: r.kind, price: Number(r.price.value), per: r.per.value })) });
   return { node, value };
 }
 

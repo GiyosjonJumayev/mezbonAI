@@ -5,7 +5,7 @@ import { unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { aiEnabled } from "../ai/claude.mjs";
 import { CANCEL_HOURS, LOYALTY } from "../domain/bookings.mjs";
-import { MAX_PHOTOS } from "../domain/catalog.mjs";
+import { MAX_PHOTOS, SUITS } from "../domain/catalog.mjs";
 import { asHost } from "../domain/accounts.mjs";
 import { cleanEmail } from "../domain/mail.mjs";
 import { COMMISSIONS, KINDS } from "../domain/partners.mjs";
@@ -26,7 +26,7 @@ function sniffImage(b) {
   return null;
 }
 
-export function createRoutes({ tours, maps, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, promos, config, db, push, mail, rates, photos }) {
+export function createRoutes({ investors, wallet, tours, maps, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, agencies, promos, config, db, push, mail, rates, photos }) {
   mkdirSync(photos, { recursive: true });
   const limitAi = limiter(20, 60e3), limitSignup = limiter(10, 10 * 60e3), limitLogin = limiter(20, 10 * 60e3), limitTicket = limiter(60, 60e3), limitAdmin = limiter(5, 15 * 60e3), limitReport = limiter(5, 3600e3), limitLetter = limiter(6, 3600e3), limitStage = limiter(10, 3600e3), limitPay = limiter(20, 60e3), limitMail = limiter(5, 10 * 60e3), limitAddress = limiter(3, 3600e3), limitBook = limiter(20, 10 * 60e3), limitTrip = limiter(5, 10 * 60e3);
   const limitCode = limiter(10, 3600e3), limitPromo = limiter(15, 10 * 60e3), newSearch = counter(1, 10 * 60e3), limitGuide = limiter(40, 3600e3), limitTour = limiter(10, 3600e3), limitGeo = limiter(20, 60e3), limitReveal = limiter(30, 3600e3), limitChat = limiter(30, 60e3), limitPlan = limiter(30, 3600e3), limitTranslate = limiter(60, 10 * 60e3), limitLead = limiter(240, 60e3), seenOnce = counter(1, 30 * 60e3); // one visitor repeating a search is one signal of demand
@@ -49,9 +49,9 @@ export function createRoutes({ tours, maps, core, payments, admin, stats, consol
 
   const open = {
     "GET /healthz": async () => ({ ok: await db.ping() }),
-    "GET /api/config": () => ({ telegramBot: config.telegramToken && config.telegramBot, whatsapp: Boolean(config.whatsapp), loyaltyPct: LOYALTY.pct, voucher: VOUCHER, boost: BOOST, adPlans: AD_PLANS, adTrialDays: AD_TRIAL_DAYS, sites: SITES.map((x) => ({ id: x.id, region: x.region, name: Object.fromEntries(Object.entries(x.i18n).map(([g, v]) => [g, v.name])) })), themes: THEMES, langs: LANGS, langNames: LANG_NAMES, regions: REGIONS, regionNames: REGION_NAMES, categories: CATEGORIES, ui: UI, phrases: PHRASES, providerTypes: PROVIDER_TYPES, plans: PLANS, hotelFee: HOTEL_FEE, cancelHours: CANCEL_HOURS, maxPhotos: MAX_PHOTOS, ai: aiEnabled(), payMethods: payments.methods(), testPayments: config.testPayments, fx: rates.get(), mail: mail.on, demoSite: config.demoSite, stage: config.stage, commissions: COMMISSIONS, partnerKinds: KINDS }),
+    "GET /api/config": () => ({ telegramBot: config.telegramToken && config.telegramBot, whatsapp: Boolean(config.whatsapp), loyaltyPct: LOYALTY.pct, suits: SUITS, wallet: { google: Boolean(wallet?.google), apple: Boolean(wallet?.apple) }, voucher: VOUCHER, boost: BOOST, adPlans: AD_PLANS, adTrialDays: AD_TRIAL_DAYS, sites: SITES.map((x) => ({ id: x.id, region: x.region, name: Object.fromEntries(Object.entries(x.i18n).map(([g, v]) => [g, v.name])) })), themes: THEMES, langs: LANGS, langNames: LANG_NAMES, regions: REGIONS, regionNames: REGION_NAMES, categories: CATEGORIES, ui: UI, phrases: PHRASES, providerTypes: PROVIDER_TYPES, plans: PLANS, hotelFee: HOTEL_FEE, cancelHours: CANCEL_HOURS, maxPhotos: MAX_PHOTOS, ai: aiEnabled(), payMethods: payments.methods(), testPayments: config.testPayments, fx: rates.get(), mail: mail.on, demoSite: config.demoSite, stage: config.stage, commissions: COMMISSIONS, partnerKinds: KINDS }),
     "GET /api/listings": async ({ q, ip }) => {
-      const f = { region: q.get("region"), category: q.get("category"), date: q.get("date"), guests: Number(q.get("guests")), lang: q.get("lang"), source: q.get("source") === "ai" ? "ai" : "web" };
+      const f = { region: q.get("region"), category: q.get("category"), date: q.get("date"), guests: Number(q.get("guests")), suits: q.get("suits"), lang: q.get("lang"), source: q.get("source") === "ai" ? "ai" : "web" };
       return core.search({ ...f, log: newSearch([ip, f.source, f.region, f.category].join("|")) });
     },
     "GET /api/next": ({ q }) => core.nextTimes((q.get("ids") ?? "").split(","), { date: q.get("date"), guests: Number(q.get("guests")) }),
@@ -141,6 +141,9 @@ export function createRoutes({ tours, maps, core, payments, admin, stats, consol
       return config.testPayments ? { ...p, platform } : p; // platform income is for the demo, never public in production
     },
     "GET /api/impact": () => metrics.impact(),
+    "GET /api/investors": () => investors.investorSummary(),
+    // The secret travels in the body, never in an address a server or browser history would keep.
+    "POST /api/investors/live": ({ body, ip }) => { limitLogin(ip); return investors.investorLive(body.key, body.days); },
     "POST /api/partners/preview": ({ body }) => partners.previewLetter(body),
     "POST /api/partners": ({ body, ip }) => { limitLetter(ip); return partners.signLetter(body); },
     "GET /api/partners/:id": ({ id }) => partners.letter(id),
@@ -160,6 +163,20 @@ export function createRoutes({ tours, maps, core, payments, admin, stats, consol
   const guest = {
     "POST /api/bookings": ({ body, ip }) => { limitBook(ip); const { trip_id, ...b } = body; return core.book(b); }, // `via` is never taken from a visitor
     "GET /api/bookings/:id": ({ id }) => core.guestBooking(id),
+    // ---- the agency portal: its own session cookie, opened with the key an administrator gave the agency ----
+    "POST /api/agency/sign-in": async ({ body, ip, agencyCookie }) => { limitLogin(ip); const s = await agencies.agencySignIn(body.key); agencyCookie.set(s.token, s.maxAge); return { agency: s.agency }; },
+    "POST /api/agency/sign-out": async ({ agencyCookie }) => { await agencies.agencySignOut(agencyCookie.token); agencyCookie.set("", 0); return { ok: true }; },
+    "GET /api/agency/me": async ({ agencyCookie }) => agencies.agencyHome(await agencies.agencyOf(agencyCookie.token)),
+    "POST /api/agency/details": async ({ agencyCookie, body }) => agencies.agencyDetails(await agencies.agencyOf(agencyCookie.token), body),
+    "GET /api/agency/offers": async ({ agencyCookie, q }) => agencies.agencyOffers(await agencies.agencyOf(agencyCookie.token), { region: q.get("region"), category: q.get("category") }),
+    "GET /api/agency/offers/:id/times": async ({ agencyCookie, id, q }) => agencies.agencyTimes(await agencies.agencyOf(agencyCookie.token), id, { date: q.get("date"), guests: q.get("guests") }),
+    "POST /api/agency/bookings": async ({ agencyCookie, body, ip }) => { const r = await agencies.agencyOf(agencyCookie.token); limitBook(ip); return agencies.agencyBook(r, body); },
+    "GET /api/agency/bookings": async ({ agencyCookie, q }) => agencies.agencyBookings(await agencies.agencyOf(agencyCookie.token), { month: q.get("month") }),
+    "POST /api/agency/bookings/:id/cancel": async ({ agencyCookie, id }) => agencies.agencyCancel(await agencies.agencyOf(agencyCookie.token), id),
+    "GET /api/agency/statements/:id": async ({ agencyCookie, id }) => agencies.agencyStatement(await agencies.agencyOf(agencyCookie.token), id),
+    "POST /api/agency/statements/:id/issue": async ({ agencyCookie, id }) => agencies.issueInvoice(await agencies.agencyOf(agencyCookie.token), id),
+    "GET /api/agency/invoices": async ({ agencyCookie }) => agencies.agencyInvoices(await agencies.agencyOf(agencyCookie.token)),
+    "POST /api/bookings/:id/wallet/google": ({ id, ip }) => { if (!wallet?.google) throw fail(404, "Topilmadi", "notfound"); limitPay(ip); return wallet.google(id); },
     "POST /api/bookings/:id/pay": ({ id, body, ip }) => { limitPay(ip); return payments.startBooking(id, body.method, body.part); },
     /** After coming back from the payment page: asks the payment company instead of trusting the address bar. */
     "POST /api/bookings/:id/refresh": async ({ id, ip }) => { limitPay(ip); await payments.refresh("booking", await core.bookingId(id)); return core.guestBooking(id); },
@@ -310,6 +327,9 @@ export function createRoutes({ tours, maps, core, payments, admin, stats, consol
     "GET /api/host/team": ({ key }) => core.teamMembers(key),
     "GET /api/host/channels": ({ key, q }) => resellers.hostChannels(key, Number(q.get("days")) || 90),
     "POST /api/host/listings/:id/resell": ({ key, id, body }) => resellers.setResell(key, id, body.on),
+    "GET /api/host/allotments": ({ key }) => resellers.hostAllotments(key),
+    "POST /api/host/allotments": ({ key, body }) => resellers.giveAllotment(key, body),
+    "POST /api/host/allotments/:id/end": ({ key, id }) => resellers.endAllotment(key, id),
     "POST /api/host/team": async ({ key, body }) => { const r = await core.invite(key, body); await mailTeam(r, "invite"); return core.teamMembers(key); },
     "POST /api/host/team/:id": ({ key, id, body }) => core.updateMember(key, id, body),
     "POST /api/host/team/:id/resend": async ({ key, id }) => { await mailTeam(await core.resendInvite(key, id), "invite"); return { ok: true }; },
@@ -369,6 +389,8 @@ export function createRoutes({ tours, maps, core, payments, admin, stats, consol
     "POST /api/admin/promos": ({ body }) => promos.createPromo(body),
     "POST /api/admin/promos/:id": ({ id, body }) => promos.setPromo(id, body),
     "GET /api/admin/resellers": () => resellers.resellers(),
+    "GET /api/admin/invoices": () => agencies.adminInvoices(),
+    "POST /api/admin/invoices/:id": ({ id, body }) => agencies.adminInvoicePaid(id, body.paid),
     "POST /api/admin/resellers": ({ body }) => resellers.createReseller(body),
     "POST /api/admin/resellers/:id": ({ id, body }) => resellers.setReseller(id, body),
     "GET /api/admin/partners": async () => ({ totals: await partners.letterTotals(), list: await partners.partners() }),
@@ -380,6 +402,9 @@ export function createRoutes({ tours, maps, core, payments, admin, stats, consol
     "POST /api/admin/ads/:id/stop": ({ id, body }) => core.adminStopAd(id, body.reason),
     "POST /api/admin/hosts/:id/licence": ({ id, body }) => core.adminLicence(id, body.ok),
     "GET /api/admin/heritage": ({ q }) => core.heritageStats(Number(q.get("days")) || 30),
+    "GET /api/admin/investor-links": () => investors.investorLinks(),
+    "POST /api/admin/investor-links": ({ body }) => investors.createInvestorLink(body),
+    "POST /api/admin/investor-links/:id/revoke": ({ id }) => investors.revokeInvestorLink(id),
     "GET /api/admin/metrics": ({ q }) => metrics.investor({ days: Number(q.get("days")) || 90, sample: q.get("sample") === "1" }),
     "GET /api/admin/hosts": ({ q }) => admin.hosts(q.get("q") ?? ""),
     // The dashboard: numbers by period, activity, region and provider; money; the verification queue; activities.

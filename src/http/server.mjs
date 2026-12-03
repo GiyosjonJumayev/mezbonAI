@@ -23,7 +23,7 @@ export function createHttp(app) {
   const octo = createOctoApi(app), routes = createRoutes({ ...app, photos, tours, maps }), seo = createSeo(app), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
   const streams = new Map(); // host id → Set of open event streams
   const limitWrite = limiter(90, 60e3), limitTiles = limiter(900, 60e3), limitUpload = limiter(60, 3600e3), limitPayCallback = limiter(1200, 60e3), limitRead = limiter(600, 60e3);
-  const SESSION = config.https ? "__Host-sr" : "sr", ADMIN = config.https ? "__Host-sra" : "sra", GUEST = config.https ? "__Host-srg" : "srg";
+  const SESSION = config.https ? "__Host-sr" : "sr", ADMIN = config.https ? "__Host-sra" : "sra", GUEST = config.https ? "__Host-srg" : "srg", AGENCY = config.https ? "__Host-srp" : "srp";
 
   const server = http.createServer(async (req, res) => {
     secureHeaders(res, config);
@@ -52,7 +52,7 @@ export function createHttp(app) {
       }
 
       const jar = cookies(req), key = req.headers["x-host-key"] ?? jar[SESSION];
-      if (req.method === "POST") checkOrigin(req, config, Boolean(jar[SESSION] || jar[ADMIN] || jar[GUEST]));
+      if (req.method === "POST") checkOrigin(req, config, Boolean(jar[SESSION] || jar[ADMIN] || jar[GUEST] || jar[AGENCY]));
       const setCookie = (c) => res.setHeader("Set-Cookie", [...[res.getHeader("Set-Cookie") ?? []].flat(), c]);
       const session = { token: jar[SESSION], set: (v, age) => setCookie(cookie(SESSION, v, age, config.https)) };
       const adminSession = { twoStep: admins.twoStep, open: (k, c) => setCookie(cookie(ADMIN, admins.open(k, c), admins.maxAge, config.https)), close: () => setCookie(cookie(ADMIN, "", 0, config.https)) };
@@ -111,6 +111,20 @@ export function createHttp(app) {
         res.writeHead(200, { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'attachment; filename="mezbon.ics"', "Cache-Control": "no-store" });
         return res.end(text);
       }
+      const pkpass = req.method === "GET" && /^\/api\/bookings\/([A-Za-z0-9_-]{1,64})\/ticket\.pkpass$/.exec(pathname);
+      if (pkpass && app.wallet?.apple) {
+        const file = await app.wallet.apple(pkpass[1]);
+        res.writeHead(200, { "Content-Type": "application/vnd.apple.pkpass", "Content-Disposition": 'attachment; filename="silkroad.pkpass"', "Cache-Control": "no-store" });
+        return res.end(file);
+      }
+      // An agency's month as a spreadsheet file: the issued invoice if there is one, otherwise the statement so far.
+      const csv = req.method === "GET" && /^\/api\/agency\/statements\/(\d{4}-\d{2})\.csv$/.exec(pathname);
+      if (csv) {
+        limitRead(ip);
+        const r = await app.agencies.agencyOf(jar[AGENCY]), v = await app.agencies.agencyStatement(r, csv[1]);
+        res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="silkroad-${v.id ?? csv[1]}.csv"`, "Cache-Control": "no-store" });
+        return res.end(app.agencies.invoiceCsv(v));
+      }
       const feed = req.method === "GET" && /^\/calendar\/([A-Za-z0-9_-]{32})\.ics$/.exec(pathname);
       if (feed) {
         limitRead(ip);
@@ -133,7 +147,7 @@ export function createHttp(app) {
             limitWrite(ip);
             body = await readJson(req, /\/photo$|\/review$|^\/api\/host\/(avatar|photos)$/.test(pathname) ? 4e6 : 20e3);
           } else limitRead(ip);
-          return json(200, await r.fn({ id: m[1], q: url.searchParams, body, key, ip, label: device(req.headers["user-agent"]), session, adminSession, guest: { token: jar[GUEST], set: (v, age) => setCookie(cookie(GUEST, v, age, config.https)) } }));
+          return json(200, await r.fn({ id: m[1], q: url.searchParams, body, key, ip, label: device(req.headers["user-agent"]), session, adminSession, guest: { token: jar[GUEST], set: (v, age) => setCookie(cookie(GUEST, v, age, config.https)) }, agencyCookie: { token: jar[AGENCY], set: (v, age) => setCookie(cookie(AGENCY, v, age, config.https)) } }));
         }
         throw fail(404, "Topilmadi", "notfound");
       }

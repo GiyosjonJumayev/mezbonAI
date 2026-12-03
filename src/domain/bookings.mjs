@@ -116,7 +116,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
         // A quote is the provider's own yes to this group at this time, so the usual size limit does not apply.
         if (!via.quote) {
           int(guests, "Mehmonlar soni", 1, Math.max(fresh.capacity, rule));
-          if ((await availability.free(fresh, date, time)) < guests) throw fail(409, "Bu vaqtda joy yetarli emas", "full");
+          if ((await availability.free(fresh, date, time, null, via.reseller?.id)) < guests) throw fail(409, "Bu vaqtda joy yetarli emas", "full");
         }
         // The price can change while the guest fills in the form. A lower one is simply charged; a higher one needs a new yes.
         const extras = extrasCost(fresh, Array.isArray(p.extras) ? p.extras.filter((x) => typeof x === "string") : [], guests);
@@ -185,7 +185,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
         if (date === b.date && time === b.time) throw bad("Boshqa vaqtni tanlang");
         const l = await catalog.published(listing_id);
         availability.check(l, date, time);
-        if ((await availability.free(l, date, time, b.id)) < b.guests) throw fail(409, "Bu vaqtda joy yetarli emas", "full");
+        if ((await availability.free(l, date, time, b.id, b.reseller_id)) < b.guests) throw fail(409, "Bu vaqtda joy yetarli emas", "full");
         const r = await db.run("UPDATE bookings SET date=?, time=?, status='paid', ticket_code=NULL, reminded_at=NULL, moved_at=now(), decide_by=?, asked_at=now(), decided_at=NULL WHERE id=? AND status=? AND checked_in_at IS NULL", date, time, decideBy(date, time), b.id, b.status);
         if (!r.changes) throw fail(409, "Bron holati o‘zgargan", "state");
         toHost(b, "moved");
@@ -424,7 +424,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
   async function canRevive(b) {
     if (startsAt(b.date, b.time) <= new Date()) return false;
     const l = await listingOf(b.listing_id);
-    return (await availability.free(l, b.date, b.time, b.id)) >= b.guests;
+    return (await availability.free(l, b.date, b.time, b.id, b.reseller_id)) >= b.guests;
   }
   return api;
 }

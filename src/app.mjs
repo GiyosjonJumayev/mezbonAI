@@ -1,6 +1,8 @@
 // Composition: domain + notifications + HTTP. main.mjs starts it; tests start it with their own database.
 import { bookingNotice, telegramSender } from "./adapters/telegram.mjs";
 import { whatsappSender } from "./adapters/whatsapp.mjs";
+import { applePass, googleWalletUrl, ticketPass } from "./adapters/wallet.mjs";
+import { fail } from "./lib/util.mjs";
 import { asHost } from "./domain/accounts.mjs";
 import { createDomain } from "./domain/index.mjs";
 import { LANGS, UI } from "./lib/i18n.mjs";
@@ -40,10 +42,16 @@ const SECURITY = {
 export async function createApp({ db, config, pushSend, mailer, telegram = config.telegramToken ? telegramSender(config.telegramToken) : null, fetchFn = fetch, whatsapp }) {
   whatsapp ??= config.whatsapp ? whatsappSender({ ...config.whatsapp, fetchFn }) : null;
   const domain = createDomain({ db, config, fetchFn }), { core, payments, admin, events } = domain;
+  // The ticket in Google Wallet or Apple Wallet, for a confirmed booking only.
+  const passOf = async (token) => { const p = ticketPass(await core.guestBooking(token), config.publicUrl); if (!p) throw fail(409, "Chipta bron tasdiqlangandan keyin beriladi", "state"); return p; };
+  const wallet = {
+    google: config.googleWallet ? async (token) => ({ url: googleWalletUrl(await passOf(token), config.googleWallet) }) : null,
+    apple: config.appleWallet ? async (token) => applePass(await passOf(token), config.appleWallet) : null,
+  };
   await domain.console.loadCategories(); // activities added from the console, next to the built-in ones
   const push = await createPush({ db, contact: config.pushContact, ...(pushSend && { send: pushSend }) });
   const mail = createMail({ db, config, ...(mailer && { transport: mailer }) }), rates = await createRates({ db, config, fetchFn });
-  const live = createLive(), http = createHttp({ ...domain, push, mail, rates, live, fetchFn });
+  const live = createLive(), http = createHttp({ ...domain, wallet, push, mail, rates, live, fetchFn });
 
   // Open pages hear that something changed, never what: they ask again for what they may see.
   const listed = async (lid) => (await db.one("SELECT unlisted FROM listings WHERE id=?", lid))?.unlisted === false;
@@ -190,5 +198,5 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
       tick();
     }
   }
-  return { ...domain, push, mail, rates, live, remind, openings, recall, follow, credits, server: http.server, startJobs, stopJobs: () => timers.forEach(clearInterval) };
+  return { ...domain, wallet, push, mail, rates, live, remind, openings, recall, follow, credits, server: http.server, startJobs, stopJobs: () => timers.forEach(clearInterval) };
 }

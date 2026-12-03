@@ -45,6 +45,7 @@ export function calendar({ home }) {
           const full = s.booked >= s.capacity, over = s.booked > s.capacity;
           return el("div.slot" + (s.capacity === 0 ? ".shut" : ""), {}, el("div.row.between", {}, el("b", {}, s.time), el("span.badge" + (over ? ".bad" : s.capacity === 0 ? "" : full ? ".warn" : ".ok"), {}, s.capacity === 0 ? "Yopiq" : `${s.booked} / ${s.capacity}`)),
             over && el("span.small", {}, `${s.booked} kishi bron qilgan: bronlar saqlanadi`),
+            s.kept > 0 && s.capacity > 0 && el("span.small.muted", {}, `${s.kept} joy agentlikka ajratilgan`),
             el("div.row", {}, el("button.mini", { "aria-label": `${s.time}: joyni kamaytirish`, disabled: s.capacity === 0, onclick: set(d, s, s.capacity - 1) }, "−"), el("button.mini", { "aria-label": `${s.time}: joy qo‘shish`, disabled: s.capacity >= 100, onclick: set(d, s, s.capacity + 1) }, "+"),
               s.capacity > 0 ? el("button.mini.text", { onclick: set(d, s, 0) }, "Yopish") : el("button.mini.text", { onclick: set(d, s, null) }, "Ochish"), s.changed && s.capacity > 0 && el("button.mini.text", { onclick: set(d, s, null) }, `Odatdagi ${c.base}`)));
         }) : el("p.small.muted", {}, d.closed ? "Dam olish kuni" : "Ish kuni emas"))))];

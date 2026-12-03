@@ -44,6 +44,7 @@ Namoyish tayyor (barcha ma'lumot namuna, pul yechilmaydi):
   Ma'muriyat   http://localhost:${port}/admin   kalit: ${adminKey}
   Talab        http://localhost:${port}/panel
   Sahna        http://localhost:${port}/stage
+  Agentlik     http://localhost:${port}/agentlik   kalit: ${out.agencyKey}
 To'xtatish: Ctrl+C`));
 app.startJobs();
 // In a demonstration e-mails are only printed, so they can go at once: a presenter can show a sign-in code live.

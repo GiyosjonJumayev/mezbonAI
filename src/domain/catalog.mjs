@@ -17,6 +17,12 @@ const LISTING = `SELECT l.*, h.name host_name, h.avatar host_avatar, h.languages
   (SELECT COALESCE(SUM(guests),0) FROM bookings WHERE listing_id=l.id AND checked_in_at IS NOT NULL) hosted
   FROM listings l JOIN hosts h ON h.id = l.host_id`;
 
+/** What an offer can suit, as its provider states it. */
+export const SUITS = ["halal", "vegetarian", "wheelchair", "kids", "women"];
+const cleanSuits = (v) => {
+  const list = Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : [];
+  return [...new Set(list.map((x) => String(x).trim()).filter((x) => SUITS.includes(x)))].sort((a, b) => SUITS.indexOf(a) - SUITS.indexOf(b));
+};
 export const publicListing = (r) => ({
   id: r.id, host_id: r.host_id, category: r.category, region: r.region, place: r.place, price_uzs: r.price_uzs, duration_min: r.duration_min,
   capacity: r.capacity, weekdays: r.weekdays, times: r.times, i18n: r.i18n, photo: r.photos[0] ?? null, photos: r.photos, hosted: r.hosted, pricing: r.pricing, extras: r.extras, instant: r.instant, promoted: Boolean(r.promoted_until && new Date(r.promoted_until) > new Date()),
@@ -24,7 +30,7 @@ export const publicListing = (r) => ({
   rating: r.rating == null ? null : Math.round(r.rating * 10) / 10, reviews: r.review_count,
   // About 1 km: the exact meeting point is for a guest who booked.
   area: r.lat == null ? null : [Math.round(r.lat * 100) / 100, Math.round(r.lng * 100) / 100],
-  site_id: r.site_id ?? null, unit: r.unit ?? "person", seats: r.seats ?? null, route: r.route ?? null, deposit_pct: r.deposit_pct ?? null,
+  site_id: r.site_id ?? null, unit: r.unit ?? "person", seats: r.seats ?? null, route: r.route ?? null, deposit_pct: r.deposit_pct ?? null, suits: r.suits ?? [],
 });
 export const hostListing = (r) => ({ ...publicListing(r), status: r.status, cert_no: r.cert_no, address: r.address, lat: r.lat, lng: r.lng, transcript: r.transcript, engine: r.engine, edited: r.edited, closed: r.closed, resell: r.resell, promoted_until: r.promoted_until, missing: [...missing(r), ...listingGaps(r.i18n)] });
 
@@ -100,6 +106,10 @@ export function createCatalog({ db, accounts, plans, events }) {
         if (p.point && !(Number.isFinite(lat) && Number.isFinite(lng) && lat >= 37 && lat <= 46 && lng >= 55 && lng <= 74)) throw bad("Nuqta O‘zbekiston hududida bo‘lsin");
         [n.lat, n.lng] = p.point ? [Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5] : [null, null];
       }
+      if ("suits" in p) {
+        if (!Array.isArray(p.suits) || p.suits.some((x) => !SUITS.includes(x))) throw bad("Belgi noto‘g‘ri");
+        n.suits = cleanSuits(p.suits);
+      }
       if ("pricing" in p) n.pricing = cleanPricing(p.pricing);
       if ("extras" in p) n.extras = cleanExtras(p.extras);
       if ("resell" in p) n.resell = p.resell === true;
@@ -131,7 +141,7 @@ export function createCatalog({ db, accounts, plans, events }) {
       }
       const gaps = [...missing(n), ...listingGaps(n.i18n)]; // no phone, link or card in what every visitor reads
       if (l.status === "published" && gaps.length) throw bad(gaps[0].text);
-      await db.run("UPDATE listings SET site_id=?, unit=?, seats=?, route=?, deposit_pct=? WHERE id=?", n.site_id ?? null, n.unit ?? "person", n.seats ?? null, n.route ? JSON.stringify(n.route) : null, n.deposit_pct ?? null, l.id);
+      await db.run("UPDATE listings SET site_id=?, unit=?, seats=?, route=?, deposit_pct=?, suits=? WHERE id=?", n.site_id ?? null, n.unit ?? "person", n.seats ?? null, n.route ? JSON.stringify(n.route) : null, n.deposit_pct ?? null, n.suits ?? [], l.id);
       await db.run("UPDATE listings SET category=?,region=?,place=?,price_uzs=?,duration_min=?,capacity=?,cert_no=?,weekdays=?,times=?,closed=?,i18n=?,edited=?,address=?,lat=?,lng=?,pricing=?,extras=?,resell=?,instant=? WHERE id=?",
         n.category, n.region, n.place, n.price_uzs, n.duration_min, n.capacity, n.cert_no ?? null, JSON.stringify(n.weekdays), JSON.stringify(n.times), JSON.stringify(n.closed), JSON.stringify(n.i18n), JSON.stringify(n.edited), n.address, n.lat, n.lng, JSON.stringify(n.pricing), JSON.stringify(n.extras), n.resell, n.instant, l.id);
     }),
@@ -169,10 +179,10 @@ export function createCatalog({ db, accounts, plans, events }) {
     },
 
     /** `open(rows, from, days)` gives the free places of many listings; it is passed in so this module does not depend on availability. */
-    async search({ region, category, date, guests, lang: lg, source = "web", log = true }, open) {
-      const r = known(REGIONS, region), c = known(CATEGORIES, category), d = isDate(date) ? date : null;
+    async search({ region, category, date, guests, suits, lang: lg, source = "web", log = true }, open) {
+      const r = known(REGIONS, region), c = known(CATEGORIES, category), d = isDate(date) ? date : null, need = cleanSuits(suits);
       const n = Number.isInteger(guests) && guests > 0 ? Math.min(guests, 1000) : 1;
-      let rows = await db.all(`${LISTING} WHERE ${ON_SALE} AND (?::text IS NULL OR l.region=?) AND (?::text IS NULL OR l.category=?) AND l.capacity >= ? ORDER BY l.published_at DESC, l.id LIMIT 200`, r, r, c, c, n);
+      let rows = await db.all(`${LISTING} WHERE ${ON_SALE} AND (?::text IS NULL OR l.region=?) AND (?::text IS NULL OR l.category=?) AND l.capacity >= ? AND l.suits @> ?::text[] ORDER BY l.published_at DESC, l.id LIMIT 200`, r, r, c, c, n, need);
       const at = rows.length ? await open(rows, d ?? today(), d ? 1 : LOOK_AHEAD) : new Map(), next = new Map(rows.map((l) => [l.id, nextSlot(l, at.get(l.id), n)]));
       if (d) rows = rows.filter((l) => next.get(l.id));
       // Only a search that names a region or an activity says something about demand.

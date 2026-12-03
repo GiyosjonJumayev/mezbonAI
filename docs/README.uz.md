@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 13.0
+# SilkRoad Experience OS 29.0
 
 **AI-powered Tourism Business Operating System**
 
@@ -19,6 +19,31 @@ Oddiy marketplace emas. Bu mahalliy turizm bizneslarini raqamlashtiradigan, ular
 3. **Tourism Intelligence**: talab va biznes natijalari.
    - Daromad, konversiya, eng band vaqtlar, kelmaganlar, CSV.
    - Narx taqqosi, javobsiz talab, turistlar qidirgan sanalar va tillar.
+
+## 29.0 da yangi: investorlar uchun sahifa
+
+- `/investorlar` sahifasi uch tilda (ingliz, rus, o‘zbek): tizim nima qilishi, nima qurilgani, qanday daromad qilishi (tarif narxlari va komissiya koddan olinadi) va qaysi ishlar hamkor talab qilishi. Jonli raqamlar ma’lumotlar bazasidan olinadi; pul summalari ko‘rsatilmaydi. Namuna provayderlar va sinov to‘lovlari kirmaydi.
+- Ma’muriyatdagi "Investor havolalari" bo‘limida bitta investor uchun 7, 30 yoki 90 kunlik shaxsiy havola yaratiladi. U to‘liq jonli raqamlarni ko‘rsatadi: aylanma, daromad, voronka, oylik o‘sish, kanallar. Har bir havola necha marta ochilgani ko‘rinadi, uni darhol bekor qilish mumkin.
+- `INVESTOR_EMAIL` berilsa, sahifada "Bog‘lanish" tugmasi chiqadi.
+
+## 28.0 da yangi: agentliklarga ajratilgan joylar
+
+- Provayder kabinetdagi "Sotuv kanallari" bo‘limida bitta agentlikka bitta taklifdan joy ajratadi. Bunda har bir vaqt uchun nechta joy va qaysi sanalar oralig‘ida (bir yilgacha) ekanini tanlaydi. Bu joylarni sayt, sayohat rejalashtiruvchisi yoki boshqa agentlik ololmaydi.
+- Agentlik ishlatmagan joylar provayder tanlagan muddatda yana hammaga sotuvga chiqadi: tashrif kuni yoki 1, 3, 7, 14, 30 kun oldin. Provayder ajratishni oldinroq ham tugatishi mumkin. Qilingan bronlarga tegilmaydi.
+- Bitta taklifga ajratilgan joylar jami taklif sig‘imidan oshmaydi. Kalendarda har bir vaqtda agentlikka ajratilgan joylar ko‘rinadi.
+
+## 27.0 da yangi: turagentliklar uchun portal
+
+- `/agentlik` sahifasida agentlik SilkRoad bergan `sr_` kaliti bilan kiradi. Kalit brauzerda saqlanmaydi: uning o‘rniga 30 kunlik xavfsiz sessiya ochiladi.
+- Agentlik faqat agentliklarga ochilgan takliflarni ko‘radi: ommaviy narx va o‘z narxi (komissiyasi ayirilgan) yonma-yon turadi.
+- Sayyoh uchun 7 kun ichidagi vaqtni tanlab bron qiladi: ism, ixtiyoriy e-pochta va telefon, o‘z raqami. Mezbon tasdiqlagach, chipta havolasi chiqadi. Tashrifdan 24 soat oldingacha bekor qilish bepul.
+- Har oy uchun bitta raqamli hisob-faktura (`SR-YYYY-NNNNNN`) beriladi. Unda kompaniya rekvizitlari (nomi, STIR, manzil, e-pochta) bo‘ladi. Berilgan hisob-faktura keyin o‘zgarmaydi. Uni chop etish yoki CSV qilib yuklab olish mumkin.
+- `npm run demo` namuna agentlik yaratadi va uning kalitini chiqaradi.
+
+## 26.0 da yangi: "Kimga mos" va telefondagi chipta
+
+- Provayder taklif nimaga mosligini belgilaydi: halol taom, vegetarian taom, nogironlar aravachasi uchun qulaylik, bolalar, mezbon ayol. Sayyohlar qidiruvda shu tugmalar bilan saralaydi; taklif sahifasida "mezbon ma’lumoti" deb ko‘rsatiladi.
+- Tasdiqlangan chipta Google Wallet va Apple Wallet’ga qo‘shiladi (kalitlar `.env.example`da). Google’dagi chiptada bron havolasi yo‘q.
 
 ## 25.0 da yangi: oldindan qisman to‘lov, SilkRoad krediti va WhatsApp
 

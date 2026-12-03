@@ -177,6 +177,7 @@ button.wide, .btn.wide { width: 100%; }
 .hero[data-small] .say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .hero[data-small] :is(.wall, .finder button, .onhero) { display: none; }
 .hero[data-small] .finder { box-shadow: none; border: 1px solid var(--line); grid-template-columns: 1.4fr 1.1fr 1.1fr 1fr .6fr; }
+@media (min-width: 901px) and (max-width: 1120px) { .hero[data-small] .finder { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .hero[data-small] { position: static; } .hero[data-small] .finder { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-height: 640px) { .hero[data-small] { position: static; } }
 
@@ -645,3 +646,37 @@ html.embed main { padding-block: 12px; }
 /* A page that is not there: a heading and a way on */
 .lost { display: grid; gap: 16px; justify-items: start; max-width: 36rem; padding-block: clamp(32px, 8vw, 96px); }
 .lost h1 { font-size: clamp(1.8rem, 1.3rem + 2vw, 2.6rem); line-height: 1.1; }
+/* What an offer suits, on its page: read-only chips with the host's word for it */
+.suits { display: grid; gap: 10px; }
+.suits h2 { font-size: 1.15rem; }
+.chips.static { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.chips.static li { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 99px; background: var(--ok-bg); color: var(--ok); font-weight: 600; font-size: .92rem; }
+.suitpick { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.suitpick legend { padding: 0; margin-block-end: 2px; }
+.suitpick .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 4px 18px; }
+.ticket .wallets { justify-content: center; }
+/* Agency portal: an offer row with the public and the trade price, and the monthly invoice */
+.agencyoffer { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 24px; align-items: center; }
+.agencyoffer .h3 { font-size: 1.1rem; }
+.agencyoffer .held { color: var(--ok); }
+.chips button.held:not([aria-pressed="true"]) { border-color: var(--ok); }
+.prices { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; }
+.prices div { display: grid; gap: 2px; }
+.prices dt { font-size: .8rem; color: var(--muted); }
+.prices dd { margin: 0; font-weight: 650; white-space: nowrap; }
+.prices dd small { font-weight: 450; color: var(--muted); }
+.prices .trade { color: var(--ok); }
+@media (max-width: 720px) { .agencyoffer { grid-template-columns: minmax(0, 1fr); } .agencyoffer button { justify-self: start; } }
+dialog.wide { width: min(40rem, calc(100vw - 32px)); }
+.invoice tfoot th, .invoice tfoot td { border-block-start: 2px solid var(--line); padding-block-start: 10px; }
+@media print { .invoice { box-shadow: none; border: 0; } }
+/* For investors */
+.investhero { padding-block: 8px 4px; }
+.investhero .intro { font-size: 1.15rem; color: var(--muted); max-width: 68ch; margin: 0; }
+.built { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.built li { display: grid; gap: 8px; align-content: start; }
+.built h3 { font-size: 1.05rem; margin: 0; }
+.built p { margin: 0; }
+.built .icon { color: var(--turq); }
+.card.private { border: 2px solid var(--cobalt); }
+.investors th.n { white-space: normal; }

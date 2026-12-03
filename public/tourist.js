@@ -280,6 +280,7 @@ async function detail(id, lid) {
         el("ul.specs", {}, [["pin", placeOf(l)], ["clock", `${l.duration_min} ${t("minutes")}`], ["people", `${l.capacity} ${t("upTo")}`]].map(([i, v]) => el("li", {}, icon(i, 20), v)), l.reviews > 0 && el("li", {}, rating(l)), l.instant && el("li.deal", {}, icon("check", 20), t("instantBadge")))),
       el("div.who", {}, avatar(l.host, l.host_avatar), el("div", {}, el("button.ghost.mini.writehost", { type: "button", onclick: () => leadDialog(tripCtx(), { host_id: l.host_id, name: l.host }, null, l.id) }, icon("bell", 16), t("contactProvider")), l.host_languages?.length > 0 && el("p.small.muted", {}, `${t("speaks")}: ${l.host_languages.map((g) => cfg.langNames[g]).join(", ")}`), el("b", {}, link({ host: l.host_id }, "a", {}, l.host)), el("div.muted.small", {}, cfg.providerTypes[l.host_type][lang], l.hosted > 0 && ` · ${l.hosted} ${t("hosted")}`), verified(l))),
       el("p", { style: "font-size:1.08rem;max-width:62ch" }, l.i18n[lang].description),
+      l.suits?.length > 0 && el("section.suits", { "aria-labelledby": "suits-h" }, el("h2.h3", { id: "suits-h" }, t("suitsTitle")), el("ul.chips.static", {}, l.suits.map((x) => el("li", {}, icon("check", 18), t(`s_${x}`)))), el("p.small.muted", {}, t("suitsNote"))),
       el("div.row", {}, listenButton(() => `${l.i18n[lang].title}. ${l.i18n[lang].description}`, lang, t), sites),
       el("ul.promise", {}, [["check", "freeCancel"], ["chart", "trustPrice"], ["globe", "trustTalk"]].map(([i, k]) => el("li", {}, icon(i, 26), t(k)))),
       l.area && placeCard(tripCtx(), { point: l.area, approx: true, region: l.region }, l.i18n[lang].title),
@@ -489,9 +490,16 @@ async function hostPage(id, hid) {
 
 const ticketText = (c) => c.replace(/(.{4})(?=.)/g, "$1-");
 const ticketQr = (c) => el("img.qr", { src: `/api/qr.svg?text=${encodeURIComponent(`${location.origin}/mezbon#chipta/${c}`)}`, alt: `${t("ticket")} ${ticketText(c)}` });
+/** The ticket in the phone's wallet: Apple's on Apple devices, Google's elsewhere, each only when the platform has its keys. */
+function walletButtons(b) {
+  const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+  if (apple && cfg.wallet?.apple) return el("a.btn.wallet", { href: `/api/bookings/${encodeURIComponent(b.token)}/ticket.pkpass`, download: "silkroad.pkpass" }, icon("ticket", 20), t("walletApple"));
+  if (!apple && cfg.wallet?.google) return el("button.wallet", { type: "button", onclick: run(async () => { location.href = (await api(`/api/bookings/${encodeURIComponent(b.token)}/wallet/google`, {})).url; }) }, icon("ticket", 20), t("walletGoogle"));
+  return null;
+}
 function ticketCard(b) {
   if (b.ticket.used_at) return el("section.card", {}, el("h2", {}, t("ticket")), el("div.note.ok", { role: "status" }, t("ticketUsed")));
-  return el("section.card.ticket", {}, el("h2", {}, t("ticket")), b.onsite_uzs > 0 && el("p.note.small", {}, `${t("onsiteDue")}: `, el("b", {}, money(b.onsite_uzs))), ticketQr(b.ticket.code), el("b.code", { dir: "ltr" }, ticketText(b.ticket.code)), el("p.muted.small", {}, t("ticketHint")), link({ b: b.token, ticket: 1 }, "a.btn", {}, t("printTicket")));
+  return el("section.card.ticket", {}, el("h2", {}, t("ticket")), b.onsite_uzs > 0 && el("p.note.small", {}, `${t("onsiteDue")}: `, el("b", {}, money(b.onsite_uzs))), ticketQr(b.ticket.code), el("b.code", { dir: "ltr" }, ticketText(b.ticket.code)), el("p.muted.small", {}, t("ticketHint")), el("div.row.wallets", {}, walletButtons(b), link({ b: b.token, ticket: 1 }, "a.btn", {}, t("printTicket"))));
 }
 
 /** A single sheet to print or screenshot. */
@@ -501,7 +509,7 @@ async function ticketPage(id, token) {
   if (!b.ticket) return go({ b: token });
   page(el("div.noprint", {}, link({ b: token }, "a.back", {}, b.i18n[lang].title)), el("section.card.ticket.sheet", {}, el("p.muted", {}, "SilkRoad Experience OS"), el("h1", {}, b.i18n[lang].title), ticketQr(b.ticket.code), el("b.code", { dir: "ltr" }, ticketText(b.ticket.code)),
     el("dl.facts", {}, [[t("date"), longDate(b.date)], [t("time"), b.time], [t("guests"), String(b.guests)], [t("name"), b.guest_name], [t("where"), placeOf(b)]].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))),
-    b.ticket.used_at ? el("div.note.ok", {}, t("ticketUsed")) : el("p.muted", {}, t("ticketHint"))), el("button.primary.noprint", { style: "justify-self:center", onclick: () => print() }, t("printTicket")));
+    b.ticket.used_at ? el("div.note.ok", {}, t("ticketUsed")) : el("p.muted", {}, t("ticketHint"))), el("div.row.wallets.noprint", { style: "justify-content:center" }, walletButtons(b), el("button.primary", { type: "button", onclick: () => print() }, t("printTicket"))));
 }
 
 function meetCard(b) {

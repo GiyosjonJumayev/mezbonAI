@@ -40,7 +40,7 @@ export function teamTab() {
 /** Partner sites and agencies that resell the offers, what each sold, and sharing each offer on or off. */
 export function channelsTab() {
   return loading(async (refresh) => {
-    const c = await api("/api/host/channels");
+    const [c, kept] = await Promise.all([api("/api/host/channels"), api("/api/host/allotments")]);
     const total = c.partners.reduce((a, p) => a + p.bookings, 0);
     return [
       el("div.note", {}, "Takliflaringizni bu saytdan tashqari ham sotish mumkin: turoperatorlar, mehmonxonalar va bron saytlari OCTO standarti orqali ulanadi. Joylar va narx bitta kalendardan olinadi, shuning uchun ikki marta sotilmaydi. Hamkor o‘z ulushini oladi, qolgani odatdagidek sizga."),
@@ -51,9 +51,44 @@ export function channelsTab() {
         const sw = el("input", { type: "checkbox", role: "switch", checked: o.resell, "aria-label": `${o.title}: hamkorlar sotsin`, onchange: act(async () => { await api(`/api/host/listings/${o.id}/resell`, { on: sw.checked }); toast(sw.checked ? "Hamkorlarga ochildi" : "Hamkorlardan olib tashlandi"); }) });
         return el("li", {}, el("label.check", {}, sw, el("span", {}, el("b", {}, o.title), o.status === "paused" && el("span.small.muted", {}, " · to‘xtatilgan"))));
       })) : el("p.muted", {}, "Sotuvdagi taklif yo‘q.")),
-      void refresh,
+      heldCard(c, kept, refresh),
     ];
   });
+}
+
+const dmy = (d) => d.split("-").reverse().join(".");
+const plusDays = (n) => { const d = new Date(Date.now() + 5 * 3600e3 + n * 864e5); return d.toISOString().slice(0, 10); };
+/** Places kept for one agency: the agency can sell them for sure; what it does not use goes back on sale before the visit. */
+function heldCard(c, kept, refresh) {
+  const shared = c.offers.filter((o) => o.resell);
+  const list = kept.length ? el("div.scroll", { tabindex: 0, role: "region", "aria-label": "Ajratilgan joylar" }, el("table", {},
+    el("thead", {}, el("tr", {}, ["Agentlik va taklif", "Sanalar", "Joy", el("span.vh", {}, "Amallar")].map((h, i) => el(i === 2 ? "th.n" : "th", { scope: "col" }, h)))),
+    el("tbody", {}, kept.map((a) => el("tr", {}, el("td", {}, el("b", {}, a.agency), el("div.small.muted", {}, a.title)),
+      el("td", {}, `${dmy(a.date_from)} – ${dmy(a.date_to)}`, el("div.small.muted", {}, a.release_days ? `${a.release_days} kun oldin qaytadi` : "Tashrif kuni qaytadi")),
+      el("td.n", {}, `${a.places} / vaqt`, el("div.small.muted", {}, `${a.used} ishlatildi`)),
+      el("td", {}, el("button.mini.ghost", { type: "button", onclick: act(async () => { if (!(await ask(`${a.agency}: ajratilgan joylar hammaga qaytarilsinmi? Qilingan bronlar qoladi.`, "Ha, qaytarish", "Yo‘q"))) return; await api(`/api/host/allotments/${a.id}/end`, {}); toast("Joylar sotuvga qaytdi"); refresh(); }) }, "Tugatish")))))))
+    : el("p.muted", {}, "Hozircha hech bir agentlikka joy ajratilmagan.");
+  if (!c.partners.length || !shared.length) return card("Agentliklarga ajratilgan joylar", el("p.small.muted", {}, "Joy ajratish uchun kamida bitta taklif hamkorlarga ochiq va bitta agentlik ulangan bo‘lishi kerak."), list);
+  const agency = el("select", { required: true }, c.partners.map((p) => el("option", { value: p.id }, p.name)));
+  const offer = el("select", { required: true }, shared.map((o) => el("option", { value: o.id }, o.title)));
+  const from = el("input", { type: "date", required: true, min: plusDays(0), value: plusDays(14) }), to = el("input", { type: "date", required: true, min: plusDays(0), value: plusDays(44) });
+  const places = el("input", { type: "number", required: true, min: 1, max: 100, value: 2, inputmode: "numeric" });
+  const release = el("select", {}, [[0, "Tashrif kuni"], [1, "1 kun oldin"], [3, "3 kun oldin"], [7, "7 kun oldin"], [14, "14 kun oldin"], [30, "30 kun oldin"]].map(([v, t]) => el("option", { value: v, selected: v === 7 }, t)));
+  const msg = el("p.small.bad", { role: "alert" });
+  const form = el("form.stack", { style: "gap:12px", onsubmit: act(async (e) => {
+    e.preventDefault(); msg.textContent = "";
+    try {
+      await api("/api/host/allotments", { reseller_id: agency.value, listing_id: offer.value, date_from: from.value, date_to: to.value, places: Number(places.value), release_days: Number(release.value) });
+      toast("Joylar ajratildi"); refresh();
+    } catch (err) { msg.textContent = err.message; }
+  }) },
+    el("div.two", {}, el("label", {}, "Agentlik", agency), el("label", {}, "Taklif", offer)),
+    el("div.two", {}, el("label", {}, "Qaysi kundan", from), el("label", {}, "Qaysi kungacha", to)),
+    el("div.two", {}, el("label", {}, "Har bir vaqtda nechta joy", places), el("label", {}, "Ishlatilmagani qachon sotuvga qaytadi", release)),
+    msg, el("div.row", {}, el("button.primary", { type: "submit" }, "Joy ajratish")));
+  return card("Agentliklarga ajratilgan joylar",
+    el("p.small.muted", {}, "Agentlik bu joylarni aniq sotishi mumkin, boshqalar ularni ololmaydi. Agentlik ishlatmagan joylar siz tanlagan muddatda yana hammaga sotuvga chiqadi. Allaqachon qilingan bronlarga tegilmaydi."),
+    list, el("h3", {}, "Yangi joy ajratish"), form);
 }
 
 /** Who leads a visit, for the owner and managers. */
