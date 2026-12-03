@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 20.0
+# SilkRoad Experience OS 24.0
 
 **AI-powered Tourism Business Operating System.** Every Local Experience. One Digital Platform. [O‘zbekcha](docs/README.uz.md)
 
@@ -20,6 +20,40 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Six-digit e-mail codes** | Sign in on any device with a code that arrives by e-mail. It works once, for 10 minutes and 5 tries, is stored only as a hash, and the answer never reveals whether an address has an account. The e-mail link still works too. |
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
+
+## New in 24.0: terms, privacy, a guarantee and a help centre
+
+| | |
+|---|---|
+| **Public documents** | Terms of use, a privacy notice and the SilkRoad guarantee in Uzbek, English and Russian, at `/?sahifa=terms`, `privacy` and `guarantee`. The numbers in them (payment hold, decision hours, free cancellation, commissions, data retention) come from the running system, so the text never disagrees with what the platform does. Other languages show the English text and say so. |
+| **Draft until checked** | Every document says it is a draft until a lawyer has reviewed it and `LEGAL_REVIEWED=1` is set. The operator's name, address, INN and support contacts come from `LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_INN`, `SUPPORT_EMAIL`, `SUPPORT_PHONE`, `SUPPORT_TELEGRAM` and `DATA_LOCATION`; nothing is shown that was not set. |
+| **Help centre** | `/?sahifa=help`: searchable questions for travellers and for providers, and a form to write to support with a topic and an optional booking link. Card numbers and contacts are removed from the text. Each request goes by e-mail to the support address and appears in a new "Yordam" tab of the console, with a count of open requests. |
+| **On every page** | The footer links to help, the guarantee, the terms and privacy. |
+
+## New in 23.0: entry tickets and transfers
+
+| | |
+|---|---|
+| **Entry tickets** | A new kind of offer, "Entry ticket", is linked to a historic site. Each site page shows its tickets first, bookable for a time with a QR ticket shown at the entrance, through the same calendar, payments and check-in as any offer. Ticket offices, museums and operators sell them; the sample data shows a Registan ticket. |
+| **Transfers** | A transfer is sold per vehicle along a route (from, to, both regions) with a number of seats. Travellers choose cars, passengers, a pickup address and a flight number; the booking checks that the passengers fit and the provider sees the trip details on the booking. Site pages show transfers arriving in that city. |
+| **In the trip assistant** | Plans now put the entry ticket right after its site and the transfer at the start of the day of moving between cities. |
+
+## New in 22.0: teams and sales channels for tour companies
+
+| | |
+|---|---|
+| **Team accounts** | The owner invites managers and guides by e-mail. A **manager** runs bookings, offers, messages, reviews and advertising texts; money, plans, bank details, sign-in secrets and the team stay with the owner. A **guide** sees only the visits assigned to them (without prices or income), checks their tickets and writes to those guests. No shared passwords: members join with a one-time link and later ask for a sign-in link to their own e-mail (valid 30 minutes). Removing a member signs them out everywhere. |
+| **Who leads each visit** | On every booking the owner or a manager picks the guide; the guide gets an e-mail with the date, time, group and offer. |
+| **Sales channels** | A new page shows the partners connected through the OCTO standard (tour operators, hotels, booking sites such as GetYourGuide or Viator once they sign a contract), their share, what each sold for this provider, the bookings made directly, and a switch per offer to share it with partners or not. One calendar feeds all channels, so nothing is sold twice. |
+
+## New in 21.0: a trip assistant and reviews travellers trust
+
+| | |
+|---|---|
+| **Trip assistant** | "3 days in Samarkand and Bukhara with kids" becomes a day-by-day plan: historic sites, real bookable offers, how to get between cities (Afrosiyob train times in general terms) and practical tips. With Claude it reads any request in any language and explains each choice; without AI, rules understand days, cities, interests and children in all ten languages (Russian city endings included). Only offers on sale and sites we know can appear. A plan can be shared as a link. |
+| **Reviews in detail** | Guests rate the host, value for money and "as described" besides the stars, and can add up to four photos (hidden GPS removed). Offer pages show the score spread, the detail scores, guests' photos, and, with AI, a fair summary of what guests say, made again as reviews grow. |
+| **Reviews in every language** | Any review and the host's reply can be translated into the reader's language with one tap; translations are kept. |
+| **Host replies** | Hosts answer reviews in public from their inbox, unanswered first; contacts are refused. |
 
 ## New in 20.0: photos, videos and places in the chat
 

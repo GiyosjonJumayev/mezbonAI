@@ -63,6 +63,17 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
       if (c.host_email && (await core.mailDue(id, "host"))) await mail.queue(c.host_email, `SilkRoad: ${c.guest_name} yozdi`, { title: `${c.guest_name} sizga yozdi`, lines: [text], button: { text: "Javob berish", url: `${config.publicUrl}/mezbon#xabarlar` } });
     } else if (await core.mailDue(id, "guest")) await mail.chatNotice(c, text, await core.chatLink(id));
   });
+  // A guide is told about a visit assigned to them.
+  events.on("assigned", async ({ booking, member }) => {
+    const a = await core.assignmentById(booking, member);
+    if (a) await mail.queue(a.email, `SilkRoad: sizga tashrif biriktirildi — ${uzDate(a.date)}, ${a.time}`, { title: "Yangi tashrif", lines: [`${a.host}: «${a.title}»`, `${uzDate(a.date)}, ${a.time} · ${a.guests} kishi · ${a.guest_name}`, "Kabinetda chipta va mehmon bilan yozishma bor."], button: { text: "Kabinetni ochish", url: `${config.publicUrl}/mezbon#bronlar` } });
+  });
+  // A question for the platform's own team goes to the support address, when one is set.
+  events.on("support", async ({ id }) => {
+    const r = await core.supportById(id);
+    if (r && config.operator?.email) await mail.queue(config.operator.email, `SilkRoad yordam: ${r.topic} — ${r.name}`, { title: "Yangi murojaat", lines: [`${r.name} <${r.email}> · ${r.lang} · ${r.topic}`, r.booking ? `Bron: ${config.publicUrl}/?b=${r.booking}` : "", r.text].filter(Boolean), button: { text: "Ma’muriyat", url: `${config.publicUrl}/admin#support` } });
+  });
+  events.on("review", ({ listing }) => core.refreshSummary(listing));
   events.on("leadAnswer", async ({ id }) => { const l = await core.leadById(id); if (l) await mail.leadAnswer(l); });
   events.on("reward", async ({ to, lang }) => mail.reward(to, await domain.promos.rewardCode(), lang));
   events.on("quote", async ({ token }) => mail.quote(await core.groupRequest(token), (await db.one("SELECT email FROM group_requests WHERE token=?", token)).email));

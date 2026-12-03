@@ -3,7 +3,7 @@
 import { act, api, ask, el, som, store, subscribe, toast } from "/common.js";
 import { icon } from "/art.js";
 import { themePicker } from "/pwa.js";
-import { adList, explain, heritageNumbers, hooks, hosts as hostTable, login, operations, profileNumbers, setQuery } from "/admin.js";
+import { adList, explain, heritageNumbers, hooks, supportList, hosts as hostTable, login, operations, profileNumbers, setQuery } from "/admin.js";
 
 const app = document.getElementById("app"), prefs = document.getElementById("prefs");
 const run = (fn) => act(fn, explain);
@@ -147,7 +147,7 @@ function csv(name, head, rows) {
 }
 
 // ---- state -----------------------------------------------------------------------------------------------
-const TABS = [["overview", "Umumiy", "chart"], ["stats", "Statistika", "search"], ["revenue", "Tushum", "wallet"], ["hosts", "Mezbonlar", "shield"], ["categories", "Yo‘nalishlar", "route"], ["profiles", "Profillar", "people"], ["ads", "Reklama", "megaphone"], ["heritage", "Meros", "dome"], ["ops", "Amallar", "flag"]];
+const TABS = [["overview", "Umumiy", "chart"], ["stats", "Statistika", "search"], ["revenue", "Tushum", "wallet"], ["hosts", "Mezbonlar", "shield"], ["categories", "Yo‘nalishlar", "route"], ["profiles", "Profillar", "people"], ["ads", "Reklama", "megaphone"], ["heritage", "Meros", "dome"], ["support", "Yordam", "bell"], ["ops", "Amallar", "flag"]];
 const state = { tab: (location.hash.slice(1) in Object.fromEntries(TABS)) ? location.hash.slice(1) : read("tab", "overview"), period: read("period", "day"), category: "", region: "", sample: read("sample", "") === "1", queue: "waiting" };
 let cfg, body, liveBox, stamp, badges = {};
 const q = () => new URLSearchParams({ period: state.period, ...(state.category && { category: state.category }), ...(state.region && { region: state.region }), ...(state.sample && { sample: "1" }) });
@@ -327,7 +327,7 @@ async function categoriesTab(box) {
 }
 
 // ---- shell -------------------------------------------------------------------------------------------------
-const DRAW = { overview, stats: statistics, revenue, hosts: hostsTab, categories: categoriesTab, profiles: (box) => panelled(box, "Profillar: ko‘rish, bog‘lanish va bronlar", profileNumbers), ads: (box) => panelled(box, "Reklamalar va litsenziyalar", adList), heritage: (box) => panelled(box, "Meros: 3D, AR va AI gid", heritageNumbers), ops: operations };
+const DRAW = { overview, stats: statistics, revenue, hosts: hostsTab, categories: categoriesTab, profiles: (box) => panelled(box, "Profillar: ko‘rish, bog‘lanish va bronlar", profileNumbers), ads: (box) => panelled(box, "Reklamalar va litsenziyalar", adList), heritage: (box) => panelled(box, "Meros: 3D, AR va AI gid", heritageNumbers), support: (box) => panelled(box, "Yordam markaziga murojaatlar", supportList), ops: operations };
 /** A section of the admin page drawn by one of the admin.js parts. */
 async function panelled(box, title, fill) { const inner = el("div"); await fill(inner); box.replaceChildren(el("section.card", {}, el("h2", {}, title), inner)); }
 let busy = null;
@@ -365,6 +365,8 @@ async function boot() {
   app.replaceChildren(el("div.wrap.console", {}, el("div.head", {}, el("h1", {}, "Boshqaruv paneli"), el("span.small.muted", {}, "Har bir amal o‘chirib bo‘lmaydigan jurnalga yoziladi")), tabs, body));
   select(state.tab);
   const waiting = await api("/api/admin/verify?state=waiting").catch(() => []);
+  const asks = await api("/api/admin/support").catch(() => []), openAsks = asks.filter((r) => r.status === "open").length;
+  if (openAsks) { badges.support.hidden = false; badges.support.textContent = String(openAsks); badges.support.setAttribute("aria-label", `${openAsks} ta ochiq`); }
   if (waiting.length) { badges.hosts.hidden = false; badges.hosts.textContent = String(waiting.length); badges.hosts.setAttribute("aria-label", `${waiting.length} ta kutmoqda`); }
   subscribe("/api/live", (ev) => { liveBox.classList.remove("off"); if (ev.t !== "hello") soon(); });
   setInterval(() => { if (!document.hidden) soon(); }, 60_000); // in case the stream is blocked by a proxy

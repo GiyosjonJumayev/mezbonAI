@@ -420,6 +420,61 @@ ul.tray .bar { position: absolute; inset: auto 0 0 0; height: 4px; background: r
 ul.tray .bar i { display: block; height: 100%; inline-size: 0; background: var(--cobalt); transition: inline-size .15s; }
 ul.tray .drop { position: absolute; inset: 4px 4px auto auto; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: rgb(0 0 0 / .65); color: #fff; font-size: 1.1rem; line-height: 1; display: grid; place-items: center; }
 .composerbox.dropping { outline: 3px dashed var(--cobalt); outline-offset: -6px; border-radius: 12px; }
+/* Reviews */
+.reviewsbox { display: grid; gap: 18px; }
+.bigscore { display: flex; align-items: baseline; gap: 8px; }
+.bigscore b { font-size: 2rem; letter-spacing: -.02em; }
+.starsoff { color: var(--line); }
+.rbar { display: grid; grid-template-columns: minmax(90px, auto) minmax(0, 1fr) 2.5em; gap: 10px; align-items: center; font-size: .9rem; }
+.rbar .track { height: 8px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+.rbar .track i { display: block; height: 100%; background: light-dark(#d08c00, #f2b632); border-radius: 99px; }
+.rbar b { text-align: end; font-variant-numeric: tabular-nums; }
+.aisummary { padding: 14px 16px; border-radius: 14px; background: var(--info-bg); display: grid; gap: 6px; }
+.aisummary p { margin: 0; }
+.revpics { display: flex; gap: 8px; flex-wrap: wrap; }
+.revpics img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; display: block; }
+.revpics.strip { flex-wrap: nowrap; overflow-x: auto; }
+.revpics.strip img { width: 120px; height: 120px; }
+.hostreply { margin-inline-start: 14px; padding: 10px 14px; border-inline-start: 3px solid var(--cobalt); background: var(--soft); border-radius: 0 12px 12px 0; display: grid; gap: 4px; }
+.hostreply p { margin: 0; }
+.review { display: grid; gap: 8px; padding-block-end: 14px; border-block-end: 1px solid var(--line); }
+.review:last-child { border: 0; }
+.reviewform details summary { cursor: pointer; font-weight: 600; }
+/* Trip assistant */
+.askbox { display: grid; gap: 12px; }
+.askbox textarea { font-size: 1.05rem; }
+label.inline { display: inline-flex; gap: 10px; align-items: center; }
+label.inline input { width: 90px; }
+.plandays { display: grid; gap: 16px; }
+.planday { display: grid; gap: 10px; }
+.planday .travel { margin: 0; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+ol.planitems { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.planitem { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); color: inherit; text-decoration: none; }
+a.planitem:hover { border-color: var(--cobalt); }
+.planicon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--soft); color: var(--cobalt); }
+.planoffer { display: grid; gap: 6px; max-width: 420px; }
+.thinking { animation: pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .thinking { animation: none; } }
+/* Team and channels */
+ul.members { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+li.member { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; }
+@media (max-width: 640px) { li.member { grid-template-columns: auto minmax(0, 1fr); } li.member > select, li.member > .row { grid-column: 2; } }
+li.member select.mini { height: 38px; min-height: 0; padding-block: 4px; width: auto; }
+label.assign { display: grid; gap: 4px; }
+label.assign select { height: 42px; min-height: 0; }
+ul.offers { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.member-in summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+/* Documents and help */
+.legal { display: grid; gap: 18px; max-width: 78ch; }
+.legal h2 { margin: 0 0 6px; }
+.legal p { margin: 0 0 8px; line-height: 1.6; }
+.doclinks { gap: 8px; }
+.doclinks a[aria-current] { background: var(--soft); border-color: var(--cobalt); }
+.helpsearch input[type="search"] { font-size: 1.1rem; height: 54px; }
+.faq { display: grid; gap: 8px; }
+.faq details { border: 1px solid var(--line); border-radius: 14px; padding: 4px 16px; background: var(--bg); }
+.faq summary { cursor: pointer; font-weight: 600; padding: 12px 0; }
+.faq details p { margin: 0 0 14px; color: var(--ink); line-height: 1.6; }
 dialog.placepick { width: min(620px, calc(100vw - 24px)); }
 @media (max-width: 720px) {
   .chatlog { max-height: max(220px, calc(100dvh - 440px)); min-height: 220px; padding-inline: 10px; }

@@ -12,6 +12,7 @@ import { createStatic } from "./static.mjs";
 import { createTours } from "./tours.mjs";
 import { createMaps } from "./maps.mjs";
 import { LIMITS, createMedia } from "./media.mjs";
+import { allowed } from "../domain/team.mjs";
 
 const device = (ua = "") => [/Edg/.test(ua) ? "Edge" : /Firefox/.test(ua) ? "Firefox" : /Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Brauzer", /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : ""].filter(Boolean).join(", ");
 
@@ -122,10 +123,15 @@ export function createHttp(app) {
           const m = r.method === req.method && r.re.exec(pathname);
           if (!m) continue;
           if (r.admin) admins.check(jar[ADMIN]);
+          // A team member's session works in the cabinet only as far as the member's role allows.
+          if (key && (r.key.includes("/api/host") || /^POST \/api\/auth\/(rotate|passkey)/.test(r.key))) {
+            const role = await core.hostRole(key);
+            if (role && !allowed(role, r.key)) throw fail(403, "Bu amal sizning rolingiz uchun yopiq", "role");
+          }
           let body = {};
           if (req.method === "POST") {
             limitWrite(ip);
-            body = await readJson(req, /\/photo$|^\/api\/host\/(avatar|photos)$/.test(pathname) ? 4e6 : 20e3);
+            body = await readJson(req, /\/photo$|\/review$|^\/api\/host\/(avatar|photos)$/.test(pathname) ? 4e6 : 20e3);
           } else limitRead(ip);
           return json(200, await r.fn({ id: m[1], q: url.searchParams, body, key, ip, label: device(req.headers["user-agent"]), session, adminSession, guest: { token: jar[GUEST], set: (v, age) => setCookie(cookie(GUEST, v, age, config.https)) } }));
         }

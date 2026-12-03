@@ -52,7 +52,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
     byId,
     async hostHome(credential) {
       const h = await accounts.authHost(credential);
-      const rows = await db.all(`SELECT b.id, b.date, b.time, b.guests, b.guest_name, b.lang, b.channel, b.status, b.host_uzs, b.total_uzs, b.extras, b.created_at, b.checked_in_at, b.moved_at, b.decide_by, CASE WHEN b.status IN ('paid','confirmed') THEN b.guest_phone END guest_phone, l.i18n->'uz'->>'title' title, l.id listing_id
+      const rows = await db.all(`SELECT b.details, b.assigned_to, b.id, b.date, b.time, b.guests, b.guest_name, b.lang, b.channel, b.status, b.host_uzs, b.total_uzs, b.extras, b.created_at, b.checked_in_at, b.moved_at, b.decide_by, CASE WHEN b.status IN ('paid','confirmed') THEN b.guest_phone END guest_phone, l.i18n->'uz'->>'title' title, l.id listing_id
         FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE l.host_id=? AND b.status<>'pending' AND NOT (b.status='cancelled' AND b.expires_at IS NOT NULL)
         ORDER BY b.status='paid' DESC, (b.date >= ?) DESC, b.date, b.time LIMIT 100`, h.id, today());
       const sums = await db.one(`SELECT COALESCE(SUM(b.host_uzs) FILTER (WHERE b.status='confirmed'),0) earned, COALESCE(SUM(b.guests) FILTER (WHERE b.status='confirmed'),0) guests, COUNT(*) FILTER (WHERE b.status='paid') waiting,
@@ -62,11 +62,15 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
         FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE l.host_id=?`, h.id, h.id, h.id, h.id);
       const talk = new Map();
       for (const { booking_id, ...m } of await db.all(`SELECT booking_id, ${MSG} FROM messages WHERE booking_id = ANY(?::text[]) ORDER BY id`, rows.map((b) => b.id))) talk.set(booking_id, [...(talk.get(booking_id) ?? []), m]);
-      const d = today();
+      const d = today(), guide = h.member?.role === "guide";
+      // A guide sees only the visits assigned to them, and no money.
+      const mine = guide ? rows.filter((b) => b.assigned_to === h.member.id).map(({ host_uzs, total_uzs, ...b }) => b) : rows;
+      const team = guide ? [] : await db.all("SELECT id, name, role FROM team_members WHERE host_id=? AND joined_at IS NOT NULL ORDER BY name", h.id);
       return {
-        id: h.id, name: h.name, type: h.type, avatar: h.avatar ?? null, verified: Boolean(h.verified_at), suspended: Boolean(h.suspended_at), plan: await plans.planOf(h), sums,
+        me: h.member ? { id: h.member.id, name: h.member.name, role: h.member.role } : { role: "owner" }, team,
+        id: h.id, name: h.name, type: h.type, avatar: h.avatar ?? null, verified: Boolean(h.verified_at), suspended: Boolean(h.suspended_at), plan: await plans.planOf(h), sums: guide ? { earned: 0, guests: 0, waiting: 0, questions: 0, leads: 0, chats: 0 } : sums,
         listings: (await catalog.ownListings(h.id)).map(hostListing),
-        bookings: rows.map((b) => ({ ...b, past: b.date < d, messages: talk.get(b.id) ?? [] })),
+        bookings: mine.map((b) => ({ ...b, past: b.date < d, messages: talk.get(b.id) ?? [] })),
       };
     },
 
@@ -77,6 +81,17 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
       const guests = int(p.guests, "Mehmonlar soni", 1, via.quote ? 300 : 100);
       const name = cleanName(p.guest_name, "Ism", 80), email = cleanEmail(p.email), phone = cleanPhone(p.phone);
       const hotel = await catalog.hotel(p.hotel_code);
+      // A transfer counts vehicles; the passengers must fit. Pickup and flight help the driver; contacts never pass in the note.
+      const details = {};
+      const dp = p.details ?? {};
+      if (dp.passengers != null && dp.passengers !== "") details.passengers = int(dp.passengers, "Yo‘lovchilar", 1, 300);
+      if (l.unit === "vehicle") {
+        details.passengers ??= guests;
+        if (l.seats && details.passengers > l.seats * guests) throw fail(400, `Bitta mashinada ${l.seats} kishigacha: mashinalar sonini oshiring`, "seats");
+      }
+      if (dp.pickup) details.pickup = str(dp.pickup, "Olib ketish manzili", 160);
+      if (dp.flight) { const f = String(dp.flight).trim().toUpperCase().replace(/\s+/g, ""); if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(f)) throw fail(400, "Reys raqami noto‘g‘ri, masalan HY 271", "invalid"); details.flight = f; }
+      if (dp.note) details.note = scan(str(dp.note, "Izoh", 300)).text;
       const channel = via.reseller ? "partner" : p.source === "ai" ? "ai" : hotel ? "hotel" : p.source === "widget" ? "widget" : "web";
       const b = { id: id("b_"), token: secret() };
       await db.tx(async () => {
@@ -104,6 +119,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
           VALUES (?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           b.id, b.token, l.id, date, time, guests, name, lang(p.lang), channel, channel === "hotel" ? hotel.code : null,
           s.total, s.platform, s.hotel, s.host, new Date(Date.now() + (via.hold ?? HOLD_MIN) * 60e3).toISOString(), p.trip_id ?? null, email, phone, s.partner, via.reseller?.id ?? null, via.uuid ?? null, JSON.stringify(extras.items), extras.total, promo?.code ?? null, promo?.discount ?? 0, Boolean(via.quote), gift?.id ?? null, gift?.amount ?? 0);
+        if (Object.keys(details).length) await db.run("UPDATE bookings SET details=? WHERE id=?", JSON.stringify(details), b.id);
         changed({ id: b.id, listing_id: l.id });
       });
       return api.guestBooking(b.token);
@@ -166,9 +182,14 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
       const twice = () => fail(409, "Baho tashrifdan keyin bir marta qo‘yiladi", "review");
       if (!canReview(b)) throw twice();
       const rating = int(p.rating, "Baho", 1, 5), text = p.text ? scan(str(p.text, "Izoh", 600)).text : null; // a public review cannot carry a way to pay or reach anyone
-      const r = await db.run("INSERT INTO reviews (booking_id,listing_id,rating,text,lang) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING", b.id, b.listing_id, rating, text, b.lang);
+      // Three optional detail scores, and up to four photos the route has already checked and stored.
+      const aspects = {};
+      for (const k of ["host", "value", "accuracy"]) if (p.aspects?.[k] != null) aspects[k] = int(p.aspects[k], "Baho", 1, 5);
+      const photos = (Array.isArray(p.photos) ? p.photos : []).filter((f) => typeof f === "string" && /^[a-f0-9]{16}\.(jpg|png|webp)$/.test(f)).slice(0, 4);
+      const r = await db.run("INSERT INTO reviews (booking_id,listing_id,rating,text,lang,aspects,photos) VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING", b.id, b.listing_id, rating, text, b.lang, JSON.stringify(aspects), JSON.stringify(photos));
       if (!r.changes) throw twice();
       events.emit("listing", { listing: b.listing_id });
+      events.emit("review", { listing: b.listing_id });
       return api.guestBooking(token);
     },
 
@@ -203,6 +224,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
       const hostId = sender === "host" ? (await accounts.authHost(auth)).id : null;
       const b = sender === "guest" ? await guestOwn(auth) : await byId(p.booking_id);
       if (!b || (hostId && b.host_id !== hostId)) throw notFound("Bron topilmadi");
+      if (sender === "host") { const who = await accounts.authHost(auth); if (who.member?.role === "guide" && b.assigned_to !== who.member.id) throw notFound("Bron topilmadi"); }
       if (!["paid", "confirmed"].includes(b.status)) throw fail(409, "Yozishma to‘lovdan keyin ochiladi", "state");
       const [from, to] = sender === "guest" ? [b.lang, "uz"] : ["uz", b.lang];
       // Card and account numbers, links, e-mails and handles never pass; a phone only once the visit is confirmed, when the platform shares it anyway.
@@ -291,7 +313,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
     async ticket(credential, raw) {
       const h = await accounts.authHost(credential), code = cleanTicketCode(raw);
       const b = code.length === 12 ? await db.one(`${BOOKING} WHERE b.ticket_code=?`, code) : null;
-      if (!b || b.host_id !== h.id) throw fail(404, "Chipta topilmadi. Kodni tekshiring", "ticket");
+      if (!b || b.host_id !== h.id || (h.member?.role === "guide" && b.assigned_to !== h.member.id)) throw fail(404, "Chipta topilmadi. Kodni tekshiring", "ticket");
       const d = today();
       const state = b.status !== "confirmed" ? "void" : b.checked_in_at ? "used" : b.date > d ? "early" : b.date < d ? "late" : "valid";
       return { code, state, title: b.i18n.uz.title, guest_name: b.guest_name, guests: b.guests, date: b.date, time: b.time, lang: b.lang, checked_in_at: b.checked_in_at };

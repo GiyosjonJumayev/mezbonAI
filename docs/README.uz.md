@@ -20,6 +20,30 @@ Oddiy marketplace emas. Bu mahalliy turizm bizneslarini raqamlashtiradigan, ular
    - Daromad, konversiya, eng band vaqtlar, kelmaganlar, CSV.
    - Narx taqqosi, javobsiz talab, turistlar qidirgan sanalar va tillar.
 
+## 24.0 da yangi: shartlar, maxfiylik, kafolat va yordam markazi
+
+- Foydalanish shartlari, maxfiylik siyosati va SilkRoad kafolati o‘zbek, ingliz va rus tillarida; ulardagi raqamlar (to‘lovni ushlab turish, javob muddati, bepul bekor qilish, komissiya) tizimning o‘zidan olinadi.
+- Yurist tekshirmaguncha har bir hujjatda "loyiha" belgisi turadi (`LEGAL_REVIEWED=1`). Operator nomi, manzili, STIR va yordam aloqalari sozlamalardan olinadi.
+- Yordam markazi: sayyohlar va provayderlar uchun savol-javoblar, qidiruv va yordamga yozish shakli. Murojaatlar emailga va boshqaruv panelidagi yangi "Yordam" bo‘limiga tushadi.
+
+## 23.0 da yangi: kirish chiptalari va transferlar
+
+- Kirish chiptasi — obidaga bog‘langan yangi taklif turi: obida sahifasida birinchi bo‘lib ko‘rinadi, QR chipta bilan kiriladi.
+- Transfer — mashina uchun narx, yo‘nalish (qayerdan–qayerga) va o‘rindiqlar soni; mehmon yo‘lovchilar, olib ketish manzili va reys raqamini yozadi.
+- Sayohat yordamchisi rejaga chiptani obidadan keyin, transferni esa shaharlar orasidagi yo‘l kuni qo‘shadi.
+
+## 22.0 da yangi: jamoa va sotuv kanallari
+
+- Jamoa: egasi menejer va gidlarni email orqali taklif qiladi. Menejer bron, taklif, xabar va reklama matni bilan ishlaydi; pul, tarif, bank va jamoa faqat egasida. Gid faqat unga biriktirilgan tashriflarni (narxsiz), chiptani va o‘sha mehmon bilan yozishmani ko‘radi. Parol yo‘q — har kim o‘z emailiga kelgan havola bilan kiradi.
+- Har bir bronga gid biriktiriladi, gidga email boradi.
+- Sotuv kanallari: OCTO orqali ulangan hamkorlar, har biri qancha sotgani va har bir taklifni hamkorlarga ochish/yopish.
+
+## 21.0 da yangi: sayohat yordamchisi va ishonchli sharhlar
+
+- Sayohat yordamchisi: «Samarqand va Buxoroda 3 kun, bolalar bilan» — kunma-kun reja: obidalar, haqiqiy takliflar, shaharlar orasidagi yo‘l va maslahatlar. AI’siz ham 10 tilda ishlaydi.
+- Sharhlar: mezbon, narx va «tavsifga mos» bo‘yicha alohida baho, 4 tagacha rasm, AI qisqacha mazmuni, istalgan tilga tarjima.
+- Mezbon sharhlarga «Xabarlar» bo‘limidan ochiq javob beradi.
+
 ## 20.0 da yangi: chatda rasm, video va joylashuv
 
 - Ikkala tomon ham bir yo‘la 6 tagacha rasm yoki video yuboradi (izoh bilan, u ham tarjima qilinadi); yuborishdan oldin ko‘rib chiqish va yuklanish chizig‘i bor.

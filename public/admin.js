@@ -181,6 +181,21 @@ export async function adList(box) {
   ])) : el("p.muted", {}, "Hali reklama yo‘q."));
 }
 
+// ---- questions to support ----------------------------------------------------------------------
+const TOPIC_UZ = { booking: "Bron", payment: "To‘lov yoki qaytarish", host: "Provayder", safety: "Xavfsizlik", other: "Boshqa" };
+export async function supportList(box) {
+  const list = await api("/api/admin/support"), again = () => supportList(box).catch((x) => toast(explain(x), true));
+  const open = list.filter((r) => r.status === "open").length;
+  box.replaceChildren(el("p.small.muted", {}, `${open} ta ochiq murojaat. Javobni emailga yozing, keyin “Bajarildi” ni bosing.`), list.length ? table("Murojaatlar", ["Qachon", "Kimdan", "Mavzu", "Xabar", "Holati"], list.map((r) => [
+    when(r.created_at),
+    el("div", {}, el("b", {}, r.name), el("div.small", {}, el("a", { href: `mailto:${r.email}?subject=${encodeURIComponent("SilkRoad yordam")}` }, r.email)), el("span.badge", {}, r.lang)),
+    el("span", { class: r.topic === "safety" ? "bad" : "" }, TOPIC_UZ[r.topic] ?? r.topic),
+    el("div", { style: "max-width:52ch;white-space:pre-wrap", dir: "auto" }, r.text, r.booking && el("div.small", {}, el("a", { href: `/?b=${encodeURIComponent(r.booking)}`, target: "_blank", rel: "noopener" }, "Bronni ochish"))),
+    r.status === "done" ? el("div", {}, el("span.badge.ok", {}, "Bajarildi"), el("button.mini", { onclick: run(async () => { await post(`support/${r.id}`, { done: false }); again(); }) }, "Qayta ochish"))
+      : el("button.mini.primary", { onclick: run(async () => { await post(`support/${r.id}`, { done: true }); toast("Bajarildi"); again(); }) }, icon("check", 16), "Bajarildi"),
+  ])) : el("p.muted", {}, "Hali murojaat yo‘q."));
+}
+
 // ---- historic sites ------------------------------------------------------------------------------
 let heritageDays = 30;
 export async function heritageNumbers(box) {

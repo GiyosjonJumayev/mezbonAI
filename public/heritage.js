@@ -290,8 +290,8 @@ export async function heritageSite(ctx, id, sid) {
     return;
   }
   const embedCode = `<iframe src="${location.origin}/?meros=${s.id}&embed=1&lang=${lang}" width="100%" height="640" style="border:0;border-radius:16px" loading="lazy" allow="fullscreen; xr-spatial-tracking" title="${s.name}"></iframe>`;
-  const nearby = el("section.stack", { style: "gap:14px" });
-  page(link({ meros: 1 }, "a.back", {}, t("heritage")), banner, head,
+  const nearby = el("section.stack", { style: "gap:14px" }), tickets = el("section.stack.tickets", { style: "gap:12px" }), rides = el("section.stack", { style: "gap:12px" });
+  page(link({ meros: 1 }, "a.back", {}, t("heritage")), banner, head, tickets,
     el("div.two.heritage", {},
       el("div.stack", { style: "gap:14px" }, stage, how,
         el("div.row", {}, arBtn, listenButton(() => s.summary, s.lang, t), here, el("a.btn.ghost", { href: `https://www.google.com/maps/search/?api=1&query=${s.geo.join(",")}`, target: "_blank", rel: "noopener noreferrer" }, icon("pin", 18), t("openMap"))),
@@ -300,14 +300,23 @@ export async function heritageSite(ctx, id, sid) {
         siteMap(ctx, s.geo, s.name)),
       el("div.stack", { style: "gap:18px" }, tourCard, guide)),
     !code && adsSection(ctx, { site: s.id }),
+    rides,
     nearby,
     !code && el("section.card.firms", {}, el("div.row", {}, icon("people", 24), el("h2", {}, t("forFirms"))), el("p", { style: "max-width:70ch" }, t("forFirmsText")),
       el("div.two.even", {}, el("div.stack", { style: "gap:10px" }, el("h3", {}, t("leadTour")), leadBox),
         el("div.stack", { style: "gap:10px" }, el("h3", {}, t("embedCode")), el("textarea.codebox", { readonly: true, rows: 4, "aria-label": t("embedCode"), onfocus: (e) => e.currentTarget.select() }, embedCode),
           el("div", {}, el("button.ghost.mini", { type: "button", onclick: () => copy(embedCode).then(() => toast(t("copied"))) }, icon("share", 18), t("copyCode")))))));
 
-  const exp = await api(`/api/listings?log=0&region=${encodeURIComponent(s.region)}`).catch(() => []);
-  if (alive(id) && exp.length) {
+  const [all, transfers] = await Promise.all([api(`/api/listings?log=0&region=${encodeURIComponent(s.region)}&lang=${lang}`).catch(() => []), api(`/api/listings?log=0&category=transfer&lang=${lang}`).catch(() => [])]);
+  if (!alive(id)) return;
+  const counted = (l) => { const c = card(l); c.addEventListener("click", () => seen(s.id, "click"), { capture: true }); return c; };
+  // Entry tickets for this very site, first; then ways to get here; then experiences nearby.
+  const own = all.filter((l) => l.category === "ticket" && l.site_id === s.id);
+  if (own.length) tickets.replaceChildren(el("div.row", { style: "gap:10px" }, icon("ticket", 24), el("h2", { style: "margin:0" }, t("entryTickets"))), el("p.muted.small", {}, t("ticketsNote")), el("div.grid", {}, own.map(counted)));
+  const arrive = transfers.filter((l) => l.route?.to_region === s.region);
+  if (arrive.length) rides.replaceChildren(el("div.row", { style: "gap:10px" }, icon("route", 24), el("h2", { style: "margin:0" }, t("transfersTitle"))), el("div.grid", {}, arrive.slice(0, 4).map(counted)));
+  const exp = all.filter((l) => !["ticket", "transfer"].includes(l.category));
+  if (exp.length) {
     const cards = exp.slice(0, 4).map((l) => { const c = card(l); c.addEventListener("click", () => seen(s.id, "click"), { capture: true }); return c; });
     nearby.replaceChildren(el("div.stack", { style: "gap:4px" }, el("h2", {}, t("nearby")), el("p.muted", {}, t("nearbyText"))), el("div.grid", {}, cards));
   }

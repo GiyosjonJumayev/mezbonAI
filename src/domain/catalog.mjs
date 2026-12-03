@@ -6,6 +6,7 @@ import { bad, fail, id, int, isDate, known, lang, notFound, str, today } from ".
 import { cleanExtras, cleanPricing, unitPrice } from "./pricing.mjs";
 import { listingGaps } from "./trust.mjs";
 import { publicPlace } from "./ads.mjs";
+import { SITE_IDS } from "../lib/heritage.mjs";
 
 export const MAX_PHOTOS = 6;
 const OPEN = "l.status='published' AND h.suspended_at IS NULL";
@@ -23,6 +24,7 @@ export const publicListing = (r) => ({
   rating: r.rating == null ? null : Math.round(r.rating * 10) / 10, reviews: r.review_count,
   // About 1 km: the exact meeting point is for a guest who booked.
   area: r.lat == null ? null : [Math.round(r.lat * 100) / 100, Math.round(r.lng * 100) / 100],
+  site_id: r.site_id ?? null, unit: r.unit ?? "person", seats: r.seats ?? null, route: r.route ?? null,
 });
 export const hostListing = (r) => ({ ...publicListing(r), status: r.status, cert_no: r.cert_no, address: r.address, lat: r.lat, lng: r.lng, transcript: r.transcript, engine: r.engine, edited: r.edited, closed: r.closed, resell: r.resell, promoted_until: r.promoted_until, missing: [...missing(r), ...listingGaps(r.i18n)] });
 
@@ -83,6 +85,15 @@ export function createCatalog({ db, accounts, plans, events }) {
       if ("duration_min" in p) n.duration_min = int(p.duration_min, "Davomiylik", 15, 720);
       if ("capacity" in p) n.capacity = int(p.capacity, "Mehmonlar soni", 1, 100);
       if ("address" in p) n.address = p.address ? str(p.address, "Manzil", 200) : null;
+      // A ticket or a tour belongs to a historic site; a transfer is sold per vehicle along a route.
+      if ("site_id" in p) { if (p.site_id != null && !SITE_IDS.includes(p.site_id)) throw bad("Obida noto‘g‘ri"); n.site_id = p.site_id ?? null; }
+      if ("unit" in p) { if (!["person", "vehicle"].includes(p.unit)) throw bad("Birlik noto‘g‘ri"); n.unit = p.unit; }
+      if ("seats" in p) n.seats = p.seats == null || p.seats === "" ? null : int(p.seats, "O‘rindiqlar", 1, 60);
+      if ("route" in p) {
+        const r = p.route;
+        if (r != null && (typeof r !== "object" || (r.from_region && !known(REGIONS, r.from_region)) || (r.to_region && !known(REGIONS, r.to_region)))) throw bad("Yo‘nalish noto‘g‘ri");
+        n.route = r ? { from: r.from ? str(r.from, "Qayerdan", 80) : null, to: r.to ? str(r.to, "Qayerga", 80) : null, from_region: r.from_region ?? null, to_region: r.to_region ?? null } : null;
+      }
       if ("point" in p) {
         const { lat, lng } = p.point ?? {};
         if (p.point && !(Number.isFinite(lat) && Number.isFinite(lng) && lat >= 37 && lat <= 46 && lng >= 55 && lng <= 74)) throw bad("Nuqta O‘zbekiston hududida bo‘lsin");
@@ -119,6 +130,7 @@ export function createCatalog({ db, accounts, plans, events }) {
       }
       const gaps = [...missing(n), ...listingGaps(n.i18n)]; // no phone, link or card in what every visitor reads
       if (l.status === "published" && gaps.length) throw bad(gaps[0].text);
+      await db.run("UPDATE listings SET site_id=?, unit=?, seats=?, route=? WHERE id=?", n.site_id ?? null, n.unit ?? "person", n.seats ?? null, n.route ? JSON.stringify(n.route) : null, l.id);
       await db.run("UPDATE listings SET category=?,region=?,place=?,price_uzs=?,duration_min=?,capacity=?,cert_no=?,weekdays=?,times=?,closed=?,i18n=?,edited=?,address=?,lat=?,lng=?,pricing=?,extras=?,resell=?,instant=? WHERE id=?",
         n.category, n.region, n.place, n.price_uzs, n.duration_min, n.capacity, n.cert_no ?? null, JSON.stringify(n.weekdays), JSON.stringify(n.times), JSON.stringify(n.closed), JSON.stringify(n.i18n), JSON.stringify(n.edited), n.address, n.lat, n.lng, JSON.stringify(n.pricing), JSON.stringify(n.extras), n.resell, n.instant, l.id);
     }),

@@ -72,7 +72,13 @@ export function authScreen({ cfg, start, onCreated }) {
         el("li", {}, el("b", {}, "Zaxira havola. "), "Kabinet ochilganda saqlagan havolangizni shu qurilmada oching."),
         el("li", {}, el("b", {}, "Telegram. "), "Botga /kirish deb yozing: bir martalik havola keladi."),
         !cfg.mail && el("li", {}, el("b", {}, "Email. "), "Bu saytda email ulanmagan.")))].filter(Boolean));
-    return el("div.stack", { style: "gap:18px" }, el("div.stack", { style: "gap:4px" }, el("h2", {}, "Kabinetingizga kiring"), el("p.muted", {}, "Passkey yoki emailingizga keladigan kod bilan. Parol yo‘q.")), body);
+    // A team member (manager or guide) asks for a sign-in link to their own e-mail.
+    const memberMail = el("input", { type: "email", required: true, maxlength: 120, autocomplete: "email", "aria-label": "Jamoa a’zosi emaili" });
+    const memberNote = el("p.small", { role: "status" });
+    const member = el("details.member-in", {}, el("summary", {}, "Jamoa a’zosimisiz? (menejer yoki gid)"),
+      el("form.compose", { style: "margin-block-start:10px", onsubmit: act(async (e) => { e.preventDefault(); await api("/api/team/login", { email: memberMail.value }); memberNote.textContent = "Agar bu email biror jamoada bo‘lsa, kirish havolasi yuborildi. Pochtangizni tekshiring (30 daqiqa amal qiladi)."; }) },
+        memberMail, el("button", { type: "submit" }, "Havola yuborish")), memberNote);
+    return el("div.stack", { style: "gap:18px" }, el("div.stack", { style: "gap:4px" }, el("h2", {}, "Kabinetingizga kiring"), el("p.muted", {}, "Passkey yoki emailingizga keladigan kod bilan. Parol yo‘q.")), body, member);
   }
 
   // ---- sign up ------------------------------------------------------------------------------------

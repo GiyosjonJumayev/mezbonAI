@@ -6,6 +6,9 @@ import { planner, tripPage } from "/trip.js";
 import { heritageList, heritageSite, listenButton, sitesIn } from "/heritage.js";
 import { adCard, guidesPage, leadDialog, placeCard } from "/guides.js";
 import { chatList, chatPage } from "/chat.js";
+import { reviewForm, reviewsSection } from "/reviews.js";
+import { tripAssistant } from "/tripai.js";
+import { helpPage, legalPage } from "/legal.js";
 import { demoBanner, enablePush, installButton, pushSupported, themePicker } from "/pwa.js";
 
 const app = document.getElementById("app");
@@ -93,9 +96,9 @@ const back = () => el("div", {}, link({}, "a.back", {}, t("back")));
 
 // ---- cards ----------------------------------------------------------------------------------
 /** A price with what it was before, when a rule of the provider makes it lower. */
-function priceOf(p, spec = "span.price") {
+function priceOf(p, spec = "span.price", per = "person") {
   const off = p.unit < p.before;
-  return el(spec, {}, off && el("s", {}, uzs(p.before, lang, null)), off && " ", money(p.unit), " ", el("small", {}, t("perPerson")), off && el("span.off", { title: p.why === "weekend" ? t("p_weekend") : t(`p_${p.why}`) }, `−${Math.abs(p.pct)}%`));
+  return el(spec, {}, off && el("s", {}, uzs(p.before, lang, null)), off && " ", money(p.unit), " ", el("small", {}, t(per === "vehicle" ? "perVehicle" : "perPerson")), off && el("span.off", { title: p.why === "weekend" ? t("p_weekend") : t(`p_${p.why}`) }, `−${Math.abs(p.pct)}%`));
 }
 function nextLine(l) {
   if (l.next === undefined) return null;
@@ -104,7 +107,7 @@ function nextLine(l) {
 }
 function card(l, level = "h3", extra = {}) {
   const pic = el("div.art", {}, visual(l), l.demo && el("span.badge", {}, t("sample")), l.promoted && el("span.badge.ad", {}, t("promoted"))), spot = el("div.spot"), foot = el("div.foot");
-  const fill = (x) => { spot.replaceChildren(...[nextLine(x)].filter(Boolean)); foot.replaceChildren(...[priceOf(x.next ?? { unit: x.price_uzs, before: x.price_uzs }), rating(x)].filter(Boolean)); };
+  const fill = (x) => { spot.replaceChildren(...[nextLine(x)].filter(Boolean)); foot.replaceChildren(...[priceOf(x.next ?? { unit: x.price_uzs, before: x.price_uzs }, "span.price", x.unit), rating(x)].filter(Boolean)); };
   fill(l);
   const n = el("article.tile-l", {}, link({ l: l.id, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)) }, "a", { before: () => { pic.style.viewTransitionName = "pic"; } }, pic,
     el("div.stack", { style: "gap:5px" }, el(level, {}, l.i18n[lang].title), el("div.meta", {}, el("span", {}, regionName(l.region)), el("span", {}, `${l.duration_min} ${t("minutes")}`), el("span", {}, `${l.capacity} ${t("upTo")}`), verified(l)), spot, foot)), heart(l));
@@ -143,9 +146,13 @@ async function detail(id, lid) {
   document.title = `${l.i18n[lang].title} | SilkRoad`;
   store.set("recent", JSON.stringify([l.id, ...store.json("recent", []).filter((x) => x !== l.id)].slice(0, 12)));
   const bookable = () => open.filter((d) => d.times.some((x) => x.free > 0)), first = (d) => d?.times.find((x) => x.free > 0);
-  let days = bookable(), day = days.find((d) => d.date === query().get("date")) ?? days[0], slot = first(day), guests = Math.min(Math.max(1, Number(query().get("g")) || 2), slot?.free ?? 1);
+  let days = bookable(), day = days.find((d) => d.date === query().get("date")) ?? days[0], slot = first(day), guests = l.unit === "vehicle" ? 1 : Math.min(Math.max(1, Number(query().get("g")) || 2), slot?.free ?? 1); // a transfer starts with one car
   const name = el("input", { maxlength: 80, autocomplete: "name", required: true, value: store.get("name") ?? "" });
   const contact = contactFields();
+  // A transfer: how many people travel, where to pick them up, and the flight to watch.
+  const riders = el("input", { type: "number", min: 1, max: 300, inputmode: "numeric", value: Math.max(1, Number(query().get("g")) || 2) }), pickup = el("input", { maxlength: 160, autocomplete: "street-address" }), flight = el("input", { maxlength: 12, autocapitalize: "characters", placeholder: "HY 271" });
+  const trip = l.unit === "vehicle" && el("fieldset.stack.tripdetails", { style: "gap:8px" }, el("legend", {}, t("tripDetails")), el("div.fields", {}, el("label", {}, t("passengers"), riders), el("label", {}, t("flight"), flight)), el("label", {}, t("pickup"), pickup));
+  const details = () => (l.unit === "vehicle" ? { passengers: Number(riders.value) || 1, pickup: pickup.value.trim() || null, flight: flight.value.trim() || null } : undefined);
   const dayRow = el("div.days", { role: "radiogroup", "aria-label": t("date") }), timeRow = el("div.times", { role: "radiogroup", "aria-label": t("time") });
   const giftRow = el("div.sumrow"), discountRow = el("div.sumrow"), out = el("output"), total = el("dd.all"), count = el("dt.all"), head = el("div.pricehead"), why = el("p.small.row.deal", { role: "status" }), buy = el("span.price");
   const less = el("button", { type: "button", "aria-label": t("fewer"), onclick: () => { guests--; draw(); } }, "−"), more = el("button", { type: "button", "aria-label": t("more"), onclick: () => { guests++; draw(); } }, "+");
@@ -184,8 +191,8 @@ async function detail(id, lid) {
     out.textContent = guests;
     less.disabled = guests <= 1;
     more.disabled = guests >= slot.free;
-    head.replaceChildren(priceOf(p, "span.price.big"));
-    buy.replaceChildren(...priceOf(p).childNodes);
+    head.replaceChildren(priceOf(p, "span.price.big", l.unit));
+    buy.replaceChildren(...priceOf(p, "span.price", l.unit).childNodes);
     why.hidden = !p.why && !l.pricing.group;
     why.replaceChildren(icon("wallet", 18), p.why ? t(`p_${p.why}`) : `${t("groupFrom")}: ${l.pricing.group?.from} (−${l.pricing.group?.pct}%)`);
     count.textContent = `${t("total")} (${guests} × ${uzs(p.unit, lang, null)}${add.total ? ` + ${uzs(add.total, lang, null)}` : ""})`;
@@ -209,7 +216,7 @@ async function detail(id, lid) {
     submit.disabled = true;
     try {
       store.set("name", name.value.trim());
-      const b = await api("/api/bookings", { listing_id: l.id, date: day.date, time: slot.time, guests, guest_name: name.value, ...contact.value(), lang, hotel_code: hotel?.code, expect_uzs: due, extras: [...picked], ...(promo && { promo: promo.code }), ...(gift && { voucher: gift.code }), ...(embedded && { source: "widget" }) });
+      const b = await api("/api/bookings", { listing_id: l.id, date: day.date, time: slot.time, guests, details: details(), guest_name: name.value, ...contact.value(), lang, hotel_code: hotel?.code, expect_uzs: due, extras: [...picked], ...(promo && { promo: promo.code }), ...(gift && { voucher: gift.code }), ...(embedded && { source: "widget" }) });
       store.set("bookings", JSON.stringify([b.token, ...store.json("bookings", [])].slice(0, 30)));
       if (embedded) { // payment pages do not open inside another website
         const url = `${location.origin}/?b=${b.token}&lang=${lang}`;
@@ -226,9 +233,9 @@ async function detail(id, lid) {
       if (err.code === "promo") { promo = null; promoSay.textContent = whyNot(err); draw(); }
     }
   } },
-  el("div.row.between", {}, days.length ? head : priceOf({ unit: l.price_uzs, before: l.price_uzs }, "span.price.big"), rating(l)),
+  el("div.row.between", {}, days.length ? head : priceOf({ unit: l.price_uzs, before: l.price_uzs }, "span.price.big", l.unit), rating(l)),
   days.length ? [why, el("div.stack", { style: "gap:6px" }, el("div.row.between", {}, el("span.small.muted.row", {}, t("date"), el("span.live", { hidden: true }, el("i"), t("liveOn"))), el("button.ghost.mini.text", { type: "button", onclick: () => monthPicker(open, day.date, guests, (d) => { day = days.find((x) => x.date === d); slot = day.times.find((x) => x.time === slot.time && x.free > 0) ?? first(day); draw(); dayRow.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: "nearest", inline: "center" }); }, l) }, icon("calendar", 18), t("monthView"))), dayRow), el("div.stack", { style: "gap:6px" }, el("span.small.muted", {}, t("time")), timeRow),
-    el("div.stack", { style: "gap:6px" }, el("span.small.muted", {}, t("guests")), el("div.stepper", {}, less, out, more)), extraBox, el("label", {}, t("name"), name), contact.node, promoBox, giftBox, el("dl.sum", {}, discountRow, count, total, giftRow), fx() && el("p.small.muted", {}, t("rateNote")), submit, el("p.small.muted.row", {}, icon("check", 18), t("freeCancel"))]
+    el("div.stack", { style: "gap:6px" }, el("span.small.muted", {}, t(l.unit === "vehicle" ? "vehicles" : "guests")), el("div.stepper", {}, less, out, more), l.unit === "vehicle" && l.seats && el("span.small.muted", {}, t("seatsUpTo").replace("{n}", l.seats))), extraBox, trip, el("label", {}, t("name"), name), contact.node, promoBox, giftBox, el("dl.sum", {}, discountRow, count, total, giftRow), fx() && el("p.small.muted", {}, t("rateNote")), submit, el("p.small.muted.row", {}, icon("check", 18), t("freeCancel"))]
     : el("p.note.warn", {}, t("noSlots")));
   if (days.length) { draw(); if (code.value) applyPromo(true); if (giftIn.value) applyGift(); }
   const wait = el("div.stack", { style: "gap:16px" }, waitBox(l, () => open, () => guests), cfg.mail && askBox(l), cfg.mail && groupBox(l));
@@ -276,7 +283,7 @@ async function detail(id, lid) {
       el("div.row", {}, listenButton(() => `${l.i18n[lang].title}. ${l.i18n[lang].description}`, lang, t), sites),
       el("ul.promise", {}, [["check", "freeCancel"], ["chart", "trustPrice"], ["globe", "trustTalk"]].map(([i, k]) => el("li", {}, icon(i, 26), t(k)))),
       l.area && placeCard(tripCtx(), { point: l.area, approx: true, region: l.region }, l.i18n[lang].title),
-      l.reviewList.length > 0 && el("section.card", {}, el("h2", {}, t("reviews")), l.reviewList.map((r) => el("div.review", {}, el("div.row", {}, el("span.star", { role: "img", "aria-label": `${r.rating} / 5` }, "★".repeat(r.rating)), el("b", {}, r.by), el("span.muted.small", {}, r.date)), r.text && el("p", { dir: "auto", lang: r.lang }, r.text)))),
+      l.reviews > 0 && reviewsSection(tripCtx(), l),
       el("div", {}, el("button.ghost.mini.text", { type: "button", onclick: () => reportForm(l) }, icon("flag", 18), t("report")))),
     el("div.stack.sticky", {}, form, wait)), similar);
   if (bar) {
@@ -469,17 +476,6 @@ async function hostPage(id, hid) {
 }
 
 // ---- one booking ----------------------------------------------------------------------------
-function reviewForm(b, done) {
-  let n = 0;
-  const text = el("textarea", { maxlength: 600 });
-  const send = el("button.primary", { disabled: true, onclick: run(async () => { await api(`/api/bookings/${b.token}/review`, { rating: n, text: text.value }); toast(t("thanks")); await done(); }) }, t("send"));
-  const stars = el("div.stars", { role: "radiogroup", "aria-label": t("rate") }, [1, 2, 3, 4, 5].map((i) => el("button", { type: "button", role: "radio", "aria-checked": "false", "aria-label": `${i} / 5`, onclick: () => {
-    n = i;
-    send.disabled = false;
-    [...stars.children].forEach((s, k) => { s.classList.toggle("on", k < i); s.setAttribute("aria-checked", String(k === i - 1)); });
-  } }, "★")));
-  return el("div.card", {}, el("h2", {}, t("rate")), stars, el("label", {}, t("rateText"), text), send);
-}
 
 const ticketText = (c) => c.replace(/(.{4})(?=.)/g, "$1-");
 const ticketQr = (c) => el("img.qr", { src: `/api/qr.svg?text=${encodeURIComponent(`${location.origin}/mezbon#chipta/${c}`)}`, alt: `${t("ticket")} ${ticketText(c)}` });
@@ -604,7 +600,7 @@ async function bookingView(id, token) {
         cfg.telegramBot && ["pending", "paid", "confirmed"].includes(b.status) && el("div.card", {}, b.telegram ? el("p.deal.row", {}, icon("check", 20), t("tgDone")) : el("button", { onclick: run(async () => { const r = await api(`/api/bookings/${b.token}/telegram`, {}); window.open(r.url, "_blank", "noopener"); }) }, icon("bell", 20), t("tgButton"))),
         ["paid", "confirmed"].includes(b.status) && b.has_email && referCard(b),
         notifyCard(b),
-        b.can_review && reviewForm(b, () => load(true)),
+        b.can_review && reviewForm(tripCtx(), b, () => load(true)),
         b.my_rating && el("div.card", {}, el("p", {}, el("span.star", {}, "★".repeat(b.my_rating)), " ", t("thanks"))),
         ["paid", "confirmed"].includes(b.status) && meetCard(b),
         ["paid", "confirmed"].includes(b.status) && b.meet?.lat != null && placeCard(tripCtx(), { point: [b.meet.lat, b.meet.lng], approx: false, address: b.meet.address, region: b.region }, t("meet")),
@@ -692,10 +688,10 @@ function chrome(q) {
   document.getElementById("skip").textContent = t("skip");
   document.getElementById("foot").textContent = cfg.testPayments ? `${t("tagline")} ${t("testNote")}` : t("tagline");
   const cur = Object.keys(rates).length > 0 && el("select", { "aria-label": t("currency"), title: t("rateNote"), onchange: () => { store.set("fx", cur.value); render(); } }, ["UZS", ...Object.keys(rates)].map((c) => el("option", { value: c, selected: c === (fx()?.code ?? "UZS") }, c)));
-  document.getElementById("prefs").replaceChildren(...[cur].filter(Boolean), installButton(t("install")), themePicker({ theme: t("theme"), auto: t("auto"), light: t("light"), dark: t("dark") }), el("a.back", { href: `/impact?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("impact")), el("a.back", { href: "/?gift=1" }, t("giftNav")), el("a.back", { href: "/panel" }, "Talab paneli"));
+  document.getElementById("prefs").replaceChildren(...[cur].filter(Boolean), installButton(t("install")), themePicker({ theme: t("theme"), auto: t("auto"), light: t("light"), dark: t("dark") }), el("a.back", { href: `/impact?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("impact")), el("a.back", { href: "/?gift=1" }, t("giftNav")), el("a.back", { href: "/panel" }, "Talab paneli"), ...[["help", "helpLink"], ["guarantee", "guaranteeLink"], ["terms", "termsLink"], ["privacy", "privacyLink"]].map(([k, w]) => link({ sahifa: k }, "a.back", {}, t(w))));
 }
 
-const tripCtx = () => ({ store, embedded, app, query, swap, card, dayName, keep, offlineNote, calm, t, cfg, lang, run, why: whyNot, money, longDate, regionName, placeOf, link, page, back, go, hotel, contactFields, addDays, today, copy, alive: (id) => id === renderId, every: (fn, ms) => { poll = setInterval(() => { if (!document.hidden) fn().catch(() => {}); }, ms); } });
+const tripCtx = () => ({ lightbox, store, embedded, app, query, swap, card, dayName, keep, offlineNote, calm, t, cfg, lang, run, why: whyNot, money, longDate, regionName, placeOf, link, page, back, go, hotel, contactFields, addDays, today, copy, alive: (id) => id === renderId, every: (fn, ms) => { poll = setInterval(() => { if (!document.hidden) fn().catch(() => {}); }, ms); } });
 
 async function render() {
   const id = ++renderId;
@@ -723,6 +719,9 @@ async function render() {
     else if (q.get("meros") && q.get("meros") !== "1") await heritageSite(tripCtx(), id, q.get("meros"));
     else if (q.has("meros")) await heritageList(tripCtx(), id);
     else if (q.has("gidlar")) await guidesPage(tripCtx(), id);
+    else if (q.has("yordam")) await tripAssistant(tripCtx(), id);
+    else if (q.get("sahifa") === "help") await helpPage(tripCtx(), id);
+    else if (q.get("sahifa")) await legalPage(tripCtx(), id, q.get("sahifa"));
     else if (q.get("chat")) await chatPage(tripCtx(), id, q.get("chat"));
     else if (q.get("l")) await detail(id, q.get("l"));
     else if (q.has("my")) await mine(id);
