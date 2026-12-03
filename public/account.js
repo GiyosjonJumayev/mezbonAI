@@ -2,6 +2,7 @@
 import { act, api, ask, copy, el, som, store, toast } from "/common.js";
 import { icon } from "/art.js";
 import { enablePush, pushSupported } from "/pwa.js";
+import { placeEditor, workEditor } from "/adsdesk.js";
 
 const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)).buffer;
 const text = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -164,6 +165,8 @@ export function account({ home, cfg, planName, onKey, signOut, redraw }) {
         el("div.stack", { style: "gap:22px" },
           card("Aloqa", contact(a, cfg, load)),
           card("Profilingiz", profile(a, cfg, load)),
+          card("Manzil va xarita", el("p.small.muted", {}, "Sayyohlar sizni xaritada topadi. Uy manzili faqat bron qilgan mehmonga ko‘rinadi."), placeEditor({ cfg })),
+          card("Faoliyat: gid, tur firma yoki usta", workEditor({ cfg, reload: redraw })),
           card("Bank hisobi", bank(a, load)),
           card("Pulingiz", el("dl.sum", {}, [["To‘lashga tayyor", money.available], ["Kelgusi tashriflar", money.upcoming], ["To‘langan", money.paid_out]].map(([k, v], i) => [el("dt" + (i ? "" : ".all"), {}, k), el("dd" + (i ? "" : ".all"), {}, som(v))])),
             el("p.small.muted", {}, "Tashrif chipta bilan tasdiqlangach yoki 24 soat o‘tgach pul tayyor bo‘ladi. O‘tkazmani ma’muriyat bank orqali qiladi."), cfg.testPayments && el("div.note.warn", {}, "Sinov rejimi: bu haqiqiy pul emas."),

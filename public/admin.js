@@ -62,7 +62,7 @@ function payout(h) {
 export async function operations(root) {
   const a = await api("/api/admin");
   sample ??= !a.methods.some((m) => m !== "test"); // a demonstration starts with its sample data
-  const c = a.counts, box = el("div"), letters = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), sellers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), codes = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), payouts = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), numbers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), heritage = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), search = el("input", { type: "search", value: q, placeholder: "Ism yoki ID", "aria-label": "Mezbon qidirish" });
+  const c = a.counts, box = el("div"), letters = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), sellers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), codes = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), payouts = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), numbers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")),  search = el("input", { type: "search", value: q, placeholder: "Ism yoki ID", "aria-label": "Mezbon qidirish" });
   const pay = (p) => el("span.badge" + (PAY_STATUS[p.status]?.[1] ?? ""), {}, PAY_STATUS[p.status]?.[0] ?? p.status);
   root.replaceChildren(el("div.stack.ops", {},
     el("div.tiles", {}, [["Mezbonlar", c.hosts], ["Sotuvdagi takliflar", c.listings], ["Javob kutayotgan bronlar", c.waiting], ["Tasdiqlangan bronlar", c.confirmed], ["Qabul qilingan pul", som(c.received)]].map(([k, v]) => el("div.card.tile", {}, el("b", {}, String(v)), el("span.muted", {}, k)))),
@@ -78,11 +78,10 @@ export async function operations(root) {
     card("Sotuv hamkorlari (OCTO API)", sellers),
     card("Niyat xatlari", letters),
     card("Investor ko‘rsatkichlari", numbers),
-    card("Meros: 3D, AR va AI gid", heritage),
     card("Mezbonlar", el("form.compose", { role: "search", onsubmit: (e) => { e.preventDefault(); q = search.value.trim(); hosts(box).catch((x) => toast(explain(x), true)); } }, search, el("button", { type: "submit" }, icon("search", 20), "Qidirish")), box),
     card("So‘nggi to‘lovlar", a.payments.length ? table("To‘lovlar", ["Vaqt", "Turi", "Usul", "Summa", "Holati", "Izoh"], a.payments.map((p) => [when(p.created_at), KIND[p.kind] ?? "Bron", PROVIDER[p.provider], som(p.amount_uzs), pay(p), p.note ?? ""])) : el("p.muted", {}, "Hali to‘lov yo‘q.")),
     card("Amallar jurnali", a.audit.length ? table("Jurnal", ["Vaqt", "Kim", "Amal", "Obyekt"], a.audit.map((x) => [when(x.at), x.actor === "system" ? "tizim" : x.actor === "admin" ? "ma’mur" : x.actor, ACTION[x.action] ?? x.action, x.target])) : el("p.muted", {}, "Hali yozuv yo‘q."))));
-  await Promise.all([hosts(box), investor(numbers), heritageNumbers(heritage), letterList(letters), sellerList(sellers), promoList(codes), payoutList(payouts)]);
+  await Promise.all([hosts(box), investor(numbers),  letterList(letters), sellerList(sellers), promoList(codes), payoutList(payouts)]);
 }
 
 // ---- payouts ----------------------------------------------------------------------------------------
@@ -146,9 +145,60 @@ async function letterList(box) {
       p.status === "withdrawn" ? "" : el("div.row", {}, p.status === "signed" && el("button.mini.text", { onclick: set(p, "verified", `${p.name}: qo‘ng‘iroq qildingizmi va niyatini tasdiqladimi?`) }, "Tasdiqlash"), p.status === "verified" && el("button.mini.text", { onclick: set(p, "joined") }, "Platformada"), p.status !== "rejected" && el("button.mini.text.danger", { onclick: set(p, "rejected", "Xat rad etilsinmi?") }, "Rad etish"))])) : el("p.muted", {}, "Hali xat yo‘q.")));
 }
 
+// ---- provider profiles ------------------------------------------------------------------------------
+const TYPE_UZ = { artisan: "Hunarmand", guesthouse: "Mehmon uyi", operator: "Turizm biznesi", provider: "Tajriba tashkilotchisi", guide: "Gid", agency: "Tur firma" };
+const AD_UZ = { live: "faol", paused: "to‘xtatilgan", expired: "tugagan", stopped: "ma’mur to‘xtatgan", draft: "qoralama" };
+let profileDays = 30, profileType = "";
+export async function profileNumbers(box) {
+  const p = await api(`/api/admin/profiles?days=${profileDays}`), again = () => profileNumbers(box).catch((x) => toast(explain(x), true)), T = p.total;
+  const pct = (a, b) => (b && a <= b ? `${Math.round((a / b) * 1000) / 10}%` : "—");
+  const rows = p.rows.filter((r) => !profileType || r.type === profileType);
+  const csv = () => {
+    const head = ["id", "nomi", "turi", "viloyat", "namuna", "korishlar", "aloqa_ochildi", "xabarlar", "bronlar", "aylanma_som", "reklamaga_tolagan_som", "reklama"];
+    const lines = [head, ...rows.map((r) => [r.id, `"${r.name.replace(/"/g, '""')}"`, r.type, r.region ?? "", r.demo ? 1 : 0, r.views, r.reveals, r.leads, r.bookings, r.gmv, r.ad_paid, r.ad ?? ""])];
+    const a = el("a", { href: URL.createObjectURL(new Blob(["\ufeff" + lines.map((x) => x.join(",")).join("\r\n")], { type: "text/csv" })), download: `silkroad-profillar-${profileDays}kun.csv` });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  box.replaceChildren(el("div.stack", { style: "gap:16px" },
+    el("div.row.between", {}, el("div.chips", { role: "group", "aria-label": "Davr" }, [7, 30, 90, 365].map((d) => el("button", { "aria-pressed": String(d === p.days), onclick: () => { profileDays = d; again(); } }, d === 365 ? "1 yil" : `${d} kun`))),
+      el("div.row", {}, el("select", { "aria-label": "Turi", onchange: (e) => { profileType = e.currentTarget.value; again(); } }, el("option", { value: "" }, "Barcha turlar"), Object.entries(TYPE_UZ).map(([k, v]) => el("option", { value: k, selected: k === profileType }, v))), el("button", { onclick: csv }, "CSV yuklash"))),
+    el("div.tiles.three", {}, [["Profillar", T.providers, `${T.advertising} tasi reklama qilmoqda`], ["Profil ko‘rishlar", T.views], ["Bog‘lanishlar", T.reveals + T.leads, `${T.reveals} aloqa ochildi, ${T.leads} xabar · ${pct(T.reveals + T.leads, T.views)}`], ["Bronlar", T.bookings, `ko‘rishdan ${pct(T.bookings, T.views)}`], ["Bron aylanmasi", som(T.gmv)], ["Reklamadan tushum", som(T.ad_paid)]].map(([k, v, sub]) => el("div.card.tile", {}, el("b", {}, String(v)), el("span.muted", {}, k), sub && el("span.small.muted", {}, sub)))),
+    table("Turlar bo‘yicha", ["Turi", "Profillar", "Ko‘rish", "Bog‘lanish", "Bron"], p.byType.map((x) => [TYPE_UZ[x.type] ?? x.type, x.providers, x.views, x.contacts, x.bookings].map(String))),
+    table("Profillar", ["Nomi", "Turi", "Ko‘rish", "Aloqa", "Xabar", "Bron", "Aylanma", "Reklama", "To‘lagan"], rows.map((r) => [el("div", {}, el("a", { href: `/?host=${r.id}`, target: "_blank", rel: "noopener" }, r.name), r.demo && el("span.badge", {}, "namuna"), r.licence && el("span.badge.ok", {}, "litsenziya")), TYPE_UZ[r.type] ?? r.type, String(r.views), String(r.reveals), String(r.leads), String(r.bookings), som(r.gmv), r.ad ? AD_UZ[r.ad] : "—", som(r.ad_paid)]))));
+}
+
+// ---- advertisements and licences -------------------------------------------------------------------
+export async function adList(box) {
+  const list = await api("/api/admin/ads"), again = () => adList(box).catch((x) => toast(explain(x), true));
+  box.replaceChildren(list.length ? table("Reklamalar", ["Provayder", "Matn", "Holati", "30 kunda", "Litsenziya", "Amallar"], list.map((a) => [
+    el("div", {}, el("a", { href: `/?host=${a.host_id}`, target: "_blank", rel: "noopener" }, a.name), el("div.small.muted", {}, TYPE_UZ[a.type] ?? a.type), a.demo && el("span.badge", {}, "namuna")),
+    el("div", { style: "max-width:42ch" }, el("b", {}, a.headline), el("div.small", {}, a.text)),
+    el("div", {}, AD_UZ[a.status] ?? a.status, a.until && el("div.small.muted", {}, `${new Date(a.until).toLocaleDateString("uz-UZ")} gacha`), a.stop_reason && el("div.small.bad", {}, a.stop_reason)),
+    `${a.shown} ko‘rsatish, ${a.leads} xabar`,
+    a.licence_no ? el("div", {}, a.licence_no, el("button.mini", { onclick: run(async () => { await post(`hosts/${a.host_id}/licence`, { ok: !a.licence_checked_at }); again(); }) }, a.licence_checked_at ? "Belgini olish" : "Tekshirildi")) : "—",
+    a.stopped_at ? el("button.mini", { onclick: run(async () => { await post(`ads/${a.id}/stop`, { reason: "" }); toast("Reklama qayta ochildi"); again(); }) }, "Qayta ochish")
+      : el("button.mini.danger", { onclick: run(async () => { const why = prompt("To‘xtatish sababi (provayderga ko‘rinadi):"); if (!why) return; await post(`ads/${a.id}/stop`, { reason: why }); toast("Reklama to‘xtatildi"); again(); }) }, "To‘xtatish"),
+  ])) : el("p.muted", {}, "Hali reklama yo‘q."));
+}
+
+// ---- questions to support ----------------------------------------------------------------------
+const TOPIC_UZ = { booking: "Bron", payment: "To‘lov yoki qaytarish", host: "Provayder", safety: "Xavfsizlik", other: "Boshqa" };
+export async function supportList(box) {
+  const list = await api("/api/admin/support"), again = () => supportList(box).catch((x) => toast(explain(x), true));
+  const open = list.filter((r) => r.status === "open").length;
+  box.replaceChildren(el("p.small.muted", {}, `${open} ta ochiq murojaat. Javobni emailga yozing, keyin “Bajarildi” ni bosing.`), list.length ? table("Murojaatlar", ["Qachon", "Kimdan", "Mavzu", "Xabar", "Holati"], list.map((r) => [
+    when(r.created_at),
+    el("div", {}, el("b", {}, r.name), el("div.small", {}, el("a", { href: `mailto:${r.email}?subject=${encodeURIComponent("SilkRoad yordam")}` }, r.email)), el("span.badge", {}, r.lang)),
+    el("span", { class: r.topic === "safety" ? "bad" : "" }, TOPIC_UZ[r.topic] ?? r.topic),
+    el("div", { style: "max-width:52ch;white-space:pre-wrap", dir: "auto" }, r.text, r.booking && el("div.small", {}, el("a", { href: `/?b=${encodeURIComponent(r.booking)}`, target: "_blank", rel: "noopener" }, "Bronni ochish"))),
+    r.status === "done" ? el("div", {}, el("span.badge.ok", {}, "Bajarildi"), el("button.mini", { onclick: run(async () => { await post(`support/${r.id}`, { done: false }); again(); }) }, "Qayta ochish"))
+      : el("button.mini.primary", { onclick: run(async () => { await post(`support/${r.id}`, { done: true }); toast("Bajarildi"); again(); }) }, icon("check", 16), "Bajarildi"),
+  ])) : el("p.muted", {}, "Hali murojaat yo‘q."));
+}
+
 // ---- historic sites ------------------------------------------------------------------------------
 let heritageDays = 30;
-async function heritageNumbers(box) {
+export async function heritageNumbers(box) {
   const h = await api(`/api/admin/heritage?days=${heritageDays}`), pct = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`), again = () => heritageNumbers(box).catch((x) => toast(explain(x), true));
   const T = h.total;
   box.replaceChildren(el("div.stack", { style: "gap:16px" },
@@ -173,7 +223,7 @@ async function investor(box) {
   box.replaceChildren(el("div.stack", { style: "gap:20px" },
     el("div.row.between", {}, el("div.chips", { role: "group", "aria-label": "Davr" }, [30, 90, 365].map((d) => el("button", { "aria-pressed": String(d === range), onclick: () => { range = d; again(); } }, d === 365 ? "1 yil" : `${d} kun`)), el("button", { "aria-pressed": String(sample), onclick: () => { sample = !sample; again(); } }, "Namunani ham sanash")), el("button", { onclick: csv }, "CSV yuklash")),
     m.sample ? el("div.note.warn", { role: "status" }, "Namuna va sinov to‘lovlari ham sanaldi. Bu raqamlarni investorga haqiqiy natija deb ko‘rsatmang.") : el("div.note", {}, "Faqat haqiqiy mezbonlar va haqiqiy to‘lovlar."),
-    tiles([["Aylanma (GMV)", som(m.money.gmv)], ["Platforma daromadi", som(m.money.revenue), `komissiya ${som(m.money.fees)}, obuna ${som(m.money.plans)}`], ["Komissiya ulushi", pct(m.money.take_rate)], ["O‘rtacha bron", som(m.money.average)], ["Qaytarish ulushi", pct(m.money.refund_rate)], ["Qayta kelgan mehmon", pct(m.repeat.rate), `${m.repeat.again} / ${m.repeat.guests}`]]),
+    tiles([["Aylanma (GMV)", som(m.money.gmv)], ["Platforma daromadi", som(m.money.revenue), `komissiya ${som(m.money.fees)}, obuna ${som(m.money.plans)}, reklama ${som(m.money.ads ?? 0)}`], ["Komissiya ulushi", pct(m.money.take_rate)], ["O‘rtacha bron", som(m.money.average)], ["Qaytarish ulushi", pct(m.money.refund_rate)], ["Qayta kelgan mehmon", pct(m.repeat.rate), `${m.repeat.again} / ${m.repeat.guests}`]]),
     el("div.two", {}, el("div.stack", {}, el("h3", {}, "Sotuv voronkasi"), el("ol.funnel", {}, steps.map(([k, v], i) => el("li", {}, el("div.row.between", {}, el("span", {}, k), el("b", {}, String(v), i > 0 && steps[i - 1][1] >= v && steps[i - 1][1] > 0 && el("span.small.muted", {}, ` ${pct(v / steps[i - 1][1])}`))), el("div.meter", {}, el("i", { style: `width:${(v / max) * 100}%` })))))),
       el("div.stack", {}, el("h3", {}, "Mezbonlar"), el("dl.sum", {}, [["Ro‘yxatdan o‘tgan", m.hosts.registered], ["Qoralama yaratgan", m.hosts.drafted], ["E’lon qilgan", m.hosts.published], ["Sotgan", m.hosts.selling], ["5 va undan ko‘p sotgan", m.hosts.five], ["E’longacha, kun (mediana)", m.hosts.days_to_publish ?? "—"], ["Javob vaqti, soat (mediana)", m.quality.reply_hours ?? "—"], ["Rad etish", pct(m.quality.decline_rate)], ["Kelmaganlar", pct(m.quality.no_show)], ["O‘rtacha baho", m.quality.rating ?? "—"]].map(([k, v]) => [el("dt", {}, k), el("dd", {}, String(v))])))),
     el("div.stack", {}, el("h3", {}, "Oylar bo‘yicha"), table("Oylik natija", ["Oy", "Bron", "Aylanma", "Komissiya", "Obuna", "Faol mezbon", "Yangi mezbon"], m.months.map((x) => [x.month, String(x.bookings), el("div", {}, som(x.gmv), el("div.meter", {}, el("i", { style: `width:${(x.gmv / top) * 100}%` }))), som(x.fees), som(x.plans), String(x.active), String(x.joined)])))));

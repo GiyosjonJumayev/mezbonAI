@@ -67,7 +67,7 @@ export async function explore(ctx, id) {
     const r = hero.getBoundingClientRect();
     wall.style.setProperty("--mx", ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
     wall.style.setProperty("--my", ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
-  } }, wall, el("div.wrap", {}, el("div.say", {}, el("h1", {}, t("headline")), el("p", {}, t("heart"), " ", t("sub")), hotel && el("p.small", {}, `${t("via")} ${hotel.name}`)), form, el("div.quick", {}, quick, price, link({ plan: 1 }, "a.btn.onhero", {}, icon("route", 20), t("trip")))));
+  } }, wall, el("div.wrap", {}, el("div.say", {}, el("h1", {}, t("headline")), el("p", {}, t("heart"), " ", t("sub")), hotel && el("p.small", {}, `${t("via")} ${hotel.name}`)), form, el("div.quick", {}, quick, price, link({ yordam: 1 }, "a.btn.onhero.primary", {}, icon("spark", 20), t("planWith")), link({ plan: 1 }, "a.btn.onhero", {}, icon("route", 20), t("trip")))));
 
   const sync = () => {
     for (const k of ["q", "region", "category", "date", "guests"]) if (form.elements[k].value !== f[k]) form.elements[k].value = f[k];

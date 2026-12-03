@@ -13,7 +13,7 @@ const TZ = "+05:00", HOLD_MAX = 30, LOOK_MAX = 90, UNIT = "adult", OPTION = "DEF
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const plus = (date, time, min) => { const d = new Date(Date.parse(`${date}T${time}:00${TZ}`) + min * 60e3 + 5 * 3600e3); return d.toISOString().slice(0, 16) + TZ; };
 
-export function createResellers({ db, audit, catalog, availability, bookings, payments }) {
+export function createResellers({ db, audit, catalog, availability, bookings, payments, accounts }) {
   const offer = async (pid) => {
     const l = typeof pid === "string" ? await db.one(`SELECT l.* FROM listings l JOIN hosts h ON h.id=l.host_id WHERE ${ON_SALE} AND l.resell AND l.id=?`, pid) : null;
     if (!l) throw octoError("INVALID_PRODUCT_ID", "The Product ID was invalid or missing", { productId: pid ?? null });
@@ -76,6 +76,25 @@ export function createResellers({ db, audit, catalog, availability, bookings, pa
   }
 
   return {
+    // ---- providers ---------------------------------------------------------------------------------------
+    /** Where a provider's offers are sold besides this site: the partners connected, what each sold, which offers are shared. */
+    async hostChannels(credential, days = 90) {
+      const h = await accounts.authHost(credential), n = [30, 90, 365].includes(days) ? days : 90;
+      const partners = await db.all(`SELECT r.id, r.name, r.pct,
+          COUNT(b.id) FILTER (WHERE b.status IN ('paid','confirmed'))::int bookings, COALESCE(SUM(b.guests) FILTER (WHERE b.status IN ('paid','confirmed')),0)::int guests,
+          COALESCE(SUM(b.host_uzs) FILTER (WHERE b.status IN ('paid','confirmed')),0)::bigint earned
+        FROM resellers r LEFT JOIN bookings b ON b.reseller_id=r.id AND b.created_at > now() - make_interval(days => ?) AND b.listing_id IN (SELECT id FROM listings WHERE host_id=?)
+        WHERE r.active GROUP BY r.id ORDER BY bookings DESC, r.name`, n, h.id);
+      const own = await db.one(`SELECT COUNT(*) FILTER (WHERE b.channel <> 'partner' AND b.status IN ('paid','confirmed'))::int bookings FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE l.host_id=? AND b.created_at > now() - make_interval(days => ?)`, h.id, n);
+      const offers = await db.all("SELECT id, i18n->'uz'->>'title' title, status, resell FROM listings WHERE host_id=? AND status IN ('published','paused') ORDER BY published_at DESC", h.id);
+      return { days: n, partners: partners.map((p) => ({ ...p, earned: Number(p.earned) })), direct: own.bookings, offers };
+    },
+    /** Shares one offer with all partners, or stops sharing it. Bookings already made stay. */
+    async setResell(credential, lid, on) {
+      const l = await catalog.ownListing(credential, lid);
+      await db.run("UPDATE listings SET resell=? WHERE id=?", Boolean(on), l.id);
+      return { ok: true, resell: Boolean(on) };
+    },
     // ---- administrators ------------------------------------------------------------------------------
     async createReseller({ name, pct } = {}) {
       const n = str(name, "Nomi", 80);

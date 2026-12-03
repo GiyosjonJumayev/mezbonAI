@@ -177,7 +177,8 @@ test("the address and phone are shown only to a confirmed guest; the guest's pho
   const { core, host, l, book, payTest } = await setup();
   await core.updateListing(host.key, l.id, { address: "Kulollar 12", point: { lat: 40.3567891, lng: 71.2834 } });
   await core.setContact(host.key, { phone: "90 123-45-67" });
-  assert.ok(!/Kulollar|71\.28|123456/.test(JSON.stringify([await core.listing(l.id), await core.search({}), await core.feed(), await core.provider(host.id)])), "never public");
+  assert.ok(!/Kulollar|71\.283|40\.356|123456/.test(JSON.stringify([await core.listing(l.id), await core.search({}), await core.feed(), await core.provider(host.id)])), "never public");
+  assert.deepEqual((await core.listing(l.id)).area, [40.36, 71.28], "only the area, rounded to about a kilometre");
   const b = await book({ email: "li@example.com", phone: "+86 138 0000 1111" });
   assert.equal(b.meet, null);
   assert.equal((await core.hostHome(host.key)).bookings.length, 0);

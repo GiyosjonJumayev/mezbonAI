@@ -72,6 +72,16 @@ export function createMail({ db, config, transport = config.mail && nodemailer.c
       const lang = LANGS.includes(q.lang) ? q.lang : "en", t = (k) => UI[k][lang], title = q.i18n[lang]?.title ?? q.i18n.en.title;
       return queue(q.email, `${title}: ${t("answerTitle")}`, { title: t("answerTitle"), lines: [title, `${t("yourQuestion")}: ${q.text}`, `${q.host_name}: ${q.answer_translated}`], button: { text: t("book"), url: `${config.publicUrl}/?l=${q.listing_id}&lang=${lang}` } }, lang);
     },
+    /** A provider wrote in a conversation the traveller has not read yet. */
+    chatNotice(c, text, token) {
+      const lang = LANGS.includes(c.guest_lang) ? c.guest_lang : "en", t = (k) => UI[k][lang];
+      return queue(c.guest_email, `${c.host_name}: ${t("newMessage")}`, { title: `${c.host_name}: ${t("newMessage")}`, lines: [text], button: { text: t("openChat"), url: `${config.publicUrl}/?chat=${token}&lang=${lang}` } }, lang);
+    },
+    /** An advertiser's answer to a traveller's request. */
+    leadAnswer(l) {
+      const lang = LANGS.includes(l.lang) ? l.lang : "en", t = (k) => UI[k][lang];
+      return queue(l.email, `${l.host_name}: ${t("answerTitle")}`, { title: t("answerTitle"), lines: [`${t("yourQuestion")}: ${l.text}`, `${l.host_name}: ${l.answer_translated}`], button: { text: t("contactProvider"), url: `${config.publicUrl}/?host=${l.host_id}&lang=${lang}` } }, lang);
+    },
     /** For a guest who brought a friend. */
     reward(to, code, lg) {
       const lang = LANGS.includes(lg) ? lg : "en", t = (k) => UI[k][lang];

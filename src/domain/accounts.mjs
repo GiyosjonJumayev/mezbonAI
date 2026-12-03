@@ -44,9 +44,16 @@ export function createAccounts({ db, audit, site, events = { emit() {} } }) {
     if (typeof credential !== "string" || credential.length < 20 || credential.length > 100) throw denied();
     const h = sha256(credential);
     const host = credential.startsWith("s_")
-      ? await db.one("SELECT h.* FROM sessions s JOIN hosts h ON h.id=s.host_id WHERE s.token_hash=? AND s.expires_at > now()", h)
+      ? await db.one("SELECT h.*, s.member_id FROM sessions s JOIN hosts h ON h.id=s.host_id WHERE s.token_hash=? AND s.expires_at > now()", h)
       : await db.one("SELECT * FROM hosts WHERE key_hash=?", h);
     if (!host) throw denied();
+    // A team member's session: the provider's cabinet, in the member's role.
+    if (host.member_id) {
+      const m = await db.one("SELECT id, name, role FROM team_members WHERE id=?", host.member_id);
+      if (!m) throw denied();
+      host.member = m;
+    }
+    delete host.member_id;
     return host;
   }
   async function openSession(hostId, label = "") {

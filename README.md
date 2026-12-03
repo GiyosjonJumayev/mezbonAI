@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 17.0
+# SilkRoad Experience OS 24.0
 
 **AI-powered Tourism Business Operating System.** Every Local Experience. One Digital Platform. [O‘zbekcha](docs/README.uz.md)
 
@@ -20,6 +20,69 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Six-digit e-mail codes** | Sign in on any device with a code that arrives by e-mail. It works once, for 10 minutes and 5 tries, is stored only as a hash, and the answer never reveals whether an address has an account. The e-mail link still works too. |
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
+
+## New in 24.0: terms, privacy, a guarantee and a help centre
+
+| | |
+|---|---|
+| **Public documents** | Terms of use, a privacy notice and the SilkRoad guarantee in Uzbek, English and Russian, at `/?sahifa=terms`, `privacy` and `guarantee`. The numbers in them (payment hold, decision hours, free cancellation, commissions, data retention) come from the running system, so the text never disagrees with what the platform does. Other languages show the English text and say so. |
+| **Draft until checked** | Every document says it is a draft until a lawyer has reviewed it and `LEGAL_REVIEWED=1` is set. The operator's name, address, INN and support contacts come from `LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_INN`, `SUPPORT_EMAIL`, `SUPPORT_PHONE`, `SUPPORT_TELEGRAM` and `DATA_LOCATION`; nothing is shown that was not set. |
+| **Help centre** | `/?sahifa=help`: searchable questions for travellers and for providers, and a form to write to support with a topic and an optional booking link. Card numbers and contacts are removed from the text. Each request goes by e-mail to the support address and appears in a new "Yordam" tab of the console, with a count of open requests. |
+| **On every page** | The footer links to help, the guarantee, the terms and privacy. |
+
+## New in 23.0: entry tickets and transfers
+
+| | |
+|---|---|
+| **Entry tickets** | A new kind of offer, "Entry ticket", is linked to a historic site. Each site page shows its tickets first, bookable for a time with a QR ticket shown at the entrance, through the same calendar, payments and check-in as any offer. Ticket offices, museums and operators sell them; the sample data shows a Registan ticket. |
+| **Transfers** | A transfer is sold per vehicle along a route (from, to, both regions) with a number of seats. Travellers choose cars, passengers, a pickup address and a flight number; the booking checks that the passengers fit and the provider sees the trip details on the booking. Site pages show transfers arriving in that city. |
+| **In the trip assistant** | Plans now put the entry ticket right after its site and the transfer at the start of the day of moving between cities. |
+
+## New in 22.0: teams and sales channels for tour companies
+
+| | |
+|---|---|
+| **Team accounts** | The owner invites managers and guides by e-mail. A **manager** runs bookings, offers, messages, reviews and advertising texts; money, plans, bank details, sign-in secrets and the team stay with the owner. A **guide** sees only the visits assigned to them (without prices or income), checks their tickets and writes to those guests. No shared passwords: members join with a one-time link and later ask for a sign-in link to their own e-mail (valid 30 minutes). Removing a member signs them out everywhere. |
+| **Who leads each visit** | On every booking the owner or a manager picks the guide; the guide gets an e-mail with the date, time, group and offer. |
+| **Sales channels** | A new page shows the partners connected through the OCTO standard (tour operators, hotels, booking sites such as GetYourGuide or Viator once they sign a contract), their share, what each sold for this provider, the bookings made directly, and a switch per offer to share it with partners or not. One calendar feeds all channels, so nothing is sold twice. |
+
+## New in 21.0: a trip assistant and reviews travellers trust
+
+| | |
+|---|---|
+| **Trip assistant** | "3 days in Samarkand and Bukhara with kids" becomes a day-by-day plan: historic sites, real bookable offers, how to get between cities (Afrosiyob train times in general terms) and practical tips. With Claude it reads any request in any language and explains each choice; without AI, rules understand days, cities, interests and children in all ten languages (Russian city endings included). Only offers on sale and sites we know can appear. A plan can be shared as a link. |
+| **Reviews in detail** | Guests rate the host, value for money and "as described" besides the stars, and can add up to four photos (hidden GPS removed). Offer pages show the score spread, the detail scores, guests' photos, and, with AI, a fair summary of what guests say, made again as reviews grow. |
+| **Reviews in every language** | Any review and the host's reply can be translated into the reader's language with one tap; translations are kept. |
+| **Host replies** | Hosts answer reviews in public from their inbox, unanswered first; contacts are refused. |
+
+## New in 20.0: photos, videos and places in the chat
+
+| | |
+|---|---|
+| **Photos and videos** | Both sides can send up to six photos or videos at once, with a caption that is translated like any message: a host shows the courtyard and the workshop, a guide the route, a traveller their group. Choose files, paste or drag them in; each shows a preview and an upload bar before it goes. Photos are made smaller on the phone (longest side 1 920 px); videos can be up to 40 MB and 3 minutes and get a still picture. In the chat, one photo shows large, two side by side, more in a grid; a tap opens them full screen with swiping. Videos stream and can be scrubbed on phones. |
+| **Exact place** | "Share a location" sends the phone's current position or a point tapped on the map, with a note such as "the main gate". The other side sees a map with the pin and buttons for directions in Google Maps, Yandex and 2GIS. |
+| **Privacy** | Phones write the GPS position into photos and videos. It is removed before anything is stored: from JPEG, PNG and WebP, and from the movie header of MP4 and iPhone MOV files, without touching the picture. Files get unguessable names, belong to one conversation, can be used in one message, and are deleted with the conversation or after a day if never sent. |
+
+## New in 19.0: chat in every language
+
+| | |
+|---|---|
+| **Write to anyone** | A traveller can write to a host, a guide or a tour company from their profile, from an offer or from an advertisement. A name, an e-mail and the first message are enough: no account, no app. The same traveller and provider keep one conversation. |
+| **Each side in its own language** | The traveller reads and writes in their language; the provider in the language they choose (Uzbek by default). Every message is translated for the reader, marked "translated from …", and the words as written are one tap away. Any message can also be shown in any of the ten languages, and either side can change their language at any time. |
+| **Ready phrases** | "How much does it cost?", "Are you available on that date?", "Where do we meet?", "Yes, I am available that day", "Thank you!" and more are exact in all ten languages, with or without AI. |
+| **Live, with read receipts** | New messages appear without reloading on both sides; the sender sees ✓✓ when the other side has read it. Messages can be listened to. If a message is not read, an e-mail goes out, at most one per 15 minutes, with a link that opens the chat on any device; a signed-in traveller sees all conversations in My bookings. |
+| **Safe** | Phone numbers, links and card numbers are hidden before translation and marked, so payment stays on the platform. The provider never sees the traveller's e-mail. A provider can close a conversation; the traveller then cannot write again. Requests from advertisements now open a conversation, so advertisers answer in the chat. |
+| **The provider's inbox** | Conversations sit at the top of "Xabarlar": the list and the open conversation side by side on a computer, one at a time on a phone, with the traveller's language, offer, date and group size, unread counts, ready answers and voice. |
+
+## New in 18.0: maps, provider profiles, guides and paid advertising
+
+| | |
+|---|---|
+| **Maps everywhere** | Every historic site, provider profile and offer has a map with directions in Google Maps, Yandex and 2GIS. Map pictures (OpenStreetMap) and address search come through this server and are kept on disk, so no third party sees who looks at which place, and only Uzbekistan is served. A home is shown only as an area of about 1 km until a guest books; offices of guides and tour companies can be exact. |
+| **Profiles for hosts, guides and tour companies** | Two new kinds of provider: licensed guides and tour companies. A profile shows photos (up to 8), years of experience, services with prices per hour, day, person, group or tour, languages, the historic sites and regions served, the address on a map, ratings and offers. An administrator marks a licence number as checked. |
+| **"Who can guide you here"** | Each historic site page lists the guides and companies who work there, and a directory (Guides) can be filtered by region, kind and language. Travellers write through the platform; phone numbers and links are hidden and the answer arrives by e-mail in their language. |
+| **Paid advertising** | 14 days free (once), then 1 week 39 000, 1 month 119 000, 3 months 299 000 or 1 year 990 000 so‘m, paid with Click, Payme or Octo. Paid days are always added to what is left; nothing renews by itself, and a reminder arrives three days before the end. Advertisements are always marked "Ad", rotate fairly every day and can be stopped by the administrator with a reason. Contact details (phone, Telegram, website) open only while advertising, after a tap. |
+| **Numbers for each profile** | The provider sees profile views, contacts (details opened and messages), bookings, guests, income, advertisement views and clicks, compared with the period before and day by day. The administrator has new Profiles, Advertising and Heritage tabs with every provider's numbers, totals by kind, CSV export, licence checks and advertising revenue, which is now part of the investor numbers. |
 
 ## New in 17.0: heritage for tourists, tour firms, makers and investors
 

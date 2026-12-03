@@ -8,6 +8,9 @@ import { createPush } from "./domain/push.mjs";
 import { createRates } from "./domain/rates.mjs";
 import { createLive } from "./http/live.mjs";
 import { createHttp } from "./http/server.mjs";
+import { PHRASES } from "./lib/i18n.mjs";
+import { unlink } from "node:fs/promises";
+import path from "node:path";
 
 const uzDate = (d) => d.split("-").reverse().join(".");
 /** What a provider reads on the lock screen. */
@@ -37,7 +40,7 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
   await domain.console.loadCategories(); // activities added from the console, next to the built-in ones
   const push = await createPush({ db, contact: config.pushContact, ...(pushSend && { send: pushSend }) });
   const mail = createMail({ db, config, ...(mailer && { transport: mailer }) }), rates = await createRates({ db, config, fetchFn });
-  const live = createLive(), http = createHttp({ ...domain, push, mail, rates, live });
+  const live = createLive(), http = createHttp({ ...domain, push, mail, rates, live, fetchFn });
 
   // Open pages hear that something changed, never what: they ask again for what they may see.
   const listed = async (lid) => (await db.one("SELECT unlisted FROM listings WHERE id=?", lid))?.unlisted === false;
@@ -48,6 +51,30 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
   events.on("numbers", () => live.numbers());
   events.on("voucher", async ({ token }) => { const v = await db.one("SELECT * FROM vouchers WHERE token=?", token); if (v) await mail.voucher(v); });
   events.on("answer", async ({ id }) => { const q = await core.questionById(id); if (q) await mail.answer(q); });
+  // A chat message: open pages first, then a push, and an e-mail only if it was not read and none went out in the last 15 minutes.
+  events.on("chat", async ({ id, hostId, to, message }) => {
+    live.chat(id);
+    http.push(hostId, { type: "chat", id });
+    const c = await core.conversationById(id), m = await core.messageById(message);
+    if (!c || !m) return;
+    const g = to === "guest" ? c.guest_lang : c.host_lang, text = (m.lang === g ? m.text : PHRASES[m.code]?.[g] ?? m.translations[g]) ?? m.text;
+    if (to === "host") {
+      await push.toHost(hostId, `Xabar: ${c.guest_name}`, text.slice(0, 140), "/mezbon#xabarlar");
+      if (c.host_email && (await core.mailDue(id, "host"))) await mail.queue(c.host_email, `SilkRoad: ${c.guest_name} yozdi`, { title: `${c.guest_name} sizga yozdi`, lines: [text], button: { text: "Javob berish", url: `${config.publicUrl}/mezbon#xabarlar` } });
+    } else if (await core.mailDue(id, "guest")) await mail.chatNotice(c, text, await core.chatLink(id));
+  });
+  // A guide is told about a visit assigned to them.
+  events.on("assigned", async ({ booking, member }) => {
+    const a = await core.assignmentById(booking, member);
+    if (a) await mail.queue(a.email, `SilkRoad: sizga tashrif biriktirildi — ${uzDate(a.date)}, ${a.time}`, { title: "Yangi tashrif", lines: [`${a.host}: «${a.title}»`, `${uzDate(a.date)}, ${a.time} · ${a.guests} kishi · ${a.guest_name}`, "Kabinetda chipta va mehmon bilan yozishma bor."], button: { text: "Kabinetni ochish", url: `${config.publicUrl}/mezbon#bronlar` } });
+  });
+  // A question for the platform's own team goes to the support address, when one is set.
+  events.on("support", async ({ id }) => {
+    const r = await core.supportById(id);
+    if (r && config.operator?.email) await mail.queue(config.operator.email, `SilkRoad yordam: ${r.topic} — ${r.name}`, { title: "Yangi murojaat", lines: [`${r.name} <${r.email}> · ${r.lang} · ${r.topic}`, r.booking ? `Bron: ${config.publicUrl}/?b=${r.booking}` : "", r.text].filter(Boolean), button: { text: "Ma’muriyat", url: `${config.publicUrl}/admin#support` } });
+  });
+  events.on("review", ({ listing }) => core.refreshSummary(listing));
+  events.on("leadAnswer", async ({ id }) => { const l = await core.leadById(id); if (l) await mail.leadAnswer(l); });
   events.on("reward", async ({ to, lang }) => mail.reward(to, await domain.promos.rewardCode(), lang));
   events.on("quote", async ({ token }) => mail.quote(await core.groupRequest(token), (await db.one("SELECT email FROM group_requests WHERE token=?", token)).email));
 
@@ -68,6 +95,11 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
     if (ev.type === "question") { // a traveller asks before booking
       const q = await db.one("SELECT q.name, q.translated, l.i18n->'uz'->>'title' title FROM questions q JOIN listings l ON l.id=q.listing_id WHERE q.id=?", ev.id), h = await db.one("SELECT email FROM hosts WHERE id=?", hostId);
       return Promise.all([push.toHost(hostId, `Savol: ${q.name}`, q.translated.slice(0, 120), "/mezbon#xabarlar"), mail.queue(h.email, `Savol: ${q.title}`, { title: `${q.name} so‘ramoqda`, lines: [q.title, q.translated], button: { text: "Javob berish", url: `${config.publicUrl}/mezbon#xabarlar` } })]);
+    }
+    if (ev.type === "lead") { // a traveller writes to an advertiser
+      const l = await db.one("SELECT name, translated, guests, date FROM leads WHERE id=?", ev.id), h = await db.one("SELECT email FROM hosts WHERE id=?", hostId);
+      const text = [l.name, l.guests && `${l.guests} kishi`, l.date && uzDate(l.date)].filter(Boolean).join(", ");
+      return Promise.all([push.toHost(hostId, `Reklamadan so‘rov: ${text}`, l.translated.slice(0, 120), "/mezbon#xabarlar"), mail.queue(h.email, `Reklamadan so‘rov: ${l.name}`, { title: "Yangi so‘rov", lines: [text, l.translated], button: { text: "Javob berish", url: `${config.publicUrl}/mezbon#xabarlar` } })]);
     }
     if (ev.type === "request") { // a group asks for a price
       const g = await db.one("SELECT g.name, g.guests, g.date, l.i18n->'uz'->>'title' title FROM group_requests g JOIN listings l ON l.id=g.listing_id WHERE g.id=?", ev.id), h = await db.one("SELECT email FROM hosts WHERE id=?", hostId), text = `${g.name}, ${g.guests} kishi, ${uzDate(g.date)}: ${g.title}`;
@@ -123,7 +155,13 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
     [60, "stage", domain.stage.cleanStage],
     [24 * 60, "partners", domain.partners.cleanPartners],
     [24 * 60, "retention", admin.retention],
+    [60, "ads ending", adsEnding],
+    [60, "chat uploads", async () => { const files = await core.staleUploads(); if (files.length) await Promise.all(files.map((f) => unlink(path.join(config.dataDir, "media", path.basename(f))).catch(() => {}))); }],
   ];
+  /** Three days before an advertisement ends, the advertiser is told how to keep it running. */
+  async function adsEnding() {
+    for (const a of await core.adsEnding()) await mail.queue(a.email, "SilkRoad: reklamangiz tez orada tugaydi", { title: "Reklama muddati tugayapti", lines: [`${a.name}, reklamangiz ${uzDate(a.until.slice(0, 10))} kuni tugaydi.`, "Mijozlar sizni topishda davom etishi uchun muddatni uzaytiring: hafta, oy, 3 oy yoki yil."], button: { text: "Uzaytirish", url: `${config.publicUrl}/mezbon#reklama` } });
+  }
   const timers = [];
   function startJobs() {
     for (const [min, name, fn] of jobs) {
