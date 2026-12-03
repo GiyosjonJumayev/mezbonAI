@@ -1,5 +1,6 @@
 // Composition: domain + notifications + HTTP. main.mjs starts it; tests start it with their own database.
 import { bookingNotice, telegramSender } from "./adapters/telegram.mjs";
+import { whatsappSender } from "./adapters/whatsapp.mjs";
 import { asHost } from "./domain/accounts.mjs";
 import { createDomain } from "./domain/index.mjs";
 import { LANGS, UI } from "./lib/i18n.mjs";
@@ -24,6 +25,7 @@ function hostNotice(b, type) {
 }
 
 const PUSHED = new Set(["confirmed", "declined", "message"]);
+const WA = new Set(["paid", "confirmed", "declined", "cancelled", "refunded"]);
 const SECURITY = {
   bank_changed: "Pul o‘tkaziladigan bank hisobi o‘zgartirildi",
   bank_removed: "Bank hisobi olib tashlandi",
@@ -35,7 +37,8 @@ const SECURITY = {
   key_rotated: "Barcha qurilmalar chiqarildi va yangi zaxira havola yaratildi",
 };
 
-export async function createApp({ db, config, pushSend, mailer, telegram = config.telegramToken ? telegramSender(config.telegramToken) : null, fetchFn = fetch }) {
+export async function createApp({ db, config, pushSend, mailer, telegram = config.telegramToken ? telegramSender(config.telegramToken) : null, fetchFn = fetch, whatsapp }) {
+  whatsapp ??= config.whatsapp ? whatsappSender({ ...config.whatsapp, fetchFn }) : null;
   const domain = createDomain({ db, config, fetchFn }), { core, payments, admin, events } = domain;
   await domain.console.loadCategories(); // activities added from the console, next to the built-in ones
   const push = await createPush({ db, contact: config.pushContact, ...(pushSend && { send: pushSend }) });
@@ -122,11 +125,22 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
       const says = { paid: UI.paid[g], confirmed: UI.confirmed[g], declined: UI.declined[g], cancelled: UI.cancelled[g], refunded: UI.refunded[g], reminder: UI.remind[g], message: text }[type];
       if (says) Promise.resolve(telegram(b.guest_chat, `${b.i18n[g].title}\n${says}\n${config.publicUrl}/?b=${b.token}&lang=${g}`)).catch(() => console.error("Telegram xabari yuborilmadi"));
     }
+    if (whatsapp && WA.has(type)) await toWhatsapp(booking.id, type);
     if (PUSHED.has(type)) await push.toGuest(booking, type, text);
     await mail.guest((await core.byId(booking.id)) ?? booking, type, text);
   });
 
-  const remind = async () => Promise.all((await core.takeReminders()).flatMap((b) => [push.toGuest(b, "reminder"), mail.guest(b, "reminder"), push.toHost(b.host_id, "Yaqin tashrif", `${b.guest_name}, ${b.guests} kishi, ${uzDate(b.date)}, ${b.time}`, "/mezbon#yordamchi")]));
+  /** Only for a traveller who asked for it; a failure is logged and never stops the e-mail. */
+  async function toWhatsapp(bid, type) {
+    const b = await core.byId(bid);
+    if (!b?.whatsapp || !b.guest_phone) return;
+    const g = LANGS.includes(b.lang) ? b.lang : "en";
+    const says = { paid: UI.paid[g], confirmed: UI.confirmed[g], declined: UI.declined[g], cancelled: UI.cancelled[g], refunded: UI.refunded[g], reminder: UI.remind[g] }[type];
+    await Promise.resolve(whatsapp(b.guest_phone, g, [b.i18n[g]?.title ?? b.i18n.en.title, says, `${config.publicUrl}/?b=${b.token}&lang=${g}`])).catch((e) => console.error("WhatsApp xabari yuborilmadi", e.message));
+  }
+  /** SilkRoad credit after a visit, and a letter that says how much there is to spend. */
+  const credits = async () => { const list = await core.takeCredits(); for (const c of list) await mail.credit(c); return list.length; };
+  const remind = async () => Promise.all((await core.takeReminders()).flatMap((b) => [push.toGuest(b, "reminder"), mail.guest(b, "reminder"), whatsapp && toWhatsapp(b.id, "reminder"), push.toHost(b.host_id, "Yaqin tashrif", `${b.guest_name}, ${b.guests} kishi, ${uzDate(b.date)}, ${b.time}`, "/mezbon#yordamchi")]));
   const recall = async () => { if (!mail.on) return 0; const list = await core.takeRecalls(); for (const b of list) await mail.recall(b); return list.length; };
   const follow = async () => {
     if (!mail.on) return 0;
@@ -147,6 +161,7 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
     [1, "waitlist", openings],
     [10, "recall", recall],
     [30, "after visit", follow],
+    [60, "credits", credits],
     [1, "mail", mail.work],
     [24 * 60, "waitlist cleanup", core.cleanWaitlist],
     [6 * 60, "rates", rates.work],
@@ -175,5 +190,5 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
       tick();
     }
   }
-  return { ...domain, push, mail, rates, live, remind, openings, recall, follow, server: http.server, startJobs, stopJobs: () => timers.forEach(clearInterval) };
+  return { ...domain, push, mail, rates, live, remind, openings, recall, follow, credits, server: http.server, startJobs, stopJobs: () => timers.forEach(clearInterval) };
 }

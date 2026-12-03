@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { aiEnabled } from "../ai/claude.mjs";
-import { CANCEL_HOURS } from "../domain/bookings.mjs";
+import { CANCEL_HOURS, LOYALTY } from "../domain/bookings.mjs";
 import { MAX_PHOTOS } from "../domain/catalog.mjs";
 import { asHost } from "../domain/accounts.mjs";
 import { cleanEmail } from "../domain/mail.mjs";
@@ -49,7 +49,7 @@ export function createRoutes({ tours, maps, core, payments, admin, stats, consol
 
   const open = {
     "GET /healthz": async () => ({ ok: await db.ping() }),
-    "GET /api/config": () => ({ telegramBot: config.telegramToken && config.telegramBot, voucher: VOUCHER, boost: BOOST, adPlans: AD_PLANS, adTrialDays: AD_TRIAL_DAYS, sites: SITES.map((x) => ({ id: x.id, region: x.region, name: Object.fromEntries(Object.entries(x.i18n).map(([g, v]) => [g, v.name])) })), themes: THEMES, langs: LANGS, langNames: LANG_NAMES, regions: REGIONS, regionNames: REGION_NAMES, categories: CATEGORIES, ui: UI, phrases: PHRASES, providerTypes: PROVIDER_TYPES, plans: PLANS, hotelFee: HOTEL_FEE, cancelHours: CANCEL_HOURS, maxPhotos: MAX_PHOTOS, ai: aiEnabled(), payMethods: payments.methods(), testPayments: config.testPayments, fx: rates.get(), mail: mail.on, demoSite: config.demoSite, stage: config.stage, commissions: COMMISSIONS, partnerKinds: KINDS }),
+    "GET /api/config": () => ({ telegramBot: config.telegramToken && config.telegramBot, whatsapp: Boolean(config.whatsapp), loyaltyPct: LOYALTY.pct, voucher: VOUCHER, boost: BOOST, adPlans: AD_PLANS, adTrialDays: AD_TRIAL_DAYS, sites: SITES.map((x) => ({ id: x.id, region: x.region, name: Object.fromEntries(Object.entries(x.i18n).map(([g, v]) => [g, v.name])) })), themes: THEMES, langs: LANGS, langNames: LANG_NAMES, regions: REGIONS, regionNames: REGION_NAMES, categories: CATEGORIES, ui: UI, phrases: PHRASES, providerTypes: PROVIDER_TYPES, plans: PLANS, hotelFee: HOTEL_FEE, cancelHours: CANCEL_HOURS, maxPhotos: MAX_PHOTOS, ai: aiEnabled(), payMethods: payments.methods(), testPayments: config.testPayments, fx: rates.get(), mail: mail.on, demoSite: config.demoSite, stage: config.stage, commissions: COMMISSIONS, partnerKinds: KINDS }),
     "GET /api/listings": async ({ q, ip }) => {
       const f = { region: q.get("region"), category: q.get("category"), date: q.get("date"), guests: Number(q.get("guests")), lang: q.get("lang"), source: q.get("source") === "ai" ? "ai" : "web" };
       return core.search({ ...f, log: newSearch([ip, f.source, f.region, f.category].join("|")) });
@@ -160,7 +160,7 @@ export function createRoutes({ tours, maps, core, payments, admin, stats, consol
   const guest = {
     "POST /api/bookings": ({ body, ip }) => { limitBook(ip); const { trip_id, ...b } = body; return core.book(b); }, // `via` is never taken from a visitor
     "GET /api/bookings/:id": ({ id }) => core.guestBooking(id),
-    "POST /api/bookings/:id/pay": ({ id, body, ip }) => { limitPay(ip); return payments.startBooking(id, body.method); },
+    "POST /api/bookings/:id/pay": ({ id, body, ip }) => { limitPay(ip); return payments.startBooking(id, body.method, body.part); },
     /** After coming back from the payment page: asks the payment company instead of trusting the address bar. */
     "POST /api/bookings/:id/refresh": async ({ id, ip }) => { limitPay(ip); await payments.refresh("booking", await core.bookingId(id)); return core.guestBooking(id); },
     "POST /api/bookings/:id/cancel": ({ id }) => core.cancel(id),

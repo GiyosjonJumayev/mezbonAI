@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 24.0
+# SilkRoad Experience OS 25.0
 
 **AI-powered Tourism Business Operating System.** Every Local Experience. One Digital Platform. [O‘zbekcha](docs/README.uz.md)
 
@@ -20,6 +20,15 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Six-digit e-mail codes** | Sign in on any device with a code that arrives by e-mail. It works once, for 10 minutes and 5 tries, is stored only as a hash, and the answer never reveals whether an address has an account. The e-mail link still works too. |
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
+
+## New in 25.0: deposits, SilkRoad credit and WhatsApp
+
+| | |
+|---|---|
+| **Pay a deposit now, the rest on the day** | A provider can let travellers pay 20, 30 or 50% online and the rest in person. The deposit always covers SilkRoad's, the hotel's and the partner's shares, so only the provider's own money waits for the day. The booking page, the ticket and the provider's ticket scanner all show what is collected on the day, and the traveller is told never to transfer it in advance. Payouts count only the part paid online. Cancelling in time refunds the deposit as usual. The sample transfer allows 30%. |
+| **SilkRoad credit** | A day after a paid visit, the traveller gets 3% of what they paid as credit (money due in person counts once the provider has scanned the ticket) on one card per e-mail address, valid for a year after their latest visit, and an e-mail with the code. It is spent like a gift code. Refunded, resold or e-mail-less bookings earn nothing; each visit counts once. The booking page shows the credit coming. |
+| **WhatsApp news** | With `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` and an approved template (`WHATSAPP_TEMPLATE`, three values: offer, what happened, link), travellers can tick "send booking updates to WhatsApp". Only they get messages: paid, confirmed, declined, cancelled, refunded and the reminder. |
+| **Polish and safety** | The home page headline stays readable on tablets and small laptops, and the search bar no longer cuts off the date. Provider pages show their header links at every width. The provider assistant's text box makes room when its column is narrow. The income chart is one control: arrow keys, Home and End walk the days and a screen reader reads each one; a finger or pointer anywhere over a bar shows it. A broken or old link opens a page with a heading and a way back instead of a bare error. A vulnerable copy of `cross-spawn` (under the MCP SDK) was updated; `npm audit` reports nothing. |
 
 ## New in 24.0: terms, privacy, a guarantee and a help centre
 

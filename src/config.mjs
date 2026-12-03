@@ -53,6 +53,8 @@ export function loadConfig(env = process.env) {
     dataDir: env.MEZBON_DATA || path.join(ROOT, "data"), mapTiles: env.MAP_TILES || undefined,
     // Who runs the platform, as the public documents and the help centre show it; a lawyer's yes turns off the draft notes.
     operator: { name: env.LEGAL_NAME || undefined, address: env.LEGAL_ADDRESS || undefined, inn: env.LEGAL_INN || undefined, email: env.SUPPORT_EMAIL || undefined, phone: env.SUPPORT_PHONE || undefined, telegram: env.SUPPORT_TELEGRAM || undefined, dataLocation: env.DATA_LOCATION || undefined },
+    // Booking news by WhatsApp (Meta Cloud API): an access token, the sender's phone number id and an approved template with three values.
+    whatsapp: env.WHATSAPP_TOKEN && /^\d{5,30}$/.test(env.WHATSAPP_PHONE_ID ?? "") ? { token: env.WHATSAPP_TOKEN, phoneId: env.WHATSAPP_PHONE_ID, template: env.WHATSAPP_TEMPLATE || "booking_update" } : null,
     legalReviewed: env.LEGAL_REVIEWED === "1", geocoder: env.GEOCODER_URL || undefined, seed: demoSite || (env.SEED !== "0" && !production), demoSite, stage: demoSite || (!production && testPayments), usdRate: Number(env.USD_RATE) || null,
     octo, payme, click, fiscal, testPayments, adminKey, adminTotp, mail,
     telegramToken: env.TELEGRAM_BOT_TOKEN || null, telegramBot: /^[A-Za-z0-9_]{5,32}$/.test(env.TELEGRAM_BOT_NAME ?? "") ? env.TELEGRAM_BOT_NAME : null, pushContact: env.PUSH_CONTACT || (https ? publicUrl : "mailto:noreply@example.com"),

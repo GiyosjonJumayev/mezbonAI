@@ -39,6 +39,7 @@ export function createPayments({ db, config, fetchFn, accounts, catalog, booking
       if ((await bookings.markPaid(bid)) === "late") await dueRefund(p.id, bid, "Joy band bo‘lib qolgan");
       else if (await db.one(`SELECT 1 x FROM payment_items i JOIN payments o ON o.id=i.payment_id WHERE i.booking_id=? AND o.id<>? AND o.fulfilled_at IS NOT NULL AND o.status='paid'
         AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id=o.id AND r.booking_id=i.booking_id)`, bid, p.id)) await dueRefund(p.id, bid, "Ikki marta to‘langan");
+      else if (p.kind === "booking" && p.meta?.onsite > 0) await db.run("UPDATE bookings SET onsite_uzs=? WHERE id=?", p.meta.onsite, bid); // the rest is paid in person
     }
   }
   const settle = (pid) => db.tx(async () => {
@@ -152,7 +153,8 @@ export function createPayments({ db, config, fetchFn, accounts, catalog, booking
       const b = await db.one("SELECT id, total_uzs FROM bookings WHERE id=?", bid), p = await bill("booking", bid, "reseller", b.total_uzs, { reseller: resellerId }, [b]);
       await settle(p.id);
     },
-    async startBooking(token, provider) {
+    /** `part` is "deposit" when the provider allows paying a part now and the rest in person. */
+    async startBooking(token, provider, part) {
       const b = await bookings.forPayment(token);
       // Check the gift balance before anything is charged; markPaid checks again, so a race still cannot spend it twice.
       if (b.voucher_uzs > 0 && !(await vouchers.covers(b.id))) throw fail(409, "Sovg‘a kodi qoldig‘i yetmaydi", "voucher");
@@ -162,6 +164,10 @@ export function createPayments({ db, config, fetchFn, accounts, catalog, booking
         return { done: true };
       }
       if (b.due_uzs <= 0) throw fail(400, "Bu bron sovg‘a kodi bilan to‘lanadi", "pay");
+      if (part === "deposit") {
+        if (!b.deposit_uzs) throw fail(409, "Bu taklifda oldindan qisman to‘lov yo‘q", "pay");
+        return start("booking", b.id, provider, { amount: b.deposit_uzs, lang: b.lang, title: b.title, meta: { onsite: b.total_uzs - b.deposit_uzs }, items: [{ id: b.id, total_uzs: b.deposit_uzs }], returnUrl: `${publicUrl}/?b=${token}&lang=${b.lang}` });
+      }
       return start("booking", b.id, provider, { amount: b.due_uzs, lang: b.lang, title: b.title, items: [{ id: b.id, total_uzs: b.due_uzs }], returnUrl: `${publicUrl}/?b=${token}&lang=${b.lang}` });
     },
     /** A gift voucher is bought like anything else; it becomes usable once paid. */
@@ -244,8 +250,8 @@ export function createPayments({ db, config, fetchFn, accounts, catalog, booking
     /** A visit counts as delivered after check-in, or a day after it took place. Test money never becomes a real debt. */
     async balance(hostId) {
       const cut = tashkentNow(new Date(Date.now() - 24 * 3600e3)).slice(0, 16);
-      const r = await db.one(`SELECT COALESCE(SUM(b.host_uzs) FILTER (WHERE b.checked_in_at IS NOT NULL OR b.date + b.time::time <= ?::timestamp),0) earned,
-        COALESCE(SUM(b.host_uzs) FILTER (WHERE b.checked_in_at IS NULL AND b.date + b.time::time > ?::timestamp),0) upcoming
+      const r = await db.one(`SELECT COALESCE(SUM(b.host_uzs - b.onsite_uzs) FILTER (WHERE b.checked_in_at IS NOT NULL OR b.date + b.time::time <= ?::timestamp),0) earned,
+        COALESCE(SUM(b.host_uzs - b.onsite_uzs) FILTER (WHERE b.checked_in_at IS NULL AND b.date + b.time::time > ?::timestamp),0) upcoming
         FROM bookings b JOIN listings l ON l.id=b.listing_id
         WHERE l.host_id=? AND b.status='confirmed' AND EXISTS (SELECT 1 FROM payment_items i JOIN payments p ON p.id=i.payment_id WHERE i.booking_id=b.id AND p.paid_at IS NOT NULL AND (p.provider<>'test' OR ?::boolean)
           AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id=p.id AND r.booking_id=b.id))`, cut, cut, hostId, testPayments);

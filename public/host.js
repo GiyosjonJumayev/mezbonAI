@@ -242,13 +242,16 @@ function channels(l, touch) {
     return { kind, price, per, node: el("div.extra", {}, el("span", {}, EXTRA_NAME[kind]), price, per) };
   });
   const resell = el("input", { type: "checkbox", checked: l.resell, onchange: touch }), instant = el("input", { type: "checkbox", checked: l.instant, onchange: touch });
+  const deposit = el("select", { onchange: touch }, [["", "Yo‘q: hammasi oldindan"], ["20", "20% oldindan"], ["30", "30% oldindan"], ["50", "50% oldindan"]].map(([v, text]) => el("option", { value: v }, text)));
+  deposit.value = l.deposit_pct ? String(l.deposit_pct) : "";
   const code = `<iframe src="${location.origin}/?l=${l.id}&embed=1&lang=en" title="${l.i18n.en.title.replace(/"/g, "")}" width="100%" height="760" style="border:0" loading="lazy"></iframe>`;
   const node = el("div.stack.rules", { style: "gap:12px" },
     el("div.stack", { style: "gap:2px" }, el("h3", {}, "Qo‘shimcha xizmatlar"), el("span.small.muted", {}, "Mehmon bron qilayotganda belgilaydi. Bo‘sh qoldirilgani ko‘rinmaydi.")), el("div.stack", { style: "gap:8px" }, rows.map((r) => r.node)),
     el("label.check", {}, instant, el("span", {}, el("b", {}, "Darhol tasdiqlash"), el("br"), el("span.small.muted", {}, "To‘langan bron o‘zi tasdiqlanadi va mehmon chiptani darhol oladi. Ko‘proq mehmon bron qiladi, lekin har bir bronga tayyor bo‘lishingiz kerak."))),
+    el("label", {}, el("b", {}, "Qisman oldindan to‘lov"), el("span.small.muted", {}, "Mehmon bir qismini hozir to‘laydi, qolganini uchrashuvda sizga beradi. SilkRoad ulushi oldindan to‘lovdan olinadi; qolgan summa chiptada va bronda ko‘rinadi."), deposit),
     el("label.check", {}, resell, el("span", {}, el("b", {}, "Sotuv hamkorlari ham sotsin"), el("br"), el("span.small.muted", {}, "Turoperatorlar, mehmonxonalar va bron saytlari. Hamkor ulushi (odatda 10–15%) sizning ulushingizdan olinadi."))),
     l.status === "published" && el("details", {}, el("summary", { style: "cursor:pointer;font-weight:600" }, "O‘z saytingizga bron oynasi"), el("p.small.muted", {}, "Bu kodni saytingizga qo‘ying. Mehmon sizning saytingizda bron qiladi."), el("code.secret", {}, code), el("button", { type: "button", onclick: async () => { if (await copy(code)) toast("Nusxalandi"); } }, "Kodni nusxalash")));
-  const value = () => ({ instant: instant.checked, resell: resell.checked, extras: rows.filter((r) => r.price.value !== "").map((r) => ({ kind: r.kind, price: Number(r.price.value), per: r.per.value })) });
+  const value = () => ({ instant: instant.checked, resell: resell.checked, deposit_pct: deposit.value ? Number(deposit.value) : null, extras: rows.filter((r) => r.price.value !== "").map((r) => ({ kind: r.kind, price: Number(r.price.value), per: r.per.value })) });
   return { node, value };
 }
 
@@ -302,7 +305,7 @@ function bookingCard(b) {
   const decide = (what) => act(async () => { home = await api(`/api/host/bookings/${b.id}/${what}`, {}); draw(); });
   return el("div.card", {}, el("div.row.between", {}, el("h2.sm", {}, b.title), el("span.badge" + tone, {}, label)),
     b.extras?.length > 0 && el("div.note", {}, "Qo‘shimcha: ", b.extras.map((x) => EXTRA_NAME[x.kind]).join(", ")),
-    el("dl.facts", {}, [["Mehmon", `${b.guest_name}, ${b.guests} kishi`], ...(b.guest_phone ? [["Telefon", el("a", { href: `tel:${b.guest_phone}` }, b.guest_phone)]] : []), ["Vaqt", `${uzDate(b.date)}, ${b.time}`], ...(b.host_uzs == null ? [] : [["Sizga", som(b.host_uzs)]]), ["Tili va kanali", `${cfg.langNames[b.lang]}, ${CHANNEL[b.channel]}`]].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))),
+    el("dl.facts", {}, [["Mehmon", `${b.guest_name}, ${b.guests} kishi`], ...(b.guest_phone ? [["Telefon", el("a", { href: `tel:${b.guest_phone}` }, b.guest_phone)]] : []), ["Vaqt", `${uzDate(b.date)}, ${b.time}`], ...(b.host_uzs == null ? [] : [["Sizga", som(b.host_uzs)]]), ...(b.onsite_uzs > 0 ? [["Joyida olinadi", som(b.onsite_uzs)]] : []), ["Tili va kanali", `${cfg.langNames[b.lang]}, ${CHANNEL[b.channel]}`]].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))),
     Object.keys(b.details ?? {}).length > 0 && el("dl.facts", {}, [["Yo‘lovchilar", b.details.passengers], ["Olib ketish", b.details.pickup], ["Reys", b.details.flight], ["Izoh", b.details.note]].filter(([, v]) => v != null).map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", { dir: "auto" }, String(v))))),
     ["paid", "confirmed"].includes(b.status) && home.me?.role !== "guide" && assignRow(b, home.team ?? [], async () => { await reload(); draw(); }),
     b.assigned_to && home.me?.role === "guide" && el("p.small.muted", {}, "Sizga biriktirilgan"),

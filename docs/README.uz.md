@@ -20,6 +20,13 @@ Oddiy marketplace emas. Bu mahalliy turizm bizneslarini raqamlashtiradigan, ular
    - Daromad, konversiya, eng band vaqtlar, kelmaganlar, CSV.
    - Narx taqqosi, javobsiz talab, turistlar qidirgan sanalar va tillar.
 
+## 25.0 da yangi: oldindan qisman to‘lov, SilkRoad krediti va WhatsApp
+
+- Provayder mehmonga 20, 30 yoki 50% ni oldindan, qolganini uchrashuvda to‘lashga ruxsat berishi mumkin. Oldindan to‘lov har doim SilkRoad, mehmonxona va hamkor ulushini qoplaydi. Joyida olinadigan summa bronda, chiptada va chipta skanerida ko‘rinadi.
+- Tashrifdan bir kun o‘tib, mehmon to‘lagan summaning 3% ini SilkRoad krediti sifatida oladi (joyida to‘lanadigan qism chipta skanerlangandan keyin hisoblanadi): bitta email uchun bitta karta, bir yil amal qiladi, sovg‘a kodi kabi ishlatiladi.
+- WhatsApp: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` va tasdiqlangan shablon bilan mehmon bron yangiliklarini WhatsApp’da olishni tanlashi mumkin.
+- Sayqal: bosh sahifa sarlavhasi planshetda o‘qiladi, qidiruvda sana kesilmaydi, kabinet havolalari har kenglikda ko‘rinadi, daromad grafigi klaviatura va ekran o‘quvchi bilan ishlaydi, eskirgan havola sarlavha va "Kashf etish" tugmasi bilan sahifa ochadi. `cross-spawn` zaifligi yopildi.
+
 ## 24.0 da yangi: shartlar, maxfiylik, kafolat va yordam markazi
 
 - Foydalanish shartlari, maxfiylik siyosati va SilkRoad kafolati o‘zbek, ingliz va rus tillarida; ulardagi raqamlar (to‘lovni ushlab turish, javob muddati, bepul bekor qilish, komissiya) tizimning o‘zidan olinadi.

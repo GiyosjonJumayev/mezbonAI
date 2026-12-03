@@ -55,6 +55,9 @@ Please report a vulnerability privately through GitHub: **Security → Report a 
 | Paying outside the platform | Card and account numbers, links, e-mails and @handles are hidden in messages before translation, so neither side nor a notification sees them; a phone passes only once a visit is confirmed. Requests for cash, transfers or "cancel and pay me" are flagged to the reader and to the administrator. Offers cannot be published with a phone, link or card in their text, and public reviews lose them. |
 | Fake receipts and "pay here" e-mails | Every e-mail ends with a line, in the reader's language, that SilkRoad never asks for a card number, SMS code or password and that payment happens only on the booking page. The booking page and the provider's cabinet say the same. |
 | Reporting a scam | Guests and providers report the other side of a booking in one tap. The administrator sees the booking's messages with what was hidden in them, scam reports first. |
+| Deposits paid in person | The rest of a deposit booking is shown on the booking, the ticket and the scanner, with a warning never to transfer it in advance; the deposit always covers the platform's share, and payouts count only money paid online. |
+| SilkRoad credit | Given by a background job once per booking (a row lock and a timestamp), only for paid, delivered, not refunded bookings with an e-mail; one card per address, so balances cannot be split to dodge limits. |
+| WhatsApp | Sent only to travellers who ticked the box, never to providers' or travellers' contacts otherwise; the token stays on the server. |
 | Questions to support | Rate limited per address and per e-mail. Card numbers and contacts are removed from the text; a pasted booking link keeps only its token. Requests are seen only by administrators and the support address. |
 | Old personal data | Guest names and messages are removed `RETENTION_DAYS` (365) after a visit. Amounts stay for accounting. |
 

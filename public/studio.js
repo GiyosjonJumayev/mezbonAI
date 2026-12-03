@@ -66,6 +66,7 @@ export function tickets({ cfg, reload }, code) {
       const [text, tone] = STATE[t.state];
       out.replaceChildren(el("div.card", {}, el("div.note" + tone, { role: "status" }, text, t.checked_in_at && t.state === "used" ? ` (${new Date(t.checked_in_at).toLocaleString("ru-RU")})` : ""),
         el("dl.facts", {}, [["Mehmon", `${t.guest_name}, ${t.guests} kishi`], ["Vaqt", `${day(t.date)}, ${t.time}`], ["Taklif", t.title], ["Tili", cfg.langNames[t.lang]]].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))),
+        t.onsite_uzs > 0 && el("div.note.warn", { role: "note" }, `Mehmondan joyida oling: ${som(t.onsite_uzs)}`),
         t.state === "valid" && el("button.primary", { onclick: act(async () => { await api(`/api/host/tickets/${t.code}/check-in`, {}); await reload(); toast(`${t.guest_name} qabul qilindi`); await check(t.code); }) }, `${t.guests} kishini qabul qilish`)));
     } catch (e) { out.replaceChildren(el("div.note.bad", { role: "alert" }, e.message)); }
   }
@@ -101,10 +102,26 @@ export function tickets({ cfg, reload }, code) {
 function columns(series, bucket) {
   const max = Math.max(1, ...series.map((s) => s.earned)), peak = series.findIndex((s) => s.earned === max);
   const span = (s) => (bucket === 1 ? day(s.from) : `${day(s.from)} – ${day(s.to)}`);
-  const tip = el("div.tip", { hidden: true });
-  const show = (s, e) => { tip.hidden = false; tip.replaceChildren(el("b", {}, som(s.earned)), el("span", {}, `${span(s)}, ${s.bookings} ta bron`)); const r = e.currentTarget.getBoundingClientRect(), p = plot.getBoundingClientRect(); tip.style.left = `${Math.min(Math.max(r.left + r.width / 2 - p.left, 90), p.width - 90)}px`; };
-  const plot = el("div.plot", { role: "group", "aria-label": "Daromad grafigi" }, series.map((s, i) => el("button.col", { type: "button", "aria-label": `${span(s)}: ${som(s.earned)}, ${s.bookings} ta bron`, onpointerenter: (e) => show(s, e), onfocus: (e) => show(s, e), onpointerleave: () => { tip.hidden = true; }, onblur: () => { tip.hidden = true; } },
-    i === peak && s.earned > 0 && el("span.peak", {}, som(s.earned)), el("i", { style: `height:${s.earned ? Math.max(2, (s.earned / max) * 100) : 0}%` }))), tip);
+  // One focusable chart instead of a button per day: arrows walk the days, a finger or pointer anywhere over a bar shows it.
+  const tip = el("div.tip", { hidden: true }), said = el("span.vh", { role: "status" });
+  let at = -1;
+  const show = (i) => {
+    at = Math.max(0, Math.min(series.length - 1, i)); const s = series[at], c = cols[at];
+    cols.forEach((x, j) => x.toggleAttribute("data-on", j === at));
+    tip.hidden = false; tip.replaceChildren(el("b", {}, som(s.earned)), el("span", {}, `${span(s)}, ${s.bookings} ta bron`));
+    const r = c.getBoundingClientRect(), p = plot.getBoundingClientRect();
+    tip.style.left = `${Math.min(Math.max(r.left + r.width / 2 - p.left, 90), p.width - 90)}px`;
+    said.textContent = `${span(s)}: ${som(s.earned)}, ${s.bookings} ta bron`;
+  };
+  const hide = () => { tip.hidden = true; cols.forEach((x) => x.removeAttribute("data-on")); };
+  const pick = (e) => { const p = plot.getBoundingClientRect(), x = document.dir === "rtl" ? p.right - e.clientX : e.clientX - p.left; show(Math.floor((x / p.width) * series.length)); };
+  const cols = series.map((s, i) => el("span.col", {}, i === peak && s.earned > 0 && el("span.peak", {}, som(s.earned)), el("i", { style: `height:${s.earned ? Math.max(2, (s.earned / max) * 100) : 0}%` })));
+  const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
+  const plot = el("div.plot", { tabindex: 0, role: "group", "aria-label": `Daromad grafigi, ${day(series[0].from)} – ${day(series.at(-1).to)}. Kunlarni chap va o‘ng tugmalari bilan ko‘ring`,
+    onpointermove: pick, onpointerdown: pick, onpointerleave: hide, onfocus: () => show(at < 0 ? series.length - 1 : at), onblur: hide,
+    onkeydown: (e) => { const rtl = document.dir === "rtl" && e.key.startsWith("Arrow") && !/Up|Down/.test(e.key) ? -1 : 1;
+      const to = e.key === "Home" ? 0 : e.key === "End" ? series.length - 1 : e.key in step ? at + step[e.key] * rtl : null;
+      if (to !== null) { e.preventDefault(); show(to); } } }, cols, tip, said);
   return el("figure", {}, plot, el("div.row.between.small.muted", {}, el("span", {}, day(series[0].from)), el("span", {}, day(series.at(-1).to))));
 }
 

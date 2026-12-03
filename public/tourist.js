@@ -392,7 +392,7 @@ async function giftCardPage(id, token) {
   if (v.status === "unpaid") return page(back(), el("div.card", { style: "max-width:560px" }, el("h1.h2", {}, t("giftTitle")), el("dl.sum", {}, el("dt.all", {}, t("total")), el("dd.all", {}, money(v.amount_uzs))),
     el("fieldset.pay", {}, el("legend", {}, t("payWith")), cfg.payMethods.map((method, n) => el("button" + (n ? "" : ".primary") + ".wide", { type: "button", onclick: run(async () => { const r = await api(`/api/vouchers/${encodeURIComponent(token)}/pay`, { method }); if (r.url) location.href = r.url; else render(); }) }, PAY_NAME[method] ? [icon("wallet", 20), PAY_NAME[method]] : t("pay"))))));
   const url = `${location.origin}/?gift=${v.code}&lang=${lang}`;
-  page(el("div.noprint", {}, back()), el("section.giftcard", {}, art(`gift-${v.code}`, "embroidery"), el("div.stack", { style: "gap:10px" }, el("p.small", {}, "SilkRoad Experience OS"), el("h1", {}, t("giftTitle")),
+  page(el("div.noprint", {}, back()), el("section.giftcard", {}, art(`gift-${v.code}`, "embroidery"), el("div.stack", { style: "gap:10px" }, el("p.small", {}, "SilkRoad Experience OS"), el("h1", {}, t(v.source === "reward" ? "creditTitle" : "giftTitle")), v.source === "reward" && el("p.small", {}, t("creditHow")),
     v.recipient && el("p", {}, `${t("giftFor")}: `, el("b", {}, v.recipient)), v.message && el("p.wish", { dir: "auto" }, v.message),
     el("b.code", { dir: "ltr" }, v.code), el("p", {}, `${t("giftLeft")}: `, el("b", {}, money(v.balance_uzs)), ` · ${t("giftValid")}: ${fmt({ day: "numeric", month: "long", year: "numeric" }).format(asDate(v.valid_until))}`))),
     el("div.row.noprint", {}, el("button.primary", { onclick: () => print() }, t("print")), el("button", { onclick: async () => { try { if (navigator.share) return await navigator.share({ title: t("giftTitle"), text: `${t("giftCode")}: ${v.code}`, url }); } catch (e) { if (e.name === "AbortError") return; } if (await copy(url)) toast(t("copied")); } }, icon("share", 20), t("share")), link({}, "a.btn", {}, t("explore"))));
@@ -420,12 +420,22 @@ function leavePage(token) {
   page(back(), el("div.card", { style: "max-width:560px" }, el("h1.h2", {}, t("waitStop")), el("div.row", {}, el("button.primary", { onclick: run(async (e) => { const c = e.currentTarget.closest(".card"); await api(`/api/waitlist/${encodeURIComponent(token)}/leave`, {}); c.replaceChildren(el("div.note.ok", { role: "status" }, t("waitLeft"))); }) }, t("waitStop")))));
 }
 
+/** Whether a booking is paid in full or by a deposit, when the provider allows it. */
+let payPart = "full";
+function partPicker(b) {
+  const opt = (k, title, sub) => el("label.partopt", {}, el("input", { type: "radio", name: "paypart", value: k, checked: payPart === k, onchange: () => { payPart = k; } }), el("span", {}, el("b", {}, title), sub && el("span.small.muted", {}, sub)));
+  return el("fieldset.partpick", {}, el("legend", {}, t("payHow")),
+    opt("full", `${t("payFull")}: ${money(b.due_uzs)}`, ""),
+    opt("deposit", `${t("payDeposit")}: ${money(b.deposit_uzs)}`, `${t("payOnSite")}: ${money(b.total_uzs - b.deposit_uzs)}`));
+}
+
 /** Remembered on this device only. */
 function contactFields() {
   const email = el("input", { type: "email", maxlength: 120, autocomplete: "email", value: store.get("email") ?? "" }), phone = el("input", { type: "tel", maxlength: 24, autocomplete: "tel", value: store.get("phone") ?? "" });
+  const wa = el("input", { type: "checkbox", checked: store.get("whatsapp") === "1" });
   return {
-    node: [el("div.fields", {}, cfg.mail && el("label", {}, t("email"), email), el("label", {}, t("phone"), phone)), el("p.small.muted", {}, t("contactWhy"))],
-    value() { store.set("email", email.value.trim() || null); store.set("phone", phone.value.trim() || null); return { email: (cfg.mail && email.value.trim()) || null, phone: phone.value.trim() || null }; },
+    node: [el("div.fields", {}, cfg.mail && el("label", {}, t("email"), email), el("label", {}, t("phone"), phone)), cfg.whatsapp && el("label.check", {}, wa, t("whatsappOptIn")), el("p.small.muted", {}, t("contactWhy"))].filter(Boolean),
+    value() { store.set("email", email.value.trim() || null); store.set("phone", phone.value.trim() || null); store.set("whatsapp", wa.checked ? "1" : null); return { email: (cfg.mail && email.value.trim()) || null, phone: phone.value.trim() || null, ...(cfg.whatsapp && wa.checked && phone.value.trim() && { whatsapp: true }) }; },
   };
 }
 
@@ -481,7 +491,7 @@ const ticketText = (c) => c.replace(/(.{4})(?=.)/g, "$1-");
 const ticketQr = (c) => el("img.qr", { src: `/api/qr.svg?text=${encodeURIComponent(`${location.origin}/mezbon#chipta/${c}`)}`, alt: `${t("ticket")} ${ticketText(c)}` });
 function ticketCard(b) {
   if (b.ticket.used_at) return el("section.card", {}, el("h2", {}, t("ticket")), el("div.note.ok", { role: "status" }, t("ticketUsed")));
-  return el("section.card.ticket", {}, el("h2", {}, t("ticket")), ticketQr(b.ticket.code), el("b.code", { dir: "ltr" }, ticketText(b.ticket.code)), el("p.muted.small", {}, t("ticketHint")), link({ b: b.token, ticket: 1 }, "a.btn", {}, t("printTicket")));
+  return el("section.card.ticket", {}, el("h2", {}, t("ticket")), b.onsite_uzs > 0 && el("p.note.small", {}, `${t("onsiteDue")}: `, el("b", {}, money(b.onsite_uzs))), ticketQr(b.ticket.code), el("b.code", { dir: "ltr" }, ticketText(b.ticket.code)), el("p.muted.small", {}, t("ticketHint")), link({ b: b.token, ticket: 1 }, "a.btn", {}, t("printTicket")));
 }
 
 /** A single sheet to print or screenshot. */
@@ -582,12 +592,15 @@ async function bookingView(id, token) {
         b.status === "pending" && ["failed", "cancelled"].includes(b.payment?.status) && el("div.note.bad", { role: "status" }, t("payFail")),
         el("dl.facts", {}, [[t("date"), longDate(b.date)], [t("time"), b.time], [t("guests"), String(b.guests)], [t("name"), b.guest_name], [t("where"), placeOf(b)]].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v)))),
         b.extras.length > 0 && el("p.small", {}, `${t("extrasTitle")}: `, b.extras.map((x) => t(`x_${x.kind}`)).join(", ")),
-        el("dl.sum", {}, [[t("toHost"), b.host_uzs], ...(b.hotel ? [[b.hotel, b.hotel_uzs]] : []), ...(b.reseller ? [[b.reseller, b.partner_uzs]] : []), ["SilkRoad", b.platform_uzs]].map(([k, v]) => [el("dt", {}, k), el("dd", {}, money(v))]), b.discount_uzs > 0 && [el("dt", {}, `${t("discount")} (${b.promo})`), el("dd.deal", {}, `−${money(b.discount_uzs)}`)], el("dt.all", {}, t("total")), el("dd.all", {}, money(b.total_uzs)), b.voucher_uzs > 0 && [el("dt", {}, t("giftPays")), el("dd.deal", {}, `−${money(b.voucher_uzs)}`), el("dt.all", {}, t("toPay")), el("dd.all", {}, money(b.due_uzs))]),
+        el("dl.sum", {}, [[t("toHost"), b.host_uzs], ...(b.hotel ? [[b.hotel, b.hotel_uzs]] : []), ...(b.reseller ? [[b.reseller, b.partner_uzs]] : []), ["SilkRoad", b.platform_uzs]].map(([k, v]) => [el("dt", {}, k), el("dd", {}, money(v))]), b.discount_uzs > 0 && [el("dt", {}, `${t("discount")} (${b.promo})`), el("dd.deal", {}, `−${money(b.discount_uzs)}`)], el("dt.all", {}, t("total")), el("dd.all", {}, money(b.total_uzs)), b.voucher_uzs > 0 && [el("dt", {}, t("giftPays")), el("dd.deal", {}, `−${money(b.voucher_uzs)}`), el("dt.all", {}, t("toPay")), el("dd.all", {}, money(b.due_uzs))], b.onsite_uzs > 0 && [el("dt", {}, t("depositLabel")), el("dd", {}, money(b.total_uzs - b.onsite_uzs)), el("dt.all", {}, t("onsiteDue")), el("dd.all", {}, money(b.onsite_uzs))]),
+        b.onsite_uzs > 0 && el("p.note.small", { role: "note" }, t("onsiteNote")),
+        b.credit_uzs > 0 && el("p.deal.small.row", {}, icon("spark", 18), `+${money(b.credit_uzs)} · ${t("creditWillEarn")}`),
         (b.status === "pending" || b.can_revive) && b.due_uzs === 0 && el("button.primary.wide", { onclick: run(async () => { await api(`/api/bookings/${b.token}/pay`, { method: "voucher" }); await load(true); }) }, icon("wallet", 20), t("payGift")),
+        (b.status === "pending" || b.can_revive) && b.deposit_uzs > 0 && cfg.payMethods.length > 0 && partPicker(b),
         (b.status === "pending" || b.can_revive) && b.due_uzs > 0 && cfg.payMethods.length > 0 && el("fieldset.pay", {}, el("legend", {}, t("payWith")), cfg.payMethods.map((method, n) => el("button" + (n ? "" : ".primary") + ".wide", { type: "button", onclick: run(async () => {
-          const r = await api(`/api/bookings/${b.token}/pay`, { method });
+          const r = await api(`/api/bookings/${b.token}/pay`, { method, ...(b.deposit_uzs && payPart === "deposit" && { part: "deposit" }) });
           if (r.url) location.href = r.url; else await load(true);
-        }) }, PAY_NAME[method] ? [icon("wallet", 20), PAY_NAME[method]] : t("pay"))), cfg.payMethods.some((m) => PAY_NAME[m]) && el("p.small.muted.row", {}, icon("shield", 18), t("paySafe")), el("p.note.warn.small", { role: "note" }, t("payHere"))),
+        }) }, PAY_NAME[method] ? [icon("wallet", 20), PAY_NAME[method]] : t("pay"))), cfg.payMethods.some((m) => PAY_NAME[m]) && el("p.small.muted.row", {}, icon("shield", 18), t("paySafe")), el("p.note.warn.small", { role: "note" }, t(b.deposit_uzs > 0 ? "payHereDeposit" : "payHere"))),
         el("div.row", {},
           chatOpen && el("a.btn", { href: `/api/bookings/${b.token}/calendar.ics` }, icon("calendar", 20), t("calendar")),
           b.payment?.paid_at && link({ b: b.token, receipt: 1 }, "a.btn", {}, icon("wallet", 20), t("receipt")),
@@ -688,7 +701,7 @@ function chrome(q) {
   document.getElementById("skip").textContent = t("skip");
   document.getElementById("foot").textContent = cfg.testPayments ? `${t("tagline")} ${t("testNote")}` : t("tagline");
   const cur = Object.keys(rates).length > 0 && el("select", { "aria-label": t("currency"), title: t("rateNote"), onchange: () => { store.set("fx", cur.value); render(); } }, ["UZS", ...Object.keys(rates)].map((c) => el("option", { value: c, selected: c === (fx()?.code ?? "UZS") }, c)));
-  document.getElementById("prefs").replaceChildren(...[cur].filter(Boolean), installButton(t("install")), themePicker({ theme: t("theme"), auto: t("auto"), light: t("light"), dark: t("dark") }), el("a.back", { href: `/impact?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("impact")), el("a.back", { href: "/?gift=1" }, t("giftNav")), el("a.back", { href: "/panel" }, "Talab paneli"), ...[["help", "helpLink"], ["guarantee", "guaranteeLink"], ["terms", "termsLink"], ["privacy", "privacyLink"]].map(([k, w]) => link({ sahifa: k }, "a.back", {}, t(w))));
+  document.getElementById("prefs").replaceChildren(...[cur].filter(Boolean), installButton(t("install")), themePicker({ theme: t("theme"), auto: t("auto"), light: t("light"), dark: t("dark") }), el("a.back", { href: `/impact?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("impact")), el("a.back", { href: "/?gift=1" }, t("giftNav")), el("a.back", { href: "/panel" }, t("demandLink")), ...[["help", "helpLink"], ["guarantee", "guaranteeLink"], ["terms", "termsLink"], ["privacy", "privacyLink"]].map(([k, w]) => link({ sahifa: k }, "a.back", {}, t(w))));
 }
 
 const tripCtx = () => ({ lightbox, store, embedded, app, query, swap, card, dayName, keep, offlineNote, calm, t, cfg, lang, run, why: whyNot, money, longDate, regionName, placeOf, link, page, back, go, hotel, contactFields, addDays, today, copy, alive: (id) => id === renderId, every: (fn, ms) => { poll = setInterval(() => { if (!document.hidden) fn().catch(() => {}); }, ms); } });
@@ -730,7 +743,11 @@ async function render() {
   } catch (e) {
     if (id !== renderId) return;
     if (!e.code) console.error(e);
-    page(back(), el("div.note.bad", { role: "alert" }, whyNot(e)));
+    // A broken or old link gets a page with a heading and a way on, not just a red line.
+    const lost = e.code === "notfound";
+    page(el("section.lost", {}, el("h1", {}, t(lost ? "lostTitle" : "oopsTitle")), el("p.note.bad", { role: "alert" }, whyNot(e)),
+      el("div.row", {}, ...[!lost && el("button.btn", { type: "button", onclick: () => render() }, t("tryAgain")), link({}, "a.btn.primary", {}, t("explore"))].filter(Boolean))));
+
   }
 }
 addEventListener("keydown", (e) => { // "/" goes to the search field

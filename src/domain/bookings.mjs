@@ -12,6 +12,20 @@ import { cleanName, scan } from "./trust.mjs";
 export const HOLD_MIN = 30;
 export const CANCEL_HOURS = 24;
 export const DECIDE_HOURS = 24;
+/** SilkRoad credit: a share of what a traveller paid, given a day after the visit, to spend on the next one within a year. */
+export const LOYALTY = { pct: 3, months: 12 };
+/**
+ * The part paid online when the provider allows a deposit; null when there is no such choice.
+ * It always covers the platform's, the hotel's and the partner's shares, so only the provider's own money waits for the day.
+ */
+export function depositOf(b) {
+  if (!b.deposit_pct || b.reseller_id || b.voucher_uzs > 0 || b.trip_id) return null;
+  const up = (n) => Math.ceil(n / 1000) * 1000;
+  const d = Math.max(up((b.total_uzs * b.deposit_pct) / 100), up(b.total_uzs - b.host_uzs));
+  return d < b.total_uzs ? d : null;
+}
+/** Credit counts money the traveller really paid: cash due on the day counts only once the provider has scanned the ticket. */
+export const creditFor = (b) => Math.floor(((b.total_uzs - (b.voucher_uzs ?? 0) - (b.checked_in_at ? 0 : (b.onsite_uzs ?? 0))) * LOYALTY.pct) / 100 / 100) * 100;
 export const newTicketCode = () => randomBytes(6).toString("hex").toUpperCase();
 export const cleanTicketCode = (s) => String(s ?? "").toUpperCase().replace(/[^0-9A-F]/g, "").slice(0, 12);
 
@@ -29,7 +43,7 @@ function ics(list) {
 }
 
 export function createBookings({ db, events, accounts, catalog, availability, plans, refunds, promos, vouchers }) {
-  const BOOKING = `SELECT b.*, l.host_id, l.i18n, l.place, l.region, l.category, l.photos->>0 photo, l.duration_min, l.instant, pc.ref_booking promo_ref, pc.owner_email promo_owner, l.address, l.lat, l.lng, h.name host_name, h.phone host_phone, h.email host_email, ho.name hotel_name, rs.name reseller_name, r.rating review_rating, tr.token trip_token
+  const BOOKING = `SELECT b.*, l.host_id, l.i18n, l.place, l.region, l.category, l.photos->>0 photo, l.duration_min, l.instant, l.deposit_pct, pc.ref_booking promo_ref, pc.owner_email promo_owner, l.address, l.lat, l.lng, h.name host_name, h.phone host_phone, h.email host_email, ho.name hotel_name, rs.name reseller_name, r.rating review_rating, tr.token trip_token
     FROM bookings b JOIN listings l ON l.id=b.listing_id JOIN hosts h ON h.id=l.host_id LEFT JOIN hotels ho ON ho.code=b.hotel_code LEFT JOIN resellers rs ON rs.id=b.reseller_id LEFT JOIN promo_codes pc ON pc.code=b.promo_code LEFT JOIN reviews r ON r.booking_id=b.id LEFT JOIN trips tr ON tr.id=b.trip_id`;
   const byId = (bid) => db.one(`${BOOKING} WHERE b.id=?`, String(bid ?? ""));
   async function guestOwn(token) {
@@ -52,7 +66,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
     byId,
     async hostHome(credential) {
       const h = await accounts.authHost(credential);
-      const rows = await db.all(`SELECT b.details, b.assigned_to, b.id, b.date, b.time, b.guests, b.guest_name, b.lang, b.channel, b.status, b.host_uzs, b.total_uzs, b.extras, b.created_at, b.checked_in_at, b.moved_at, b.decide_by, CASE WHEN b.status IN ('paid','confirmed') THEN b.guest_phone END guest_phone, l.i18n->'uz'->>'title' title, l.id listing_id
+      const rows = await db.all(`SELECT b.details, b.assigned_to, b.id, b.date, b.time, b.guests, b.guest_name, b.lang, b.channel, b.status, b.host_uzs, b.total_uzs, b.onsite_uzs, b.extras, b.created_at, b.checked_in_at, b.moved_at, b.decide_by, CASE WHEN b.status IN ('paid','confirmed') THEN b.guest_phone END guest_phone, l.i18n->'uz'->>'title' title, l.id listing_id
         FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE l.host_id=? AND b.status<>'pending' AND NOT (b.status='cancelled' AND b.expires_at IS NOT NULL)
         ORDER BY b.status='paid' DESC, (b.date >= ?) DESC, b.date, b.time LIMIT 100`, h.id, today());
       const sums = await db.one(`SELECT COALESCE(SUM(b.host_uzs) FILTER (WHERE b.status='confirmed'),0) earned, COALESCE(SUM(b.guests) FILTER (WHERE b.status='confirmed'),0) guests, COUNT(*) FILTER (WHERE b.status='paid') waiting,
@@ -120,6 +134,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
           b.id, b.token, l.id, date, time, guests, name, lang(p.lang), channel, channel === "hotel" ? hotel.code : null,
           s.total, s.platform, s.hotel, s.host, new Date(Date.now() + (via.hold ?? HOLD_MIN) * 60e3).toISOString(), p.trip_id ?? null, email, phone, s.partner, via.reseller?.id ?? null, via.uuid ?? null, JSON.stringify(extras.items), extras.total, promo?.code ?? null, promo?.discount ?? 0, Boolean(via.quote), gift?.id ?? null, gift?.amount ?? 0);
         if (Object.keys(details).length) await db.run("UPDATE bookings SET details=? WHERE id=?", JSON.stringify(details), b.id);
+        if (p.whatsapp === true && phone) await db.run("UPDATE bookings SET whatsapp=true WHERE id=?", b.id);
         changed({ id: b.id, listing_id: l.id });
       });
       return api.guestBooking(b.token);
@@ -133,6 +148,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
         date: b.date, time: b.time, guests: b.guests, guest_name: b.guest_name, lang: b.lang, channel: b.channel, hotel: b.hotel_name,
         status: isExpired(b) ? "expired" : b.status, expires_at: b.status === "pending" ? b.expires_at : null, decide_by: b.status === "paid" ? b.decide_by : null,
         total_uzs: b.total_uzs, platform_uzs: b.platform_uzs, hotel_uzs: b.hotel_uzs, host_uzs: b.host_uzs, partner_uzs: b.partner_uzs, reseller: b.reseller_name, discount_uzs: b.discount_uzs, promo: b.promo_code, instant: b.instant, quoted: b.quoted, voucher_uzs: b.voucher_uzs, due_uzs: b.total_uzs - b.voucher_uzs, telegram: Boolean(b.guest_chat), extras: b.extras, extras_uzs: b.extras_uzs,
+        deposit_uzs: b.status === "pending" ? depositOf(b) : null, onsite_uzs: b.onsite_uzs, whatsapp: b.whatsapp, credit_uzs: b.guest_email && b.channel !== "partner" && !b.credit_at && ["pending", "paid", "confirmed"].includes(b.status) ? creditFor(b) : 0,
         has_email: Boolean(b.guest_email),
         // The door and the phone number are for guests who are really coming.
         meet: b.status === "confirmed" ? { host: b.host_name, address: b.address, phone: b.host_phone, lat: b.lat, lng: b.lng } : null,
@@ -316,7 +332,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
       if (!b || b.host_id !== h.id || (h.member?.role === "guide" && b.assigned_to !== h.member.id)) throw fail(404, "Chipta topilmadi. Kodni tekshiring", "ticket");
       const d = today();
       const state = b.status !== "confirmed" ? "void" : b.checked_in_at ? "used" : b.date > d ? "early" : b.date < d ? "late" : "valid";
-      return { code, state, title: b.i18n.uz.title, guest_name: b.guest_name, guests: b.guests, date: b.date, time: b.time, lang: b.lang, checked_in_at: b.checked_in_at };
+      return { code, state, title: b.i18n.uz.title, guest_name: b.guest_name, guests: b.guests, date: b.date, time: b.time, lang: b.lang, checked_in_at: b.checked_in_at, onsite_uzs: b.onsite_uzs };
     },
     async checkIn(credential, raw) {
       const t = await api.ticket(credential, raw);
@@ -334,7 +350,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
       if (b.status !== "pending") throw fail(409, "Bu bron to‘lov kutmayapti", "state");
       // An expired hold may still be paid while its place is free: the guest gets a fresh half hour.
       if (isExpired(b)) { if (!(await canRevive(b))) throw fail(410, "Bron muddati tugagan", "expired"); await api.extendHold(b.id); }
-      return { id: b.id, total_uzs: b.total_uzs, voucher_uzs: b.voucher_uzs, due_uzs: b.total_uzs - b.voucher_uzs, lang: b.lang, title: b.i18n[b.lang]?.title ?? b.i18n.en.title };
+      return { id: b.id, total_uzs: b.total_uzs, voucher_uzs: b.voucher_uzs, due_uzs: b.total_uzs - b.voucher_uzs, deposit_uzs: depositOf(b), lang: b.lang, title: b.i18n[b.lang]?.title ?? b.i18n.en.title };
     },
     /** Whether money for this booking can still be accepted. An expired hold is fine while the place is free. */
     async canPay(bid) {
@@ -364,6 +380,28 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
       toHost(b, "booking");
       toGuest(b, "paid");
       return "paid";
+    },
+    /**
+     * A day after a visit that happened and was paid for, the traveller gets SilkRoad credit for the next one.
+     * Each booking is looked at once; a refunded, resold or e-mail-less booking earns nothing.
+     */
+    async takeCredits() {
+      const cut = tashkentNow(new Date(Date.now() - 24 * 3600e3)).slice(0, 16), out = [];
+      const due = await db.all(`SELECT b.id FROM bookings b WHERE b.status='confirmed' AND b.credit_at IS NULL AND (b.checked_in_at < now() - interval '1 day' OR b.date + b.time::time <= ?::timestamp) ORDER BY b.date LIMIT 200`, cut);
+      for (const { id: bid } of due) {
+        const r = await db.tx(async () => {
+          const b = await db.one("UPDATE bookings SET credit_at=now() WHERE id=? AND credit_at IS NULL RETURNING *", bid);
+          if (!b || !b.guest_email || b.channel === "partner") return null;
+          const paid = await db.one(`SELECT 1 x FROM payment_items i JOIN payments p ON p.id=i.payment_id WHERE i.booking_id=? AND p.paid_at IS NOT NULL AND p.provider NOT IN ('reseller')
+            AND NOT EXISTS (SELECT 1 FROM refunds f WHERE f.payment_id=p.id AND f.booking_id=i.booking_id)`, bid);
+          const amount = creditFor(b);
+          if (!paid || amount <= 0) return null;
+          const v = await vouchers.addCredit({ email: b.guest_email, name: b.guest_name, lang: b.lang, amount, months: LOYALTY.months });
+          return { email: b.guest_email, name: b.guest_name, lang: b.lang, amount, token: v.token, code: v.code, balance: v.balance_uzs };
+        });
+        if (r) out.push(r);
+      }
+      return out;
     },
     tellGuest: async (bid, type) => { const b = await byId(bid); if (b) toGuest(b, type); },
     /** A refund started in the payment company's cabinet is allowed until the visit. */
