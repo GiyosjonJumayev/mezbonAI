@@ -3,6 +3,7 @@
 import { act, api, ask, el, som, store, subscribe, toast } from "/common.js";
 import { icon } from "/art.js";
 import { themePicker } from "/pwa.js";
+import { placesDesk } from "/placesdesk.js";
 import { adList, explain, heritageNumbers, hooks, supportList, hosts as hostTable, login, operations, profileNumbers, setQuery } from "/admin.js";
 
 const app = document.getElementById("app"), prefs = document.getElementById("prefs");
@@ -147,7 +148,7 @@ function csv(name, head, rows) {
 }
 
 // ---- state -----------------------------------------------------------------------------------------------
-const TABS = [["overview", "Umumiy", "chart"], ["stats", "Statistika", "search"], ["revenue", "Tushum", "wallet"], ["hosts", "Mezbonlar", "shield"], ["categories", "Yo‘nalishlar", "route"], ["profiles", "Profillar", "people"], ["ads", "Reklama", "megaphone"], ["heritage", "Meros", "dome"], ["support", "Yordam", "bell"], ["ops", "Amallar", "flag"]];
+const TABS = [["overview", "Umumiy", "chart"], ["stats", "Statistika", "search"], ["revenue", "Tushum", "wallet"], ["hosts", "Mezbonlar", "shield"], ["categories", "Yo‘nalishlar", "route"], ["profiles", "Profillar", "people"], ["ads", "Reklama", "megaphone"], ["places", "Joylar", "pin"], ["heritage", "Meros", "dome"], ["support", "Yordam", "bell"], ["ops", "Amallar", "flag"]];
 const state = { tab: (location.hash.slice(1) in Object.fromEntries(TABS)) ? location.hash.slice(1) : read("tab", "overview"), period: read("period", "day"), category: "", region: "", sample: read("sample", "") === "1", queue: "waiting" };
 let cfg, body, liveBox, stamp, badges = {};
 const q = () => new URLSearchParams({ period: state.period, ...(state.category && { category: state.category }), ...(state.region && { region: state.region }), ...(state.sample && { sample: "1" }) });
@@ -327,7 +328,7 @@ async function categoriesTab(box) {
 }
 
 // ---- shell -------------------------------------------------------------------------------------------------
-const DRAW = { overview, stats: statistics, revenue, hosts: hostsTab, categories: categoriesTab, profiles: (box) => panelled(box, "Profillar: ko‘rish, bog‘lanish va bronlar", profileNumbers), ads: (box) => panelled(box, "Reklamalar va litsenziyalar", adList), heritage: (box) => panelled(box, "Meros: 3D, AR va AI gid", heritageNumbers), support: (box) => panelled(box, "Yordam markaziga murojaatlar", supportList), ops: operations };
+const DRAW = { overview, stats: statistics, revenue, hosts: hostsTab, categories: categoriesTab, profiles: (box) => panelled(box, "Profillar: ko‘rish, bog‘lanish va bronlar", profileNumbers), ads: (box) => panelled(box, "Reklamalar va litsenziyalar", adList), places: (box) => panelled(box, "Joylar: rasmlar, matnlar va tashriflar", (inner) => placesDesk(inner, cfg)), heritage: (box) => panelled(box, "Meros: 3D, AR va AI gid", heritageNumbers), support: (box) => panelled(box, "Yordam markaziga murojaatlar", supportList), ops: operations };
 /** A section of the admin page drawn by one of the admin.js parts. */
 async function panelled(box, title, fill) { const inner = el("div"); await fill(inner); box.replaceChildren(el("section.card", {}, el("h2", {}, title), inner)); }
 let busy = null;

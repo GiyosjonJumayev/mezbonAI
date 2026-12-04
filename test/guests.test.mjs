@@ -68,7 +68,10 @@ test("a guest signs in with a code and sees every booking and saved offer on any
   const ask = async (email) => { const r = await s.post("/api/guest/code", { email, lang: "de" }); await s.flush(); return r; };
   const a = await ask("lena@example.com"), n = await ask("nobody@example.com");
   assert.deepEqual([a.status, await a.text()], [n.status, await n.text()], "no hint whether an address has bookings");
-  assert.equal(s.out.filter((m) => m.to === "nobody@example.com").length, 0);
+  // A traveller without bookings signs up the same way: the code opens an empty account.
+  const newCode = /: (\d{6})/.exec(s.out.find((m) => m.to === "nobody@example.com").text)[1];
+  const fresh = await s.post("/api/guest/in", { email: "nobody@example.com", code: newCode });
+  assert.deepEqual((await s.get("/api/guest", jarOf(fresh, s.base))).bookings, [], "a new traveller starts with an empty account");
   const code = /: (\d{6})/.exec(s.out.find((m) => m.to === "lena@example.com").text)[1];
   assert.equal((await s.post("/api/guest/in", { email: "lena@example.com", code: code === "000000" ? "111111" : "000000" })).status, 401);
   const r = await s.post("/api/guest/in", { email: "LENA@example.com ", code });
@@ -92,5 +95,6 @@ test("guest codes allow five tries and expire", async () => {
   const d = await s.core.guestCode("lena@example.com");
   await s.db.run("UPDATE guest_codes SET expires_at = now() - interval '1 second'");
   await status(s.core.guestSignIn("lena@example.com", d.code), 401);
-  assert.equal(await s.core.guestCode("never@example.com"), null);
+  assert.equal((await s.core.guestCode("never@example.com")).email, "never@example.com", "anyone can ask for a code to open an account");
+  await status(s.core.guestCode("not an address"), 400);
 });

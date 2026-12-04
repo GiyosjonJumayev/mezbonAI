@@ -1,7 +1,8 @@
 // The agency portal: offers at trade prices, booking for travellers, bookings, monthly invoices and the company's details.
 // The session is an HttpOnly cookie opened with the agency's key; the key itself is never kept by this page.
 import { act, api, ask, el, toast } from "/common.js";
-import { icon } from "/art.js";
+import { art, icon } from "/art.js";
+import { secretField } from "/signin.js";
 import { themePicker } from "/pwa.js";
 
 const W = {
@@ -56,12 +57,41 @@ document.getElementById("prefs").append(pickLang, themePicker({ theme: "Theme", 
 document.getElementById("foot").textContent = "SilkRoad Experience OS";
 
 // ---- signing in ---------------------------------------------------------------------------------------
+/** Words for the sign-in page, in the portal's three languages. */
+const SIGN = {
+  en: { lead: "Book local experiences across Uzbekistan for your travellers", points: ["Live availability and places held for your agency", "Trade prices and your commission on every booking", "Tickets for travellers, one invoice a month"], show: "Show key", hide: "Hide key", capsOn: "Caps Lock is on",
+    format: "The key starts with sr_ and has 35 characters. Copy it exactly as SilkRoad sent it.", wrong: "This key is not valid or the agency is switched off. Check it, or ask SilkRoad for a new one.", tooMany: "Too many tries. Please wait a few minutes and try again.",
+    noKey: "No key yet?", ask: "Ask SilkRoad for access", provider: "Run your own tours or workshop?", cabinet: "Business cabinet", safe: "The key is not stored in this browser: a secure 30-day session is opened instead." },
+  ru: { lead: "Бронируйте местные впечатления по всему Узбекистану для своих туристов", points: ["Свободные места онлайн и места, закреплённые за агентством", "Оптовые цены и ваша комиссия с каждой брони", "Билеты для туристов и один счёт в месяц"], show: "Показать ключ", hide: "Скрыть ключ", capsOn: "Включён Caps Lock",
+    format: "Ключ начинается с sr_ и состоит из 35 символов. Скопируйте его точно так, как прислал SilkRoad.", wrong: "Ключ неверный или агентство отключено. Проверьте ключ или запросите новый у SilkRoad.", tooMany: "Слишком много попыток. Подождите несколько минут.",
+    noKey: "Ещё нет ключа?", ask: "Запросить доступ у SilkRoad", provider: "Проводите свои туры или мастер-классы?", cabinet: "Кабинет бизнеса", safe: "Ключ не сохраняется в браузере: открывается защищённая сессия на 30 дней." },
+  uz: { lead: "Sayyohlaringiz uchun butun O‘zbekiston bo‘ylab mahalliy tajribalarni bron qiling", points: ["Bo‘sh joylar jonli ko‘rinishda va agentlikka ajratilgan joylar", "Ulgurji narxlar va har bir brondan komissiyangiz", "Sayyohlarga chiptalar, oyiga bitta hisob-faktura"], show: "Kalitni ko‘rsatish", hide: "Kalitni yashirish", capsOn: "Caps Lock yoqilgan",
+    format: "Kalit sr_ bilan boshlanadi va 35 belgidan iborat. Uni SilkRoad yuborgan holicha nusxalang.", wrong: "Kalit noto‘g‘ri yoki agentlik o‘chirilgan. Tekshiring yoki SilkRoad’dan yangisini so‘rang.", tooMany: "Urinishlar juda ko‘p. Bir necha daqiqadan keyin qayta urining.",
+    noKey: "Kalitingiz yo‘qmi?", ask: "SilkRoad’dan ruxsat so‘rash", provider: "O‘z turlaringiz yoki ustaxonangiz bormi?", cabinet: "Biznes kabineti", safe: "Kalit brauzerda saqlanmaydi: 30 kunlik himoyalangan sessiya ochiladi." },
+};
+const s = (k) => SIGN[lang]?.[k] ?? SIGN.en[k];
+
 function signIn() {
   nav.replaceChildren();
-  const key = el("input", { type: "password", required: true, autocomplete: "off", spellcheck: "false", pattern: "sr_[A-Za-z0-9_\\-]{32}", "aria-describedby": "keyhint" }), msg = el("p.small", { role: "alert" });
-  page(el("section.card.stack", { style: "max-width:30rem;margin-inline:auto;gap:14px" }, el("h1", {}, t("title")),
-    el("form.stack", { style: "gap:12px", onsubmit: act(async (e) => { e.preventDefault(); msg.textContent = ""; try { await api("/api/agency/sign-in", { key: key.value.trim() }); key.value = ""; await start(); } catch (err) { msg.className = "small bad"; msg.textContent = err.message; } }) },
-      el("label", {}, t("key"), key), el("p.small.muted", { id: "keyhint" }, t("keyHint")), msg, el("button.primary", { type: "submit" }, t("signIn")))));
+  const key = el("input", { type: "password", required: true, autocomplete: "off", spellcheck: "false", autocapitalize: "off", id: "agency-key", "aria-describedby": "keyhint", maxlength: 80,
+    onpaste: () => setTimeout(() => { key.value = key.value.trim(); }) });
+  const msg = el("p.formerr", { role: "alert", hidden: true });
+  const fail = (text) => { msg.textContent = text; msg.hidden = !text; key.setAttribute("aria-invalid", String(Boolean(text))); };
+  const btn = el("button.primary.wide", { type: "submit" }, icon("key", 18), t("signIn"));
+  const form = el("form.stack", { style: "gap:12px", noValidate: true, onsubmit: async (e) => {
+    e.preventDefault(); fail("");
+    const v = key.value.trim();
+    if (!/^sr_[A-Za-z0-9_-]{32}$/.test(v)) { fail(s("format")); key.focus(); return; }
+    btn.disabled = true; btn.setAttribute("aria-busy", "true");
+    try { await api("/api/agency/sign-in", { key: v }); key.value = ""; await start(); }
+    catch (err) { fail(err.status === 429 ? s("tooMany") : err.status === 401 || err.status === 403 ? s("wrong") : err.message); key.select(); }
+    finally { btn.disabled = false; btn.removeAttribute("aria-busy"); }
+  } }, el("label", { for: "agency-key" }, t("key")), secretField(key, { show: s("show"), hide: s("hide"), capsOn: s("capsOn") }), el("p.small.muted", { id: "keyhint" }, t("keyHint")), msg, btn);
+  page(el("div.auth.agencyauth", {},
+    el("section.authintro", {}, art("agency-wall", "carpet"), el("div.stack", { style: "gap:16px" }, el("h1", {}, s("lead")), el("ul.authpoints", {}, SIGN[lang in SIGN ? lang : "en"].points.map((x) => el("li", {}, icon("check", 22), x))))),
+    el("section.card.authcard.stack", { style: "gap:16px" }, el("h2", {}, t("title")), form,
+      el("div.signothers", {}, el("p", {}, el("span.muted", {}, `${s("noKey")} `), el("a", { href: "/?sahifa=help" }, s("ask"), " →")),
+        el("p", {}, el("span.muted", {}, `${s("provider")} `), el("a", { href: "/mezbon" }, s("cabinet"), " →"))))));
   key.focus();
 }
 

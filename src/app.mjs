@@ -72,8 +72,10 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
     if (to === "host") {
       await push.toHost(hostId, `Xabar: ${c.guest_name}`, text.slice(0, 140), "/mezbon#xabarlar");
       if (c.host_email && (await core.mailDue(id, "host"))) await mail.queue(c.host_email, `SilkRoad: ${c.guest_name} yozdi`, { title: `${c.guest_name} sizga yozdi`, lines: [text], button: { text: "Javob berish", url: `${config.publicUrl}/mezbon#xabarlar` } });
-    } else if (await core.mailDue(id, "guest")) await mail.chatNotice(c, text, await core.chatLink(id));
+    } else if (c.guest_email && (await core.mailDue(id, "guest"))) await mail.chatNotice(c, text, await core.chatLink(id));
   });
+  // "Writing…": to the traveller's open page, or to the provider's open cabinet. Nothing is stored or mailed.
+  events.on("typing", ({ id, hostId, to }) => (to === "guest" ? live.typing(id) : http.push(hostId, { type: "typing", id })));
   // A guide is told about a visit assigned to them.
   events.on("assigned", async ({ booking, member }) => {
     const a = await core.assignmentById(booking, member);

@@ -17,6 +17,7 @@ import { createPromos } from "./promos.mjs";
 import { createGroups } from "./groups.mjs";
 import { createGuests } from "./guests.mjs";
 import { createHeritage } from "./heritage.mjs";
+import { createPlaces } from "./places.mjs";
 import { createAds } from "./ads.mjs";
 import { createChats } from "./chats.mjs";
 import { createReviews } from "./reviews.mjs";
@@ -52,11 +53,11 @@ export function createDomain({ db, config, fetchFn = fetch }) {
   const availability = createAvailability({ db, catalog, events });
   const promos = createPromos({ db, audit }), vouchers = createVouchers({ db, audit });
   const bookings = createBookings({ db, events, accounts, catalog, availability, plans, refunds, promos, vouchers });
-  const chats = createChats({ db, events, accounts, config }), reviews = createReviews({ db, accounts, events }), traveller = createTravellerAssistant({ db, catalog }), team = createTeam({ db, accounts, events }), support = createSupport({ db, config, events });
+  const chats = createChats({ db, events, accounts, config, availability }), reviews = createReviews({ db, accounts, events }), traveller = createTravellerAssistant({ db, catalog }), team = createTeam({ db, accounts, events }), support = createSupport({ db, config, events });
   const ads = createAds({ db, events, accounts, config, audit, chats });
   payments = createPayments({ db, config, fetchFn, accounts, catalog, bookings, plans, vouchers, ads, events, audit });
   const groups = createGroups({ db, events, accounts, catalog, bookings }), guests = createGuests({ db, events, accounts, catalog, config });
-  const heritage = createHeritage({ db });
+  const heritage = createHeritage({ db }), places = createPlaces({ db, audit });
   const trips = createTrips({ db, catalog, availability, bookings });
   const waitlist = createWaitlist({ db, catalog, availability });
   const insights = createInsights({ db, accounts, availability, plans });
@@ -68,7 +69,7 @@ export function createDomain({ db, config, fetchFn = fetch }) {
   const stats = createStats({ db }), console_ = createConsole({ db, audit, events, admin });
 
   const core = {};
-  for (const part of [accounts, plans, catalog, availability, bookings, trips, insights, waitlist, groups, vouchers, guests, heritage, ads, chats, reviews, traveller, team, support]) for (const [k, fn] of Object.entries(part)) {
+  for (const part of [accounts, plans, catalog, availability, bookings, trips, insights, waitlist, groups, vouchers, guests, heritage, ads, chats, reviews, traveller, team, support, places]) for (const [k, fn] of Object.entries(part)) {
     if (k in core) throw new Error(`Two domain functions are named ${k}`);
     core[k] = typeof fn === "function" ? fn.bind(part) : fn;
   }

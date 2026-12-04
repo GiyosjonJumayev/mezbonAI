@@ -3,6 +3,9 @@
 import { act, api, ask, copy, el, store, toast } from "/common.js";
 import { art, icon } from "/art.js";
 import { passkeyAdd, passkeyLogin, passkeys } from "/account.js";
+import { emailHint, mailboxLink } from "/signin.js";
+
+const UZ = { didYouMean: "Balki {x} demoqchisiz?", openMail: "{name}ni ochish" };
 
 const TYPE_ICON = { artisan: "pottery", guesthouse: "home", operator: "route", provider: "people" };
 const POINTS = ["O‘zbekcha gapirasiz, mehmon o‘z tilida o‘qiydi", "Bron, to‘lov va QR chipta bitta joyda", "Parol yo‘q: barmoq izi, yuz yoki emailga kod"];
@@ -59,12 +62,13 @@ export function authScreen({ cfg, start, onCreated }) {
       const form = el("form.stack", { style: "gap:14px", onsubmit: act(async (e) => { e.preventDefault(); say(err, ""); await api("/api/auth/code", { email: email.value, code: code.value }); done(); }, (e) => { code.select(); say(err, e.status === 429 ? e.message : "Kod noto‘g‘ri yoki eskirgan. Qayta urining yoki yangi kod so‘rang."); return ""; }) },
         el("p", { id: "code-hint" }, "6 xonali kod ", el("b", {}, email.value.trim()), " manziliga yuborildi, agar u kabinetga ulangan bo‘lsa. Kod 10 daqiqa amal qiladi."),
         el("label", {}, "Kod", code), err, el("button.primary.wide", { type: "submit" }, "Kirish"),
-        el("div.row.between", {}, el("button.ghost", { type: "button", onclick: () => show("in") }, "← Boshqa email"), again));
+        el("p.small.muted", {}, "Xat kelmadimi? «Spam» papkasini tekshiring yoki yangi kod so‘rang."),
+        el("div.row.between.wrap", { style: "gap:8px" }, el("button.ghost", { type: "button", onclick: () => show("in") }, "← Boshqa email"), again, mailboxLink(email.value, UZ.openMail) || ""));
       body.replaceChildren(form);
       code.focus();
     }
     body.replaceChildren(...[
-      cfg.mail && el("form.stack", { style: "gap:14px", onsubmit: (e) => { e.preventDefault(); askCode({ currentTarget: e.submitter }); } }, el("label", {}, "Email", email), err, el("button.primary.wide", { type: "submit" }, "Davom etish")),
+      cfg.mail && el("form.stack", { style: "gap:14px", onsubmit: (e) => { e.preventDefault(); askCode({ currentTarget: e.submitter }); } }, el("label", {}, "Email", email), emailHint(email, UZ), err, el("button.primary.wide", { type: "submit" }, "Davom etish")),
       !cfg.mail && err,
       cfg.mail && passkeys() && el("p.or", {}, el("span", {}, "yoki")),
       passkeys() && el("button.wide" + (cfg.mail ? "" : ".primary"), { type: "button", onclick: enterPasskey }, icon("key", 20), "Passkey bilan kirish"),
@@ -78,7 +82,9 @@ export function authScreen({ cfg, start, onCreated }) {
     const member = el("details.member-in", {}, el("summary", {}, "Jamoa a’zosimisiz? (menejer yoki gid)"),
       el("form.compose", { style: "margin-block-start:10px", onsubmit: act(async (e) => { e.preventDefault(); await api("/api/team/login", { email: memberMail.value }); memberNote.textContent = "Agar bu email biror jamoada bo‘lsa, kirish havolasi yuborildi. Pochtangizni tekshiring (30 daqiqa amal qiladi)."; }) },
         memberMail, el("button", { type: "submit" }, "Havola yuborish")), memberNote);
-    return el("div.stack", { style: "gap:18px" }, el("div.stack", { style: "gap:4px" }, el("h2", {}, "Kabinetingizga kiring"), el("p.muted", {}, "Passkey yoki emailingizga keladigan kod bilan. Parol yo‘q.")), body, member);
+    return el("div.stack", { style: "gap:18px" }, el("div.stack", { style: "gap:4px" }, el("h2", {}, "Kabinetingizga kiring"), el("p.muted", {}, "Passkey yoki emailingizga keladigan kod bilan. Parol yo‘q.")), body, member,
+      el("div.signothers", {}, el("p", {}, el("span.muted", {}, "Kabinetingiz yo‘qmi? "), el("button.linkish", { type: "button", onclick: () => show("up") }, "Bir daqiqada oching")),
+        el("p", {}, el("span.muted", {}, "Sayohatchimisiz? "), el("a", { href: "/?my=1" }, "Bron va saqlanganlaringiz →"))));
   }
 
   // ---- sign up ------------------------------------------------------------------------------------
@@ -98,9 +104,11 @@ export function authScreen({ cfg, start, onCreated }) {
     return el("form.stack", { style: "gap:18px", onsubmit: (e) => { e.preventDefault(); send({ currentTarget: e.submitter }); } },
       el("div.stack", { style: "gap:4px" }, el("h2", {}, "Kabinet oching"), el("p.muted", {}, "Bir daqiqa. Karta va parol kerak emas.")),
       el("label", {}, "Ismingiz yoki biznes nomi", name), el("span.small.muted", { id: "name-hint", style: "margin-top:-10px" }, "Mehmonlar shu nomni ko‘radi. Keyin o‘zgartirsa bo‘ladi."), types,
-      cfg.mail && [el("label", {}, el("span", {}, "Email ", el("span.small.muted", {}, "(tavsiya etiladi)")), email), el("span.small.muted", { id: "email-hint", style: "margin-top:-10px" }, "Kirish kodi va yangi bronlar haqida xabar shu manzilga keladi.")],
+      cfg.mail && [el("label", {}, el("span", {}, "Email ", el("span.small.muted", {}, "(tavsiya etiladi)")), email), emailHint(email, UZ), el("span.small.muted", { id: "email-hint", style: "margin-top:-10px" }, "Kirish kodi va yangi bronlar haqida xabar shu manzilga keladi.")],
       err, el("button.primary.wide", { type: "submit" }, "Kabinet ochish"),
-      el("p.small.muted", {}, "Hali tayyor emasmisiz? ", el("a", { href: "/hamkor" }, "Niyat xati imzolang")));
+      el("div.signothers", {}, el("p", {}, el("span.muted", {}, "Kabinetingiz bormi? "), el("button.linkish", { type: "button", onclick: () => show("in") }, "Kirish")),
+        el("p", {}, el("span.muted", {}, "Hali tayyor emasmisiz? "), el("a", { href: "/hamkor" }, "Niyat xati imzolang")),
+        el("p", {}, el("span.muted", {}, "Turagentlikmisiz? "), el("a", { href: "/agentlik" }, "Agentlik kabineti →"))));
   }
 
   const view = el("div.auth", {}, el("section.authintro", {}, art("auth-wall", "pottery"), el("div.stack", { style: "gap:16px" }, el("h1", {}, "Mahalliy madaniyatni daromadga aylantiring"),

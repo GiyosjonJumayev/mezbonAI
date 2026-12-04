@@ -8,7 +8,8 @@ const toLatLng = ([x, y], z) => { const s = T * 2 ** z, n = Math.PI - (2 * Math.
 const metresPerPx = (lat, z) => (156543.03392 * Math.cos((lat * Math.PI) / 180)) / 2 ** z;
 
 /**
- * markers: [{ point: [lat, lng], kind: "pin" | "area", label }]. pick(point) makes a click place the single pin.
+ * markers: [{ point: [lat, lng], kind: "pin" | "area", label, href?, open?, small? }]; a pin with href is a link (open() follows it in the page).
+ * Small pins are for maps of many places: mouse and touch only, so the page must list the same links in text. pick(point) makes a click place the single pin.
  * words: { map, zoomIn, zoomOut, mapOff } in the visitor's language.
  */
 export function slippyMap({ center, zoom = 14, markers = [], pick, words, label, height = 300 }) {
@@ -42,6 +43,7 @@ export function slippyMap({ center, zoom = 14, markers = [], pick, words, label,
     pins.replaceChildren(...markers.filter((m) => m.point).map((m) => {
       const [px, py] = toPx(m.point, z), at = `translate(${Math.round(px - left)}px, ${Math.round(py - top)}px)`;
       if (m.kind === "area") { const r = Math.max(18, 1000 / metresPerPx(m.point[0], z)); return el("span.maparea", { style: `width:${r * 2}px;height:${r * 2}px;margin:${-r}px 0 0 ${-r}px;transform:${at}`, title: m.label ?? "" }); }
+      if (m.href) return el(`a.mappin.go${m.small ? ".small" : ""}`, { href: m.href, style: `transform:${at}`, title: m.label ?? "", "aria-label": m.label ?? "", ...(m.small && { tabindex: "-1", "aria-hidden": "true" }), onclick: m.open && ((e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); m.open(); }) }, el("span", { "aria-hidden": "true" }));
       return el("span.mappin", { style: `transform:${at}`, title: m.label ?? "" }, el("span", { "aria-hidden": "true" }));
     }));
   }

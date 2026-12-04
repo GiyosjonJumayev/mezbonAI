@@ -1,6 +1,6 @@
 // The traveller's side of a conversation: messages in their own language, the words as written one tap away,
 // any message in any other language, ready phrases that are exact in every language, live updates.
-import { api, el, store, subscribe, toast } from "/common.js";
+import { api, el, store, subscribe, toast, uzs } from "/common.js";
 import { icon } from "/art.js";
 import { mapLinks, slippyMap } from "/map.js";
 
@@ -40,11 +40,23 @@ function placeCard(m, words) {
   return el("div.chatplace", {}, slippyMap({ center: point, zoom: 16, markers: [{ point, kind: "pin" }], words: mw, label: m.text || words.location, height: 170 }), mapLinks(point, m.text, mw));
 }
 
+/** A ready-to-book offer from the provider. Its price is today's; the traveller books it with one tap while there is room. */
+function offerCard(m, words, lang, book) {
+  const o = m.offer, state = o.gone ? words.offerGone : o.past ? words.offerPast : !o.open ? words.offerFull : null;
+  const when = (() => { try { return new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${o.date}T00:00:00Z`)); } catch { return o.date; } })();
+  return el("div.chatoffer", {},
+    el("span.small.muted.row", { style: "gap:6px" }, icon("ticket", 16), words.offerFromHost),
+    o.title && el("b", { dir: "auto" }, o.title),
+    el("span.small", {}, `${when}, ${o.time} · ${words.peopleN.replace("{n}", o.guests)}`),
+    !o.gone && el("span", {}, el("span.small.muted", {}, `${words.priceNow}: `), el("b", {}, uzs(o.total_uzs, lang))),
+    state ? el("span.badge", {}, state) : book ? el("a.btn.primary", { href: book(o) }, words.bookThis) : null);
+}
+
 /**
  * A message list with each bubble able to show the original or any other language.
  * translate(messageId, to) asks the server. words: the reader's UI words.
  */
-export function bubbles({ messages, lang, otherRead, langNames, words, translate, speak }) {
+export function bubbles({ messages, lang, otherRead, langNames, words, translate, speak, book }) {
   const out = [];
   let last = "";
   const lastMine = [...messages].reverse().find((m) => m.mine);
@@ -71,6 +83,7 @@ export function bubbles({ messages, lang, otherRead, langNames, words, translate
     out.push(el(`div.bubble${m.mine ? ".mine" : ""}${m.kind !== "text" ? ".rich" : ""}`, {},
       m.kind === "media" && mediaGrid(m, words),
       m.kind === "location" && placeCard(m, words),
+      m.kind === "offer" && m.offer && offerCard(m, words, lang, book),
       m.kind === "location" && !m.text && el("p.chattext", {}, icon("pin", 16), " ", words.location),
       body,
       m.text && m.untranslated && !m.mine && el("p.small.muted", {}, words.noTranslation),
@@ -156,7 +169,7 @@ function placeDialog(words, onPick) {
  * A text box that grows, sends with Enter and keeps Shift+Enter for a new line; photos and videos with a preview
  * and progress before they go, and a place. uploadUrl(kind) is where the bytes go.
  */
-export function composer({ words, phrases, onSend, disabled, uploadUrl }) {
+export function composer({ words, phrases, onSend, disabled, uploadUrl, onTyping, replies = [], onOffer }) {
   const text = el("textarea", { rows: 1, maxlength: 2000, placeholder: words.writeMessage, "aria-label": words.writeMessage, dir: "auto", disabled });
   const grow = () => { text.style.height = "auto"; text.style.height = `${Math.min(160, text.scrollHeight)}px`; };
   const tray = el("ul.tray", { "aria-label": words.attach });
@@ -184,7 +197,7 @@ export function composer({ words, phrases, onSend, disabled, uploadUrl }) {
     if (busy) return;
     busy = true; btn.disabled = true;
     try {
-      if (items.length && !payload.code && !payload.place) {
+      if (items.length && !payload.code && !payload.place && !payload.offer) {
         const media = [];
         for (const x of items) {
           const step = (share, base) => (v) => { x.bar.style.inlineSize = `${Math.round((base + v * share) * 100)}%`; };
@@ -196,11 +209,14 @@ export function composer({ words, phrases, onSend, disabled, uploadUrl }) {
         for (const x of items) URL.revokeObjectURL(x.preview);
         items = []; drawTray();
       } else await onSend(payload);
-      if (!payload.code) { text.value = ""; grow(); }
+      if (!payload.code && !payload.offer) { text.value = ""; grow(); }
     } catch (e) { toast(e.message, true); } finally { busy = false; btn.disabled = false; text.focus(); }
   };
   const ready = () => text.value.trim() || items.length;
   text.addEventListener("input", grow);
+  // "Writing…" for the other side, at most every four seconds while keys are pressed.
+  let told = 0;
+  if (onTyping) text.addEventListener("input", () => { if (text.value.trim() && Date.now() - told > 4000) { told = Date.now(); onTyping().catch(() => {}); } });
   text.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (ready()) send({ text: text.value }); } });
   // Pasting or dropping a picture attaches it.
   text.addEventListener("paste", (e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); add(f); } });
@@ -208,9 +224,14 @@ export function composer({ words, phrases, onSend, disabled, uploadUrl }) {
   const btn = el("button.primary.sendbtn", { type: "submit", "aria-label": words.send, title: words.send, disabled }, icon("next", 22));
   const tools = !disabled && uploadUrl && el("div.chattools", {},
     el("button.ghost.iconbtn", { type: "button", "aria-label": words.attach, title: words.attach, onclick: () => file.click() }, icon("image", 22)),
-    el("button.ghost.iconbtn", { type: "button", "aria-label": words.shareLocation, title: words.shareLocation, onclick: () => placeDialog(words, (place, note) => send({ place, text: note })) }, icon("pin", 22)));
+    el("button.ghost.iconbtn", { type: "button", "aria-label": words.shareLocation, title: words.shareLocation, onclick: () => placeDialog(words, (place, note) => send({ place, text: note })) }, icon("pin", 22)),
+    onOffer && el("button.ghost.iconbtn", { type: "button", "aria-label": words.sendOffer, title: words.sendOffer, onclick: () => onOffer((offer) => send({ offer })) }, icon("ticket", 22)));
+  // Saved answers go into the box, to be read over and changed before sending.
+  const saved = replies.length > 0 && !disabled && el("details.savedreplies", {}, el("summary", {}, words.savedReplies),
+    el("div.chips", { role: "group", "aria-label": words.savedReplies }, replies.map((r) => el("button", { type: "button", title: r.text, onclick: (e) => { text.value = r.text; grow(); e.currentTarget.closest("details").open = false; text.focus(); } }, r.title))));
   const box = el("div.composerbox", {},
     phrases.length > 0 && el("div.chips.phrases", { role: "group", "aria-label": words.quickPhrases }, phrases.map(([code, label]) => el("button", { type: "button", disabled, onclick: () => send({ code }) }, label))),
+    saved,
     tray,
     el("form.chatform", { onsubmit: (e) => { e.preventDefault(); if (ready()) send({ text: text.value }); } }, tools, text, btn, file),
     el("p.small.muted.hint", {}, words.sendHint));
@@ -235,7 +256,11 @@ export async function chatPage(ctx, id, token) {
   if (!alive(id)) return;
   keepChat(token);
   // The page language follows the conversation unless the visitor changed it in the page.
-  const words = { photo: t("photosTitle"), video: t("video"), location: t("location"), attach: t("attach"), shareLocation: t("shareLocation"), sendLocation: t("sendLocation"), useMyLocation: t("useMyLocation"), pickOnMap: t("pickOnMap"), placeNote: t("placeNote"), removeFile: t("removeFile"), tooBig: t("tooBig"), badFile: t("badFile"), noLocation: t("noLocation"), close: t("close"), map: { map: t("mapOf"), zoomIn: t("zoomIn"), zoomOut: t("zoomOut"), mapOff: t("mapOff"), directions: t("directions") }, showOriginal: t("showOriginal"), showTranslation: t("showTranslation"), translateTo: t("translateTo"), translatedFrom: t("translatedFrom"), seen: t("seen"), noTranslation: t("noTranslation"), hidden: t("chatHidden"), writeMessage: t("writeMessage"), send: t("send"), sendHint: t("sendHint"), quickPhrases: t("quickPhrases"), listen: t("listen") };
+  const words = { photo: t("photosTitle"), video: t("video"), location: t("location"), attach: t("attach"), shareLocation: t("shareLocation"), sendLocation: t("sendLocation"), useMyLocation: t("useMyLocation"), pickOnMap: t("pickOnMap"), placeNote: t("placeNote"), removeFile: t("removeFile"), tooBig: t("tooBig"), badFile: t("badFile"), noLocation: t("noLocation"), close: t("close"), map: { map: t("mapOf"), zoomIn: t("zoomIn"), zoomOut: t("zoomOut"), mapOff: t("mapOff"), directions: t("directions") }, showOriginal: t("showOriginal"), showTranslation: t("showTranslation"), translateTo: t("translateTo"), translatedFrom: t("translatedFrom"), seen: t("seen"), noTranslation: t("noTranslation"), hidden: t("chatHidden"), writeMessage: t("writeMessage"), send: t("send"), sendHint: t("sendHint"), quickPhrases: t("quickPhrases"), listen: t("listen"),
+    offerFromHost: t("offerFromHost"), bookThis: t("bookThis"), offerFull: t("offerFull"), offerPast: t("offerPast"), offerGone: t("offerGone"), priceNow: t("priceNow"), peopleN: t("peopleN") };
+  const REPLIES = { hour: "replyHour", hours: "replyHours", day: "replyDay", days: "replyDays" };
+  const writing = el("p.small.muted.typing", { role: "status" });
+  let quiet = null;
   const log = el("div.chatlog", { role: "log", "aria-live": "polite", "aria-label": t("chats"), tabindex: "0" });
   const head = el("div.chathead");
   const foot = el("div");
@@ -243,18 +268,24 @@ export async function chatPage(ctx, id, token) {
     document.title = `${c.host.name} | SilkRoad`;
     const pic = c.host.avatar ? el("img.avatar", { src: `/photos/${c.host.avatar}`, alt: "" }) : el("span.avatar", { "aria-hidden": "true" }, [...c.host.name][0].toUpperCase());
     const pickLang = el("select", { "aria-label": t("myLanguage"), onchange: async (e) => { c = await api(`/api/chats/${encodeURIComponent(token)}/lang`, { lang: e.currentTarget.value }); draw(); } }, cfg.langs.map((g) => el("option", { value: g, selected: g === c.lang }, cfg.langNames[g])));
-    head.replaceChildren(el("div.who", {}, pic, el("div.stack", { style: "gap:2px" }, el("h1.h2", { style: "margin:0" }, link({ host: c.host.id }, "a", {}, c.host.name)), el("span.small.muted", {}, [cfg.providerTypes[c.host.type]?.[lang], c.host.languages?.length && c.host.languages.map((g) => cfg.langNames[g]).join(", ")].filter(Boolean).join(" · ")))),
+    head.replaceChildren(el("div.who", {}, pic, el("div.stack", { style: "gap:2px" }, el("h1.h2", { style: "margin:0" }, link({ host: c.host.id }, "a", {}, c.host.name)), el("span.small.muted", {}, [cfg.providerTypes[c.host.type]?.[lang], c.host.languages?.length && c.host.languages.map((g) => cfg.langNames[g]).join(", ")].filter(Boolean).join(" · ")),
+      c.host.replies && el("span.small.muted", {}, icon("clock", 14), " ", t(REPLIES[c.host.replies])))),
       el("label.langpick", {}, el("span.small.muted", {}, t("myLanguage")), pickLang));
-    log.replaceChildren(...bubbles({ messages: c.messages, lang: c.lang, otherRead: c.other_read_at, langNames: cfg.langNames, words, speak: say, translate: (m, to) => api(`/api/chats/${encodeURIComponent(token)}/translate`, { message: m, to }) }));
-    foot.replaceChildren(c.blocked ? el("div.note.warn", { role: "status" }, t("chatBlocked")) : composer({ words, uploadUrl: (kind) => `/api/chats/${encodeURIComponent(token)}/upload?kind=${kind}`, phrases: Object.keys(cfg.phrases).filter((k) => k[0] === "q").map((k) => [k, cfg.phrases[k][c.lang]]), onSend: async (p) => { c = await api(`/api/chats/${encodeURIComponent(token)}`, p); draw(); } }));
+    log.replaceChildren(...[c.booking && el("p.chatbooking", {}, icon("ticket", 16), " ", link({ b: c.booking.token }, "a", {}, `${t("chatBooking")}: ${c.booking.title ?? ""}, ${c.booking.date}, ${c.booking.time}`))].filter(Boolean),
+      ...bubbles({ messages: c.messages, lang: c.lang, otherRead: c.other_read_at, langNames: cfg.langNames, words, speak: say, translate: (m, to) => api(`/api/chats/${encodeURIComponent(token)}/translate`, { message: m, to }),
+        book: (o) => `/?l=${encodeURIComponent(o.listing_id)}&date=${o.date}&t=${encodeURIComponent(o.time)}&g=${o.guests}` }));
+    foot.replaceChildren(c.blocked ? el("div.note.warn", { role: "status" }, t("chatBlocked")) : composer({ words, uploadUrl: (kind) => `/api/chats/${encodeURIComponent(token)}/upload?kind=${kind}`, phrases: Object.keys(cfg.phrases).filter((k) => k[0] === "q").map((k) => [k, cfg.phrases[k][c.lang]]), onSend: async (p) => { c = await api(`/api/chats/${encodeURIComponent(token)}`, p); draw(); },
+      onTyping: () => api(`/api/chats/${encodeURIComponent(token)}/typing`, {}) }));
     if (scroll) requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
   };
   page(link({ my: 1 }, "a.back", {}, t("myBookings")),
-    el("section.card.chatcard", {}, head, log, foot),
+    el("section.card.chatcard", {}, head, log, writing, foot),
     el("p.small.muted", {}, t("chatEmailNote")));
   draw();
   keep(subscribe(`/api/chats/${encodeURIComponent(token)}/live`, async (ev) => {
+    if (ev.t === "typing") { writing.textContent = t("writing").replace("{name}", c.host.name); clearTimeout(quiet); quiet = setTimeout(() => { writing.textContent = ""; }, 6000); return; }
     if (ev.t !== "chat" && ev.t !== "back") return;
+    writing.textContent = "";
     // What the visitor is typing, and the files waiting to go, survive the redraw.
     const typing = foot.querySelector("textarea")?.value ?? "", focused = document.activeElement?.tagName === "TEXTAREA", waiting = foot.querySelector("ul.tray")?.children.length;
     if (waiting) return; // never throw away chosen photos: the new message shows after sending

@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 29.0
+# SilkRoad Experience OS 31.0
 
 **AI-powered Tourism Business Operating System**
 
@@ -19,6 +19,35 @@ Oddiy marketplace emas. Bu mahalliy turizm bizneslarini raqamlashtiradigan, ular
 3. **Tourism Intelligence**: talab va biznes natijalari.
    - Daromad, konversiya, eng band vaqtlar, kelmaganlar, CSV.
    - Narx taqqosi, javobsiz talab, turistlar qidirgan sanalar va tillar.
+
+## Hamma uchun kirish va ro‘yxatdan o‘tish
+
+- Sayyohlar: sarlavhadagi "Kirish" tugmasi sayyoh tilida oyna ochadi. Parol yo‘q: emailga 6 xonali kod keladi, yangi kishi uchun shu kod hisob ochadi. Ikki aniq bosqich, email xato yozilganda maslahat ("anna@gmail.com demoqchimisiz?"), Gmail, Outlook, Mail.ru yoki Yandex pochtasini ochish tugmasi, 30 soniyadan keyin qayta yuborish va xatolar maydon ostida. Kirgach, sarlavhada ism harfi va menyu: bronlarim, saqlanganlar, chiqish.
+- Mezbonlar va turfirmalar: passkey va email kod saqlanadi; email maslahati, pochtani ochish tugmasi, kirish va kabinet ochish orasidagi havolalar qo‘shildi.
+- Agentliklar: portal eshigi agentlik nimaga ega bo‘lishini tushuntiradi, kalit formatini tekshiradi, kalitni ko‘rsatish/yashirish, Caps Lock ogohlantirishi va ruxsat so‘rash havolasi bor.
+- Ma’murlar: kalitni ko‘rsatish/yashirish, Caps Lock ogohlantirishi, ilova kodi maydoni, xatolar forma ostida va saytga qaytish havolasi.
+
+## 31.0 da yangi: ko‘rish kerak bo‘lgan joylar
+
+- Menyudagi "Joylar" (`/?joy=1`) butun mamlakat bo‘ylab qariyb 300 ta joyni ko‘rsatadi: har bir viloyatda, Toshkent shahri va Toshkent viloyatida kamida 20 tadan (Sirdaryo cho‘lida haqiqatan ham 11 ta). Yodgorliklar va muzeylar, ziyoratgohlar, qadimiy shaharlar, bozorlar va hunarmandchilik, shuningdek ko‘ngilochar joylar (bog‘lar, akvaparklar, teatr, sirk) va dam olish maskanlari (tog‘ va ko‘l bo‘yidagi kurortlar, sanatoriylar, o‘tovli lagerlar). Har birining o‘zbek, ingliz va rus tillarida qo‘lda yozilgan matni, manzili va sanasi bor. Qolgan yetti tilga AI bir marta tarjima qiladi va saqlanadi. Koordinatalar Wikidata va OpenStreetMap’dan olingan.
+- Rasmlar Wikimedia Commons’dan olinadi: server har birini bir marta yuklab, diskda saqlaydi va muallifi hamda litsenziyasi bilan ko‘rsatadi. Sayyoh brauzeri begona saytga murojaat qilmaydi.
+- Har bir joyda xarita, Google Maps, Yandex va 2GIS’da yo‘nalish bor. Ro‘yxatni bitta xaritada ko‘rish mumkin; har bir belgi o‘z joyini ochadi.
+- Yetti joyda o‘z 3D modeli va audiogid, har bir joyda Google Earth’dagi 3D ko‘rinish.
+- Nomi yoki shahar bo‘yicha qidiruv, hudud va tur bo‘yicha filtr; filtrlar havolada saqlanadi.
+- Joy sahifasida shu hududdagi bron qilinadigan tajribalar va eng yaqin to‘rtta joy; taklif sahifasida 60 km ichidagi joylar.
+- Ma’muriyat panelidagi "Joylar" bo‘limi: har bir joyning muqovasi, rasmlar soni va tashriflari; rasmsiz joylar filtri; matnlarni (o‘zbek, ingliz, rus), hudud, tur va xaritadagi o‘rnini tahrirlash; yangi joy qo‘shish va joyni yashirish. Har bir joyga 12 tagacha rasm yuklanadi, istalganini muqova qilish yoki Wikimedia rasmini yashirib, almashtirish mumkin. Har bir o‘zgarish jurnalga yoziladi.
+- Har bir joyda rasmlar galereyasi; rasmi hali yo‘q joyda "Xarita" belgisi bilan joylashuv xaritasi ko‘rsatiladi.
+- Tashriflar: har bir joy sahifasini ko‘rganlar soni (kishi boshiga kuniga bir marta), jami va so‘nggi 30 kun. Ro‘yxatni "Ko‘p ko‘rilgan" bo‘yicha saralash mumkin.
+
+## 30.0 da yangi: sayyoh va biznes o‘rtasida qulayroq chat
+
+- To‘langan bron sahifasida sayyohda "Message the host", biznes kabinetidagi bron kartasida "Chatda yozish" tugmasi bor. Ikkalasi ham bron oldidagi savollar chatini ochadi: rasm, joylashuv, ovoz va tarjima bilan, mehmon e-pochta bermagan bo‘lsa ham. Bron oldidan yozgan mehmon o‘sha bitta suhbatda qoladi. Chatda qaysi bron haqida ekani ko‘rinadi.
+- Bron taklifi: biznes o‘z taklifi, sana, vaqt va kishilar sonini tanlab karta yuboradi. Sayyoh o‘sha paytdagi narxni ko‘radi va bir bosishda bron qiladi; sana va vaqt tanlangan bo‘ladi. Joy qolmasa, vaqt o‘tsa yoki taklif sotuvdan olinsa, karta buni aytadi.
+- Tayyor javoblar: ko‘p beriladigan javoblar (manzil, nima olib kelish, mashina qo‘yish) bir marta yoziladi va bir bosishda xabar oynasiga tushadi, yuborishdan oldin tekshiriladi. Sayyoh o‘z tilida o‘qiydi.
+- "Yozmoqda…": har ikki tomon ikkinchisi yozayotganini ko‘radi. Bu hech qayerda saqlanmaydi.
+- Javob tezligi: biznes kamida uchta suhbatga javob bergach, sayyoh chatida odatda qancha vaqtda javob berishi ko‘rinadi (so‘nggi 90 kun bo‘yicha).
+- Suhbatlar ro‘yxatida ism bo‘yicha qidiruv va "O‘qilmagan" filtri bor.
+- Bron chatida telefon raqami biznes tasdiqlaguncha yashiriladi, tashrif tasdiqlangach o‘tadi.
 
 ## 29.0 da yangi: investorlar uchun sahifa
 

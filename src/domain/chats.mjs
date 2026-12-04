@@ -4,7 +4,8 @@
 import { aiEnabled, translate } from "../ai/claude.mjs";
 import { SITE_IDS } from "../lib/heritage.mjs";
 import { LANGS, PHRASES } from "../lib/i18n.mjs";
-import { fail, id, lang, notFound, secret, sha256, str, today } from "../lib/util.mjs";
+import { fail, id, isDate, lang, notFound, secret, sha256, str, tashkentNow, today } from "../lib/util.mjs";
+import { unitPrice } from "./pricing.mjs";
 import { cleanEmail } from "./mail.mjs";
 import { scan } from "./trust.mjs";
 
@@ -12,7 +13,7 @@ const PUBLIC = `h.suspended_at IS NULL AND (EXISTS (SELECT 1 FROM listings l WHE
   OR EXISTS (SELECT 1 FROM ads a WHERE a.host_id=h.id AND a.stopped_at IS NULL AND NOT a.paused AND a.until > now()))`;
 const LAZY = 20; // at most this many missing translations are made while a conversation is opened
 
-export function createChats({ db, events, accounts, config }) {
+export function createChats({ db, events, accounts, config, availability }) {
   const self = config.publicUrl ? new URL(config.publicUrl).host : null;
   const newToken = async (cid) => { const t = secret(); await db.run("INSERT INTO chat_tokens (token_hash, conversation_id) VALUES (?,?)", sha256(t), cid); return t; };
   const byToken = async (token) => {
@@ -36,8 +37,37 @@ export function createChats({ db, events, accounts, config }) {
       if (t.engine === "claude") { shown = t.translated; await db.run("UPDATE chat_messages SET translations = translations || jsonb_build_object(?::text, ?::text) WHERE id=?", to, shown, m.id); }
     }
     return { id: Number(m.id), mine: m.sender === viewer, sender: m.sender, text: shown ?? m.text, original: m.text, lang: m.lang, translated: Boolean(m.text) && shown != null && m.lang !== to, untranslated: shown == null, flags: m.flags, created_at: m.created_at,
-      kind: m.kind, media: m.media.map((x) => ({ ...x, url: `/media/${x.file}`, poster: x.poster ? `/media/${x.poster}` : null })), place: m.lat == null ? null : { lat: m.lat, lng: m.lng } };
+      kind: m.kind, media: m.media.map((x) => ({ ...x, url: `/media/${x.file}`, poster: x.poster ? `/media/${x.poster}` : null })), place: m.lat == null ? null : { lat: m.lat, lng: m.lng },
+      offer: m.kind === "offer" && m.offer ? await offerNow(m.offer, to) : null };
   }
+  /** A booking offer as it stands now: the price and the free places are worked out when it is read, never stored. */
+  async function offerNow(o, to) {
+    const l = await db.one("SELECT * FROM listings WHERE id=?", o.listing_id);
+    if (!l) return { ...o, gone: true };
+    const past = `${o.date}T${o.time}` <= tashkentNow().slice(0, 16), open = l.status === "published" && !past;
+    const free = open ? await availability.free(l, o.date, o.time) : 0;
+    return { ...o, title: l.i18n[to]?.title ?? l.i18n.en.title, unit: l.unit ?? "person", photo: l.photos?.[0] ?? null, total_uzs: unitPrice(l, o.date, o.time, o.guests).unit * o.guests,
+      free, open: open && free >= o.guests, past };
+  }
+  /** Checks a booking offer from a provider: their own offer on sale, a real date and time, and a size it takes. */
+  async function cleanOffer(c, o) {
+    const l = o && typeof o.listing_id === "string" ? await db.one("SELECT * FROM listings WHERE id=? AND host_id=? AND status='published'", o.listing_id, c.host_id) : null;
+    if (!l) throw fail(400, "Taklifni tanlang", "invalid");
+    if (!isDate(o.date) || o.date < today() || !l.times.includes(o.time) || `${o.date}T${o.time}` <= tashkentNow().slice(0, 16)) throw fail(400, "Sana yoki vaqt noto‘g‘ri", "invalid");
+    const guests = Number(o.guests);
+    if (!Number.isInteger(guests) || guests < 1 || guests > l.capacity) throw fail(400, `Kishilar soni 1–${l.capacity}`, "invalid");
+    return { listing_id: l.id, date: o.date, time: o.time, guests };
+  }
+  /** How fast this provider answers a first message, as a rough band; nothing until there are three answers to judge by. */
+  async function replyBand(hostId) {
+    const r = await db.one(`WITH f AS (SELECT c.id, (SELECT MIN(created_at) FROM chat_messages WHERE conversation_id=c.id AND sender='guest') g,
+        (SELECT MIN(created_at) FROM chat_messages WHERE conversation_id=c.id AND sender='host') h FROM conversations c WHERE c.host_id=? AND c.created_at > now() - interval '90 days')
+      SELECT COUNT(*)::int n, percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM h-g)) s FROM f WHERE g IS NOT NULL AND h > g`, hostId);
+    if (r.n < 3) return null;
+    return r.s <= 3600 ? "hour" : r.s <= 4 * 3600 ? "hours" : r.s <= 86400 ? "day" : "days";
+  }
+  /** The booking a conversation belongs to, for a line above the messages. */
+  const bookingOf = (c, to) => (c.booking_id ? db.one("SELECT b.id, b.date, b.time, b.guests, b.status, b.token, l.i18n->?->>'title' title FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE b.id=?", to, c.booking_id) : null);
   async function thread(c, viewer) {
     const to = viewer === "guest" ? c.guest_lang : await hostLang(c.host_id), budget = { left: LAZY };
     const rows = await db.all("SELECT * FROM chat_messages WHERE conversation_id=? ORDER BY id DESC LIMIT 200", c.id);
@@ -55,10 +85,14 @@ export function createChats({ db, events, accounts, config }) {
     const place = p.place ?? null;
     if (place && !(Number.isFinite(place.lat) && Number.isFinite(place.lng) && Math.abs(place.lat) <= 90 && Math.abs(place.lng) <= 180)) throw fail(400, "Joylashuv noto‘g‘ri", "invalid");
     if (media.length && place) throw fail(400, "Noto‘g‘ri", "invalid");
+    // Only a provider sends booking offers, and an offer stands alone.
+    const offer = p.offer == null ? null : sender === "host" && !media.length && !place ? await cleanOffer(c, p.offer) : (() => { throw fail(400, "Noto‘g‘ri", "invalid"); })();
+    // Once a visit is confirmed the platform shares phone numbers anyway, so they may be written, as in booking messages.
+    const keep = c.booking_id && (await db.one("SELECT status FROM bookings WHERE id=?", c.booking_id))?.status === "confirmed" ? ["phone"] : [];
     const caption = p.text == null || p.text === "" ? "" : p.text;
-    const said = code ? null : caption || !(media.length || place) ? scan(str(caption, "Xabar", 2000), { self }) : { text: "", found: new Set() };
+    const said = code ? null : caption || !(media.length || place || offer) ? scan(str(caption, "Xabar", 2000), { self, keep }) : { text: "", found: new Set() };
     const text = code ? PHRASES[code][from] : said.text;
-    if (!text.trim() && !media.length && !place) throw fail(400, "Xabar kerak", "invalid");
+    if (!text.trim() && !media.length && !place && !offer) throw fail(400, "Xabar kerak", "invalid");
     const files = [];
     for (const x of media) {
       const want = x?.type === "video" ? "video" : x?.type === "image" ? "image" : null;
@@ -70,9 +104,9 @@ export function createChats({ db, events, accounts, config }) {
     }
     const translations = {};
     if (!code && text && from !== to) { const t = await translate({ text, from, to }); if (t.engine === "claude") translations[to] = t.translated; }
-    const kind = files.length ? "media" : place ? "location" : "text";
-    const m = await db.one("INSERT INTO chat_messages (conversation_id, sender, text, lang, code, translations, flags, kind, media, lat, lng) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING *", c.id, sender, text, from, code, JSON.stringify(translations), [...(said?.found ?? [])],
-      kind, JSON.stringify(files), place ? Math.round(place.lat * 1e6) / 1e6 : null, place ? Math.round(place.lng * 1e6) / 1e6 : null);
+    const kind = files.length ? "media" : place ? "location" : offer ? "offer" : "text";
+    const m = await db.one("INSERT INTO chat_messages (conversation_id, sender, text, lang, code, translations, flags, kind, media, lat, lng, offer) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *", c.id, sender, text, from, code, JSON.stringify(translations), [...(said?.found ?? [])],
+      kind, JSON.stringify(files), place ? Math.round(place.lat * 1e6) / 1e6 : null, place ? Math.round(place.lng * 1e6) / 1e6 : null, offer && JSON.stringify(offer));
     const used = files.flatMap((f) => [f.file, f.poster].filter(Boolean));
     if (used.length) await db.run("UPDATE chat_uploads SET used=true WHERE file = ANY(?::text[])", used);
     await db.run(`UPDATE conversations SET last_at=now(), ${sender === "guest" ? "guest_read_at" : "host_read_at"}=now() WHERE id=?`, c.id);
@@ -80,7 +114,7 @@ export function createChats({ db, events, accounts, config }) {
     events.emit("chat", { id: c.id, hostId: c.host_id, to: sender === "guest" ? "host" : "guest", message: Number(m.id) });
     return m;
   }
-  const summary = (c, extra = {}) => ({ id: c.id, guest_name: c.guest_name, guest_lang: c.guest_lang, listing_id: c.listing_id, site_id: c.site_id, date: c.date, guests: c.guests, blocked: Boolean(c.blocked_at), last_at: c.last_at, ...extra });
+  const summary = (c, extra = {}) => ({ id: c.id, booking_id: c.booking_id ?? null, guest_name: c.guest_name, guest_lang: c.guest_lang, listing_id: c.listing_id, site_id: c.site_id, date: c.date, guests: c.guests, blocked: Boolean(c.blocked_at), last_at: c.last_at, ...extra });
 
   const api = {
     // ---- travellers ------------------------------------------------------------------------------
@@ -113,7 +147,8 @@ export function createChats({ db, events, accounts, config }) {
       const host = await db.one("SELECT id, name, type, avatar, languages, chat_lang FROM hosts WHERE id=?", c.host_id);
       const t = await thread(c, "guest");
       await db.run("UPDATE conversations SET guest_read_at=now() WHERE id=?", c.id);
-      return { ...summary(c), host: { id: host.id, name: host.name, type: host.type, avatar: host.avatar, languages: host.languages, writes: host.chat_lang }, other_read_at: c.host_read_at, ...t };
+      return { ...summary(c), host: { id: host.id, name: host.name, type: host.type, avatar: host.avatar, languages: host.languages, writes: host.chat_lang, replies: await replyBand(host.id) }, other_read_at: c.host_read_at,
+        booking: await bookingOf(c, t.lang), ...t };
     },
     async guestSend(token, p = {}) {
       const c = await byToken(token);
@@ -192,7 +227,8 @@ export function createChats({ db, events, accounts, config }) {
       const t = await thread(c, "host");
       await db.run("UPDATE conversations SET host_read_at=now() WHERE id=?", c.id);
       const title = c.listing_id ? (await db.one("SELECT i18n->'uz'->>'title' t FROM listings WHERE id=?", c.listing_id))?.t : null;
-      return { ...summary(c), title, other_read_at: c.guest_read_at, ...t };
+      const b = await bookingOf(c, "uz");
+      return { ...summary(c), title, other_read_at: c.guest_read_at, booking: b && { ...b, token: undefined }, ...t };
     },
     async hostSend(credential, cid, p = {}) {
       const { c } = await own(credential, cid);
@@ -210,6 +246,49 @@ export function createChats({ db, events, accounts, config }) {
       const { c } = await own(credential, cid);
       await db.run("UPDATE conversations SET blocked_at = CASE WHEN ? THEN now() ELSE NULL END WHERE id=?", Boolean(blocked), c.id);
       return api.hostThread(credential, cid);
+    },
+    // ---- typing, booked guests, saved replies -------------------------------------------------------
+    /** "Writing…" for the other side's open page. Nothing is stored. */
+    async chatTyping({ token, credential, conversation }) {
+      const c = token ? await byToken(token) : (await own(credential, conversation)).c;
+      if (!c.blocked_at) events.emit("typing", { id: c.id, hostId: c.host_id, to: token ? "host" : "guest" });
+      return { ok: true };
+    },
+    /**
+     * The chat of a booking, opened by the guest (with the booking's link) or by the provider. A guest with an e-mail keeps
+     * the one conversation they already have with this provider; one without gets a conversation of the booking alone.
+     */
+    async bookingChat({ bookingToken, credential, bookingId }) {
+      const b = bookingToken ? await db.one("SELECT b.*, l.host_id FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE b.token=?", String(bookingToken ?? "")) : await db.one("SELECT b.*, l.host_id FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE b.id=?", String(bookingId ?? ""));
+      if (!b) throw notFound("Bron topilmadi");
+      if (credential) {
+        const h = await accounts.authHost(credential);
+        if (b.host_id !== h.id || (h.member?.role === "guide" && b.assigned_to !== h.member.id)) throw notFound("Bron topilmadi");
+      }
+      if (!["paid", "confirmed"].includes(b.status)) throw fail(409, "Yozishma to‘lovdan keyin ochiladi", "state");
+      let c = await db.one("SELECT * FROM conversations WHERE booking_id=? ORDER BY last_at DESC LIMIT 1", b.id);
+      if (!c && b.guest_email) c = await db.one("SELECT * FROM conversations WHERE host_id=? AND lower(guest_email)=lower(?) ORDER BY last_at DESC LIMIT 1", b.host_id, b.guest_email);
+      if (c?.blocked_at) throw fail(403, "Bu suhbat yopilgan", "blocked");
+      if (c) await db.run("UPDATE conversations SET booking_id=?, listing_id=?, date=?, guests=? WHERE id=?", b.id, b.listing_id, b.date, b.guests, c.id);
+      else c = await db.one("INSERT INTO conversations (id, host_id, guest_name, guest_email, guest_lang, listing_id, date, guests, booking_id) VALUES (?,?,?,?,?,?,?,?,?) RETURNING *",
+        id("cv_"), b.host_id, b.guest_name, b.guest_email ?? null, LANGS.includes(b.lang) ? b.lang : "en", b.listing_id, b.date, b.guests, b.id);
+      return credential ? { id: c.id } : { token: await newToken(c.id), id: c.id };
+    },
+    async hostReplies(credential) {
+      const h = await accounts.authHost(credential);
+      return db.all("SELECT id, title, text FROM host_replies WHERE host_id=? ORDER BY created_at", h.id);
+    },
+    async addReply(credential, p = {}) {
+      const h = await accounts.authHost(credential);
+      if ((await db.one("SELECT COUNT(*)::int n FROM host_replies WHERE host_id=?", h.id)).n >= 30) throw fail(409, "Ko‘pi bilan 30 ta tayyor javob", "too_many");
+      await db.run("INSERT INTO host_replies (id, host_id, title, text) VALUES (?,?,?,?)", id("rp_"), h.id, str(p.title, "Nomi", 60), str(p.text, "Matn", 1000));
+      return api.hostReplies(credential);
+    },
+    async deleteReply(credential, rid) {
+      const h = await accounts.authHost(credential);
+      const r = await db.run("DELETE FROM host_replies WHERE id=? AND host_id=?", String(rid ?? ""), h.id);
+      if (!r.changes) throw notFound("Topilmadi");
+      return api.hostReplies(credential);
     },
     unreadChats: async (hostId) => (await db.one(`SELECT COUNT(*)::int n FROM conversations c WHERE c.host_id=? AND EXISTS (SELECT 1 FROM chat_messages m WHERE m.conversation_id=c.id AND m.sender='guest' AND m.created_at > COALESCE(c.host_read_at, 'epoch'))`, hostId)).n,
     conversationById: (cid) => db.one("SELECT c.*, h.name host_name, h.email host_email, h.chat_lang host_lang FROM conversations c JOIN hosts h ON h.id=c.host_id WHERE c.id=?", cid),

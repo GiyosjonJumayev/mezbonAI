@@ -3,13 +3,15 @@ import { art, icon } from "/art.js";
 import { explore } from "/explore.js";
 import { extrasCost, unitPrice } from "/price.js";
 import { planner, tripPage } from "/trip.js";
-import { heritageList, heritageSite, listenButton, sitesIn } from "/heritage.js";
+import { heritageList, heritageSite, listenButton } from "/heritage.js";
+import { placePage, placesList, placesNear } from "/places.js";
 import { adCard, guidesPage, leadDialog, placeCard } from "/guides.js";
 import { chatList, chatPage } from "/chat.js";
 import { reviewForm, reviewsSection } from "/reviews.js";
 import { tripAssistant } from "/tripai.js";
 import { helpPage, legalPage } from "/legal.js";
 import { demoBanner, enablePush, installButton, pushSupported, themePicker } from "/pwa.js";
+import { codeSignIn } from "/signin.js";
 
 const app = document.getElementById("app");
 const query = () => new URLSearchParams(location.search);
@@ -146,7 +148,7 @@ async function detail(id, lid) {
   document.title = `${l.i18n[lang].title} | SilkRoad`;
   store.set("recent", JSON.stringify([l.id, ...store.json("recent", []).filter((x) => x !== l.id)].slice(0, 12)));
   const bookable = () => open.filter((d) => d.times.some((x) => x.free > 0)), first = (d) => d?.times.find((x) => x.free > 0);
-  let days = bookable(), day = days.find((d) => d.date === query().get("date")) ?? days[0], slot = first(day), guests = l.unit === "vehicle" ? 1 : Math.min(Math.max(1, Number(query().get("g")) || 2), slot?.free ?? 1); // a transfer starts with one car
+  let days = bookable(), day = days.find((d) => d.date === query().get("date")) ?? days[0], slot = day?.times.find((x) => x.time === query().get("t") && x.free > 0) ?? first(day), guests = l.unit === "vehicle" ? 1 : Math.min(Math.max(1, Number(query().get("g")) || 2), slot?.free ?? 1); // a transfer starts with one car
   const name = el("input", { maxlength: 80, autocomplete: "name", required: true, value: store.get("name") ?? "" });
   const contact = contactFields();
   // A transfer: how many people travel, where to pick them up, and the flight to watch.
@@ -292,7 +294,7 @@ async function detail(id, lid) {
     watch = new IntersectionObserver(([e]) => { e.isIntersecting ? bar.setAttribute("data-off", "") : bar.removeAttribute("data-off"); });
     watch.observe(form);
   }
-  sitesIn(l.region, lang).then((xs) => { if (id === renderId) sites.replaceChildren(...xs.slice(0, 3).map((x) => link({ meros: x.id }, "a.btn.ghost.mini", {}, icon("dome", 18), `${x.name}: ${t("exploreIn3d")}`))); });
+  placesNear(lang, l.area, l.region).then((xs) => { if (id === renderId && xs.length) sites.replaceChildren(el("span.small.muted", {}, `${t("nearbyPlaces")}:`), ...xs.map((x) => link({ joy: x.id }, "a.btn.ghost.mini", { title: t("nearbyPlaces") }, icon(x.tour ? "dome" : "pin", 18), x.km != null ? `${x.name} · ${t("kmAway").replace("{n}", x.km)}` : x.name))); });
   const rest = (await api("/api/listings?log=0").catch(() => [])).filter((x) => x.id !== l.id).map((x) => [x, (x.category === l.category) * 2 + (x.region === l.region)]).filter(([, s]) => s).sort((a, b) => b[1] - a[1]).slice(0, 4);
   if (id === renderId && rest.length) similar.replaceChildren(el("h2", {}, t("similar")), el("div.grid", {}, rest.map(([x]) => card(x))));
 }
@@ -573,7 +575,6 @@ function notifyCard(b) {
 
 async function bookingView(id, token) {
   let last = "";
-  const draft = el("input", { maxlength: 1000, "aria-label": t("ask"), placeholder: t("ask"), required: true });
   const load = async (force) => {
     let b = await api(`/api/bookings/${encodeURIComponent(token)}`);
     // Back from the payment page: the server asks Octo, the address bar is never trusted.
@@ -586,10 +587,9 @@ async function bookingView(id, token) {
     if (last && !force && b.can_review && document.activeElement?.closest?.("textarea, .stars")) return;
     if (last && !force && document.querySelector("dialog[open]")) return;
     last = sig;
-    const focused = document.activeElement === draft, i = b.i18n[lang];
+    const i = b.i18n[lang];
     const tone = { confirmed: ".ok", declined: ".bad", expired: ".bad", cancelled: ".bad", pending: ".warn" }[b.status] ?? "";
     const stage = { pending: 1, paid: 2, confirmed: 3 }[b.status] ?? 0;
-    const send = (body) => run(async () => { await api(`/api/bookings/${b.token}/messages`, body()); draft.value = ""; await load(true); });
     const chatOpen = ["paid", "confirmed"].includes(b.status);
     document.title = `${i.title} | SilkRoad`;
     page(el("div.row", {}, link({ my: 1 }, "a.back", {}, t("myBookings")), b.trip && link({ trip: b.trip }, "a.back", {}, t("tripMine"))), el("div.two", {},
@@ -629,12 +629,11 @@ async function bookingView(id, token) {
           b.messages.length > 0 && el("div.chat", { role: "log" }, b.messages.map((m) => { const mine = m.sender === "guest"; return el("div.msg" + (mine ? ".me" : ""), { dir: "auto" }, mine ? m.original : m.translated,
             !mine && m.engine === "untranslated" ? el("small", {}, t("untranslated")) : !mine && m.original !== m.translated && el("small", {}, m.original),
             m.flags?.length > 0 && el("small.warn", { role: "note" }, icon("shield", 14), " ", t(!mine && m.flags.includes("offsite") ? "msgWarn" : "msgHidden"))); })),
-          el("div.chips", {}, Object.keys(cfg.phrases).filter((k) => k[0] === "q").map((k) => el("button", { type: "button", onclick: send(() => ({ code: k })) }, cfg.phrases[k][b.lang]))),
-          el("form.compose", { onsubmit: (e) => { e.preventDefault(); send(() => ({ text: draft.value }))({ currentTarget: e.submitter }); } }, draft, el("button.primary", { type: "submit" }, t("send"))),
+          // The booking's conversation is the full chat: photos, the meeting point on a map, any language, live.
+          el("button.primary", { type: "button", onclick: run(async () => { const r = await api(`/api/bookings/${b.token}/chat`, {}); go({ chat: r.token }); }) }, icon("megaphone", 20), t("chatHost")),
           el("p.small.muted.row", {}, icon("shield", 16), t("safety"))),
         ["pending", "paid", "confirmed"].includes(b.status) && el("div", {}, el("button.ghost.mini.text", { type: "button", onclick: () => scamForm(b) }, icon("flag", 18), t("reportScam")))),
     ));
-    if (focused) draft.focus();
     app.querySelector(".chat")?.scrollTo(0, 1e6);
   };
   await load(true);
@@ -644,20 +643,49 @@ async function bookingView(id, token) {
 }
 
 // ---- my bookings and saved --------------------------------------------------------------------
-/** Bookings follow a guest who signed in with an e-mail code; otherwise this device remembers them. */
-function guestBox(again) {
-  const err = el("p.formerr", { role: "alert", hidden: true }), email = el("input", { type: "email", required: true, maxlength: 120, autocomplete: "email", "aria-label": t("email"), value: store.get("email") ?? "" });
-  const box = el("section.card.guestin", {}, el("div.stack", { style: "gap:4px" }, el("h2", {}, t("guestSignTitle")), el("p.muted", {}, t("guestSignText"))));
-  const form = el("form.compose", { onsubmit: run(async (e) => {
-    e.preventDefault();
-    await api("/api/guest/code", { email: email.value, lang });
-    const code = el("input.code", { required: true, inputmode: "numeric", autocomplete: "one-time-code", maxlength: 6, pattern: "[0-9]{6}", "aria-label": t("codeLabel"), oninput: () => { code.value = code.value.replace(/\D/g, "").slice(0, 6); if (code.value.length === 6) f2.requestSubmit(); } });
-    const f2 = el("form.stack", { onsubmit: async (ev) => { ev.preventDefault(); try { await api("/api/guest/in", { email: email.value, code: code.value }); store.set("guestIn", "1"); store.set("email", email.value.trim()); again(); } catch { err.hidden = false; err.textContent = t("codeBad"); code.select(); } } },
-      el("p", {}, `${t("codeSentTo")} `, el("b", {}, email.value.trim())), el("label", {}, t("codeLabel"), code), err, el("button.primary", { type: "submit" }, t("send")));
-    box.replaceChildren(box.firstChild, f2);
-    code.focus();
-  }) }, email, el("button.primary", { type: "submit" }, t("send")));
-  box.append(form);
+// ---- traveller account: sign in or sign up with an e-mail code ----------------------------------
+const signWords = () => ({ steps: t("signSteps"), stepEmail: t("stepEmail"), stepCode: t("stepCode"), email: t("email"), continue: t("continueBtn"), emailBad: t("emailBad"), tooMany: t("tooMany"), failed: t("sendFailed"),
+  didYouMean: t("didYouMean"), resendIn: t("resendIn"), resend: t("resendCode"), signIn: t("signInBtn"), codeShort: t("codeShort"), codeBad: t("codeBad"), codeSent: t("codeSentTo2"), code: t("codeLabel"), checkSpam: t("checkSpam"), otherEmail: t("otherEmail"), openMail: t("openMail") });
+/** The e-mail and code steps; the first sign-in opens the account. `after` runs once signed in. */
+const guestSignIn = (after, autofocus = false) => codeSignIn({ w: signWords(), email: store.get("email") ?? "", autofocus,
+  send: (email) => api("/api/guest/code", { email, lang }), verify: (email, code) => api("/api/guest/in", { email, code }),
+  done: (email) => { store.set("guestIn", "1"); store.set("email", email); toast(t("signedInDone")); after(); } });
+
+/** Sign-in sheet opened from the header: why sign in, the two steps, and the way for businesses and agencies. */
+function signInSheet() {
+  const d = el("dialog.signsheet", { "aria-labelledby": "signsheet-title" });
+  d.append(el("div.stack", { style: "gap:18px" },
+    el("div.signhead", {}, el("div.stack", { style: "gap:6px" }, el("h2", { id: "signsheet-title" }, t("accountTitle")), el("p.muted", {}, t("accountText"))),
+      el("button.ghost.iconbtn", { type: "button", "aria-label": t("close"), title: t("close"), onclick: () => d.close() }, "✕")),
+    el("ul.signperks", {}, [["ticket", "perkBookings"], ["heart", "perkSaved"], ["people", "perkChats"]].map(([i, k]) => el("li", {}, icon(i, 20), t(k)))),
+    guestSignIn(() => { d.close(); render(); }, true),
+    el("div.signothers", {},
+      el("p", {}, el("span.muted", {}, t("forBusiness")), " ", el("a", { href: "/mezbon" }, t("businessLink"), " →")),
+      el("p", {}, el("span.muted", {}, t("forAgency")), " ", el("a", { href: "/agentlik" }, t("agencyLink"), " →")))));
+  d.onclose = () => d.remove();
+  document.body.append(d);
+  d.showModal();
+  d.querySelector("input")?.focus();
+}
+
+/** The header button: "Sign in", or the traveller's initial with a small account menu. */
+function accountButton() {
+  if (!cfg.mail) return el("span");
+  const email = store.get("guestIn") ? store.get("email") : null;
+  if (!email) return el("button.accountbtn", { type: "button", onclick: signInSheet }, icon("user", 19), el("span.label", {}, t("accountBtn")));
+  const menu = el("div.accountmenu", { hidden: true, role: "menu", "aria-label": t("myAccount") },
+    el("p.small.muted", { dir: "ltr" }, email),
+    link({ my: 1 }, "a", { role: "menuitem" }, icon("ticket", 18), t("myBookings")),
+    link({ saved: 1 }, "a", { role: "menuitem" }, icon("heart", 18), t("saved")),
+    el("button.ghost", { type: "button", role: "menuitem", onclick: run(async () => { await api("/api/guest/out", {}); store.set("guestIn", null); toggle(false); render(); }) }, t("signOut")));
+  const btn = el("button.accountbtn.in", { type: "button", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": `${t("myAccount")}: ${email}`, title: email, onclick: () => toggle(menu.hidden) }, el("span.initial", { "aria-hidden": "true" }, email[0].toUpperCase()));
+  function toggle(open) {
+    menu.hidden = !open; btn.setAttribute("aria-expanded", String(open));
+    if (open) { menu.querySelector("a")?.focus(); setTimeout(() => document.addEventListener("click", away)); }
+    else document.removeEventListener("click", away);
+  }
+  function away(e) { if (!box.contains(e.target)) toggle(false); }
+  const box = el("div.accountwrap", { onkeydown: (e) => { if (e.key === "Escape" && !menu.hidden) { toggle(false); btn.focus(); } } }, btn, menu);
   return box;
 }
 
@@ -681,7 +709,8 @@ async function mine(id) {
     ? el("div.grid", {}, found.map((b) => el("article.tile-l", {}, link({ b: b.token }, "a", {}, el("div.art", {}, visual({ ...b, id: b.listing_id }), el("span.badge" + ({ confirmed: ".ok", pending: ".warn", declined: ".bad", expired: ".bad", cancelled: ".bad" }[b.status] ?? ""), {}, t(b.status))),
       el("div.stack", { style: "gap:4px" }, el("h2.sm", {}, b.i18n[lang].title), el("div.meta", {}, `${longDate(b.date)}, ${b.time}`), ["paid", "confirmed"].includes(b.status) && b.date >= today() && el("span.soon", {}, el("i"), inDays(b.date)), el("span.price", {}, money(b.total_uzs)))))))
     : el("div.card.empty", {}, plate("bron", "bread"), el("p", {}, t("noBookings")), link({}, "a.btn.primary", {}, t("explore"))),
-    me ? el("p.row.small", {}, icon("user", 18), `${t("signedInAs")} ${me.email}`, el("button.ghost.mini.text", { onclick: run(async () => { await api("/api/guest/out", {}); store.set("guestIn", null); render(); }) }, t("signOut"))) : cfg.mail && guestBox(() => render()));
+    me ? el("p.row.small", {}, icon("user", 18), `${t("signedInAs")} ${me.email}`, el("button.ghost.mini.text", { onclick: run(async () => { await api("/api/guest/out", {}); store.set("guestIn", null); render(); }) }, t("signOut")))
+      : cfg.mail && el("section.card.guestin", {}, el("div.stack", { style: "gap:4px" }, el("h2", {}, t("guestSignTitle")), el("p.muted", {}, t("accountText"))), guestSignIn(() => render())));
 }
 /** "Someone asked me to pay outside the platform": the administrator sees the booking and its messages. */
 function scamForm(b) {
@@ -700,11 +729,12 @@ async function saved(id) {
 
 // ---- shell ------------------------------------------------------------------------------------
 function chrome(q) {
-  const here = q.has("my") || q.has("b") || q.has("trip") || q.has("chat") ? "my" : q.has("saved") ? "saved" : q.has("plan") ? "trip" : q.has("meros") ? "heritage" : q.has("gidlar") ? "guides" : "explore";
-  const items = [["explore", "search", {}], ["heritage", "dome", { meros: 1 }], ["trip", "route", { plan: 1 }], ["saved", "heart", { saved: 1 }], ["my", "ticket", { my: 1 }]];
-  const label = { explore: "explore", heritage: "heritage", guides: "guidesNav", trip: "trip", saved: "saved", my: "myBookings" };
-  const build = (size, wide) => [...(wide ? [...items.slice(0, 2), ["guides", "people", { gidlar: 1 }], ...items.slice(2)] : items).map(([k, i, p]) => link(p, "a", { "aria-current": k === here ? "page" : null, title: t(label[k]) }, icon(i, size), t(label[k]))), el("a", { href: "/mezbon" }, icon("user", size), t("forHosts"))];
+  const here = q.has("my") || q.has("b") || q.has("trip") || q.has("chat") ? "my" : q.has("saved") ? "saved" : q.has("plan") ? "trip" : q.has("meros") || q.has("joy") ? "heritage" : q.has("gidlar") ? "guides" : "explore";
+  const items = [["explore", "search", {}], ["heritage", "pin", { joy: 1 }], ["trip", "route", { plan: 1 }], ["saved", "heart", { saved: 1 }], ["my", "ticket", { my: 1 }]];
+  const label = { explore: "explore", heritage: "places", guides: "guidesNav", trip: "trip", saved: "saved", my: "myBookings" };
+  const build = (size, wide) => [...(wide ? [...items.slice(0, 2), ["guides", "people", { gidlar: 1 }], ...items.slice(2)] : items).map(([k, i, p]) => link(p, "a", { "aria-current": k === here ? "page" : null, title: t(label[k]) }, icon(i, size), t(label[k]))), el("a", { href: "/mezbon" }, icon("home", size), t("forHosts"))];
   document.getElementById("nav").replaceChildren(...build(19, true));
+  document.getElementById("account").replaceChildren(accountButton());
   document.getElementById("bottom").replaceChildren(...build(23));
   document.getElementById("skip").textContent = t("skip");
   document.getElementById("foot").textContent = cfg.testPayments ? `${t("tagline")} ${t("testNote")}` : t("tagline");
@@ -737,6 +767,8 @@ async function render() {
     else if (q.has("plan")) planner(tripCtx(), id);
     else if (q.get("leave")) leavePage(q.get("leave"));
     else if (q.get("host")) await hostPage(id, q.get("host"));
+    else if (q.get("joy") && q.get("joy") !== "1") await placePage(tripCtx(), id, q.get("joy"));
+    else if (q.has("joy")) await placesList(tripCtx(), id);
     else if (q.get("meros") && q.get("meros") !== "1") await heritageSite(tripCtx(), id, q.get("meros"));
     else if (q.has("meros")) await heritageList(tripCtx(), id);
     else if (q.has("gidlar")) await guidesPage(tripCtx(), id);

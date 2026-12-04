@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 29.0
+# SilkRoad Experience OS 31.0
 
 **AI-powered Tourism Business Operating System.** Every Local Experience. One Digital Platform. [O‘zbekcha](docs/README.uz.md)
 
@@ -20,6 +20,41 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Six-digit e-mail codes** | Sign in on any device with a code that arrives by e-mail. It works once, for 10 minutes and 5 tries, is stored only as a hash, and the answer never reveals whether an address has an account. The e-mail link still works too. |
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
+
+## Sign-in and sign-up for everyone
+
+| | |
+|---|---|
+| **Travellers** | A "Sign in" button in the header opens a sheet in the traveller's language: no password, a 6-digit code by e-mail, and the same code opens an account for someone new, so saved offers, chats and bookings follow them before they have booked anything. Two clear steps (e-mail, code), a hint when the address looks mistyped ("Did you mean anna@gmail.com?"), a button that opens Gmail, Outlook, Mail.ru or Yandex, a 30-second resend, "use another e-mail", and errors under the field. Once signed in, the header shows the traveller's initial with My bookings, Saved and Sign out. The sheet points businesses to their cabinet and agencies to their portal. |
+| **Hosts and tour companies** | The business cabinet keeps passkeys and e-mail codes and gains the same typo hint, a mailbox button and a spam hint after the code is sent, links between signing in and opening a cabinet, and links for travellers and agencies who land there. |
+| **Agencies** | The portal's door explains what an agency gets, checks the key's format before sending it, lets the key be shown or hidden, warns about Caps Lock, says plainly when a key is wrong or too many tries were made, and shows where to ask for access. |
+| **Administrators** | The admin door has a show/hide key, a Caps Lock warning, a clear field for the authenticator code, messages under the form (wrong key, wrong code, locked for 15 minutes) and a way back to the site. |
+
+## New in 31.0: places to visit
+
+| | |
+|---|---|
+| **Nearly 300 places across the country** | "Places" in the menu (`/?joy=1`) covers what travellers come to see, do and rest at in every region: at least 20 places in each region and in Tashkent city and Tashkent Region (the Syrdarya steppe honestly has 11). Monuments and museums, pilgrimage shrines, ancient cities, bazaars and crafts, and also places for fun (parks, aquaparks, theatres, a circus) and for rest (mountain and lake resorts, spas, yurt camps). Each has a short text written by hand in Uzbek, English and Russian, its address and its dates. The other seven languages are translated by AI once, ten places at a time, and kept. Coordinates come from Wikidata and OpenStreetMap. |
+| **Photos with credit** | Photos come from Wikimedia Commons. The server fetches each one once, keeps it on disk and shows it with its author and licence, so a visitor's browser never contacts a third party. Credits are asked for fifty at a time. 231 places have a photo; the other 58, mostly smaller parks, spas and remote sites with no free photo yet, show a map of where they are until an administrator uploads one. |
+| **Map and directions** | Every place has a map with its pin and directions in Google Maps, Yandex and 2GIS. The list can be shown as one map of all places; each pin opens its place. Coordinates were checked against OpenStreetMap. |
+| **3D** | Seven places open their own 3D model with an audio tour; every place opens in Google Earth's 3D view. |
+| **Find and filter** | Search by name or city, choose a region, and filter by kind: architecture, pilgrimage and shrines, museums, ancient sites, bazaars, nature, fun and entertainment, rest and resorts, crafts, modern city. The list shows 24 places at a time with a "Show more" button. The filters stay in the link, so a filtered list can be shared. |
+| **Tied to bookings** | A place shows bookable experiences in its region, nearest first, and its four nearest places. An offer's page lists the places within 60 km. |
+| **Places desk for administrators** | A "Joylar" tab in the admin console lists every place with its cover, photo count and visitors, filters places without a photo, and edits any place: texts in Uzbek, English and Russian, region, kind and position (click the map). Administrators add new places, hide places (nothing is deleted), and upload up to 12 photos per place. Uploads are made smaller in the browser, checked to be real images and stripped of GPS data; they come first in the gallery, any of them can be made the cover, and the Wikimedia photo can be hidden to replace it. Edited texts are translated again into the other seven languages. Every change goes to the audit log. |
+| **Gallery and a picture for every place** | A place shows all its photos in a gallery that opens full screen. A place with no photo yet shows a map of where it is, labelled "Map", until an administrator uploads one. |
+| **Visitors** | Each place page counts its visitors, once per visitor a day, and shows the total and the last 30 days. The list can be sorted by "Most visited". Only the daily totals are stored. |
+
+## New in 30.0: a better chat between travellers and providers
+
+| | |
+|---|---|
+| **One chat after booking** | Once a booking is paid, the traveller's booking page has "Message the host", and the provider's booking card has "Chatda yozish". Both open the same chat as questions before booking, with photos, places, voice and translation, even when the guest booked without an e-mail. A guest who wrote before booking keeps that one conversation. The chat shows which booking it is about. |
+| **Booking offers in the chat** | A provider picks one of their offers, a date, a time and the number of people and sends it as a card. The traveller sees the price that booking costs at that moment and books it with one tap; the date and time are already chosen. A card says so when the time is full, past or no longer on sale. |
+| **Saved replies** | A provider writes their common answers once (address, what to bring, parking) and puts one into the message box with a tap, to read over before sending. The traveller reads it in their own language. |
+| **"Writing…"** | Each side sees when the other is typing. Nothing about it is stored. |
+| **Reply speed** | Once a provider has answered three or more conversations, the traveller's chat shows how fast they usually reply (within an hour, a few hours, a day or a few days), counted from the last 90 days. |
+| **Inbox filters** | The provider's inbox has a search by name and an "Unread" filter. |
+| **Phones after confirmation** | Phone numbers in a booked chat are hidden while the booking waits for the provider and pass once the visit is confirmed, when the platform shares them anyway. |
 
 ## New in 29.0: a page for investors
 

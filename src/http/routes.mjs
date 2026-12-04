@@ -26,11 +26,13 @@ function sniffImage(b) {
   return null;
 }
 
-export function createRoutes({ investors, wallet, tours, maps, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, agencies, promos, config, db, push, mail, rates, photos }) {
+export function createRoutes({ investors, wallet, tours, maps, sights, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, agencies, promos, config, db, push, mail, rates, photos }) {
   mkdirSync(photos, { recursive: true });
   const limitAi = limiter(20, 60e3), limitSignup = limiter(10, 10 * 60e3), limitLogin = limiter(20, 10 * 60e3), limitTicket = limiter(60, 60e3), limitAdmin = limiter(5, 15 * 60e3), limitReport = limiter(5, 3600e3), limitLetter = limiter(6, 3600e3), limitStage = limiter(10, 3600e3), limitPay = limiter(20, 60e3), limitMail = limiter(5, 10 * 60e3), limitAddress = limiter(3, 3600e3), limitBook = limiter(20, 10 * 60e3), limitTrip = limiter(5, 10 * 60e3);
   const limitCode = limiter(10, 3600e3), limitPromo = limiter(15, 10 * 60e3), newSearch = counter(1, 10 * 60e3), limitGuide = limiter(40, 3600e3), limitTour = limiter(10, 3600e3), limitGeo = limiter(20, 60e3), limitReveal = limiter(30, 3600e3), limitChat = limiter(30, 60e3), limitPlan = limiter(30, 3600e3), limitTranslate = limiter(60, 10 * 60e3), limitLead = limiter(240, 60e3), seenOnce = counter(1, 30 * 60e3); // one visitor repeating a search is one signal of demand
+  const limitTyping = limiter(30, 60e3); // "writing…" is sent at most every few seconds by a page
   const newView = counter(1, 30 * 60e3);
+  const placeVisit = counter(1, 24 * 3600e3); // one visitor per place per day
   const dropPhoto = (f) => (f ? unlink(path.join(photos, path.basename(f))).catch(() => {}) : null);
   const tripView = async (token) => { const { id, ...t } = await core.trip(token); return { ...t, payMethods: payments.tripMethods() }; };
   /** A code to type, and a link, to confirm a provider's address. */
@@ -116,9 +118,15 @@ export function createRoutes({ investors, wallet, tours, maps, core, payments, a
     "GET /api/chats/:id": ({ id }) => core.guestThread(id),
     "POST /api/chats/:id": ({ id, body }) => { limitChat(id); return core.guestSend(id, body); },
     "POST /api/chats/:id/lang": ({ id, body }) => core.guestLang(id, body.lang),
+    "POST /api/chats/:id/typing": ({ id }) => { limitTyping(id); return core.chatTyping({ token: id }); },
+    "POST /api/bookings/:id/chat": ({ id }) => core.bookingChat({ bookingToken: id }),
     "POST /api/chats/:id/translate": ({ id, body, ip }) => { limitTranslate(ip); return core.translateFor({ token: id }, body.message, body.to); },
     "GET /api/guest/chats": async ({ guest }) => core.guestChats((await core.guestBy(guest.token)).email),
     "GET /api/geo": ({ q, ip }) => { limitGeo(ip); return maps.search(q.get("q"), q.get("lang") ?? "uz"); },
+    "GET /api/places": ({ q }) => core.placesList(q.get("lang"), { region: q.get("region") || null, kind: q.get("kind") || null }),
+    "GET /api/places/:id": async ({ id, q }) => { const p = await core.placeDetail(id, q.get("lang")); return { ...p, credit: !p.photos.some((x) => x.commons) ? null : await Promise.race([sights.credit(id), new Promise((ok) => setTimeout(ok, 4000, null))]) }; },
+    // One visitor per place per day is counted; the address is kept in memory only for that day.
+    "POST /api/places/:id/seen": ({ id, ip }) => (placeVisit(`${ip}|${id}`) ? core.placeSeen(id) : { ok: true }),
     "GET /api/heritage": ({ q }) => core.heritageList(q.get("lang")),
     "GET /api/heritage/:id": ({ id, q }) => core.heritageSite(id, q.get("lang")),
     "POST /api/heritage/:id/ask": ({ id, body, ip }) => { limitAi(ip); limitGuide(ip); return core.heritageAsk(id, body); },
@@ -340,6 +348,11 @@ export function createRoutes({ investors, wallet, tours, maps, core, payments, a
     "POST /api/host/chats/:id": ({ key, id, body }) => core.hostSend(key, id, body),
     "POST /api/host/chats/:id/translate": ({ key, id, body, ip }) => { limitTranslate(ip); return core.translateFor({ credential: key, conversation: id }, body.message, body.to); },
     "POST /api/host/chats/:id/block": ({ key, id, body }) => core.blockChat(key, id, body.blocked),
+    "POST /api/host/chats/:id/typing": ({ key, id }) => { limitTyping(`h|${id}`); return core.chatTyping({ credential: key, conversation: id }); },
+    "POST /api/host/bookings/:id/chat": ({ key, id }) => core.bookingChat({ credential: key, bookingId: id }),
+    "GET /api/host/replies": ({ key }) => core.hostReplies(key),
+    "POST /api/host/replies": ({ key, body }) => core.addReply(key, body),
+    "POST /api/host/replies/:id/delete": ({ key, id }) => core.deleteReply(key, id),
     "POST /api/host/chat-lang": ({ key, body }) => core.setChatLang(key, body.lang),
     "GET /api/host/stats": ({ key, q }) => core.profileStats(key, Number(q.get("days")) || 30),
     "POST /api/host/photos": async ({ key, body }) => {
@@ -402,6 +415,24 @@ export function createRoutes({ investors, wallet, tours, maps, core, payments, a
     "POST /api/admin/ads/:id/stop": ({ id, body }) => core.adminStopAd(id, body.reason),
     "POST /api/admin/hosts/:id/licence": ({ id, body }) => core.adminLicence(id, body.ok),
     "GET /api/admin/heritage": ({ q }) => core.heritageStats(Number(q.get("days")) || 30),
+    // Places to visit: edit the guide, add places, upload and order photos.
+    "GET /api/admin/places": () => core.adminPlaces(),
+    "GET /api/admin/places/:id": ({ id }) => core.adminPlace(id),
+    "POST /api/admin/places": ({ body }) => core.savePlace(null, body),
+    "POST /api/admin/places/:id": ({ id, body }) => core.savePlace(id, body),
+    "POST /api/admin/places/:id/hide": ({ id, body }) => core.hidePlace(id, body.on !== false),
+    "POST /api/admin/places/:id/commons": ({ id, body }) => core.setCommonsHidden(id, body.hidden !== false),
+    "POST /api/admin/places/:id/photo": async ({ id, body }) => {
+      await core.adminPlace(id); // before anything touches the disk
+      const buf = Buffer.from(String(body.data ?? ""), "base64"), ext = sniffImage(buf);
+      if (!ext) throw fail(400, "Faqat JPG, PNG yoki WebP rasm", "media");
+      if (buf.length > 2.5e6) throw fail(400, "Rasm juda katta (2,5 MB gacha)", "media");
+      const name = randomBytes(8).toString("hex") + ext;
+      await writeFile(path.join(photos, name), clean(buf, ext)); // hidden GPS data is removed
+      try { return await core.addPlacePhoto(id, name, body.credit); } catch (e) { await dropPhoto(name); throw e; }
+    },
+    "POST /api/admin/places/:id/photo-remove": async ({ id, body }) => { const r = await core.removePlacePhoto(id, String(body.photo ?? "")); await dropPhoto(r.removed); return r.place; },
+    "POST /api/admin/places/:id/photo-cover": ({ id, body }) => core.coverPlacePhoto(id, String(body.photo ?? "")),
     "GET /api/admin/investor-links": () => investors.investorLinks(),
     "POST /api/admin/investor-links": ({ body }) => investors.createInvestorLink(body),
     "POST /api/admin/investor-links/:id/revoke": ({ id }) => investors.revokeInvestorLink(id),

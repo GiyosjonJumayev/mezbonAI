@@ -3,6 +3,7 @@
 import { PAY_NAME, act, api, ask, copy, el, som, toast } from "/common.js";
 import { icon } from "/art.js";
 import { themePicker } from "/pwa.js";
+import { secretField } from "/signin.js";
 
 const app = document.getElementById("app"), prefs = document.getElementById("prefs");
 const page = (...kids) => app.replaceChildren(el("div.wrap", {}, ...kids));
@@ -24,10 +25,31 @@ const run = (fn) => act(fn, explain);
 export async function login() {
   const { twoStep } = await api("/api/admin/door");
   prefs.replaceChildren(theme);
-  const code = el("input", { inputmode: "numeric", autocomplete: "one-time-code", maxlength: 8, required: twoStep });
-  const key = el("input", { type: "password", required: true, autocomplete: "current-password", maxlength: 200 });
-  const go = run(async () => { await api("/api/admin/login", { key: key.value, code: code.value }); key.value = ""; await hooks.boot(); });
-  page(el("form.card", { style: "max-width:460px;margin-inline:auto;width:100%", onsubmit: (e) => { e.preventDefault(); go({ currentTarget: e.submitter }); } }, el("h1", {}, "Ma’muriyat"), el("label", {}, "Ma’muriyat kaliti", key), twoStep && el("label", {}, "Ilovadagi 6 xonali kod", code), el("button.primary", { type: "submit" }, icon("key", 20), "Kirish"), el("p.small.muted", {}, "Kalit serverdagi ADMIN_KEY sozlamasida turadi.")));
+  const key = el("input", { type: "password", id: "admin-key", required: true, autocomplete: "current-password", maxlength: 200, spellcheck: "false", autocapitalize: "off" });
+  const code = el("input.code", { id: "admin-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: 6, pattern: "[0-9]{6}", required: twoStep, "aria-describedby": "admin-code-hint",
+    oninput: () => { code.value = code.value.replace(/\D/g, "").slice(0, 6); } });
+  const msg = el("p.formerr", { role: "alert", hidden: true });
+  const fail = (text) => { msg.textContent = text; msg.hidden = !text; };
+  const btn = el("button.primary.wide", { type: "submit" }, icon("key", 20), "Kirish");
+  const form = el("form.stack.card.admindoor", { noValidate: true, onsubmit: async (e) => {
+    e.preventDefault(); fail("");
+    if (!key.value) { fail("Ma’muriyat kalitini kiriting."); key.focus(); return; }
+    if (twoStep && !/^\d{6}$/.test(code.value)) { fail("Ilovadagi 6 xonali kodni kiriting."); code.focus(); return; }
+    btn.disabled = true; btn.setAttribute("aria-busy", "true");
+    try { await api("/api/admin/login", { key: key.value, code: code.value }); key.value = ""; await hooks.boot(); }
+    catch (err) {
+      fail(err.status === 429 ? "Urinishlar juda ko‘p. Xavfsizlik uchun kirish 15 daqiqaga to‘xtatildi." : err.status === 401 || err.status === 403 ? (twoStep ? "Kalit yoki kod noto‘g‘ri. Kod har 30 soniyada yangilanadi." : "Kalit noto‘g‘ri.") : explain(err));
+      (twoStep && key.value ? code : key).select();
+    } finally { btn.disabled = false; btn.removeAttribute("aria-busy"); }
+  } },
+    el("div.row", { style: "gap:12px" }, el("span.doormark", { "aria-hidden": "true" }, icon("shield", 26)), el("div.stack", { style: "gap:2px" }, el("h1", {}, "Ma’muriyat"), el("p.small.muted", {}, "Faqat platforma ma’murlari uchun. Har bir amal o‘chirib bo‘lmaydigan jurnalga yoziladi."))),
+    el("label", { for: "admin-key" }, "Ma’muriyat kaliti"), secretField(key, { show: "Kalitni ko‘rsatish", hide: "Kalitni yashirish", capsOn: "Caps Lock yoqilgan" }),
+    twoStep && [el("label", { for: "admin-code" }, "Ilovadagi kod"), code, el("p.small.muted", { id: "admin-code-hint" }, "Google Authenticator yoki shunga o‘xshash ilovadagi 6 xonali kod.")],
+    msg, btn,
+    el("p.small.muted", {}, "Kalit serverdagi ADMIN_KEY sozlamasida turadi. Sessiya 8 soatdan keyin yopiladi."),
+    el("p.small", {}, el("a", { href: "/" }, "← Saytga qaytish")));
+  page(form);
+  key.focus();
 }
 
 let q = "";

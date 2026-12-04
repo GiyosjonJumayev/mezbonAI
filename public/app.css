@@ -372,6 +372,18 @@ button.linkish { background: none; border: 0; padding: 4px 2px; min-height: 28px
 .sendbtn { width: 48px; height: 48px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; }
 [dir="rtl"] .sendbtn svg { transform: scaleX(-1); }
 .composerbox .hint { margin: 0; }
+.chatoffer { display: grid; gap: 6px; justify-items: start; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--cobalt) 30%, var(--line)); background: var(--bg); min-width: min(260px, 100%); }
+.chatoffer .btn { margin-block-start: 4px; }
+.chatbooking { margin: 0; align-self: center; display: inline-flex; gap: 6px; align-items: center; font-size: .84rem; padding: 6px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); text-align: start; }
+.typing { margin: 0; min-height: 1.9em; padding: 4px 18px 0; font-style: italic; }
+.savedreplies summary { cursor: pointer; font-size: .88rem; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center; }
+.savedreplies .chips { padding-block: 6px 2px; }
+.savedreplies .chips button { min-height: 38px; font-size: .88rem; }
+.repliesedit { border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+.repliesedit summary { cursor: pointer; font-weight: 650; min-height: 32px; display: flex; align-items: center; }
+.repliesedit[open] { display: grid; gap: 10px; }
+.deskfilter { display: grid; gap: 8px; margin-block-end: 10px; }
+.deskfilter .chips button { min-height: 38px; }
 @media (pointer: coarse) { .composerbox .hint { display: none; } }
 ul.chatlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .chatrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; width: 100%; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: inherit; text-decoration: none; text-align: start; min-height: 64px; }
@@ -680,3 +692,163 @@ dialog.wide { width: min(40rem, calc(100vw - 32px)); }
 .built .icon { color: var(--turq); }
 .card.private { border: 2px solid var(--cobalt); }
 .investors th.n { white-space: normal; }
+/* Places to visit */
+.placehead { display: grid; gap: 18px 28px; align-items: end; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .placehead { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); } }
+.placehead h1 { font-size: clamp(2rem, 1.3rem + 2.6vw, 3.1rem); line-height: 1.05; letter-spacing: -.035em; }
+.placehead .lead { max-width: 60ch; font-size: 1.06rem; }
+a.tourlink { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; color: inherit; text-decoration: none; padding: 14px 16px; border-color: color-mix(in srgb, var(--saffron) 45%, var(--line)); transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+a.tourlink:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.tourmark { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font-weight: 800; letter-spacing: -.02em; color: #fff; background: linear-gradient(135deg, var(--turq), var(--cobalt)); box-shadow: inset 0 -3px 0 rgb(0 0 0 / .15); }
+.placetools { position: sticky; top: 64px; z-index: 15; display: grid; gap: 10px; padding-block: 12px; margin-inline: -4px; padding-inline: 4px; background: color-mix(in srgb, var(--page, var(--bg)) 92%, transparent); backdrop-filter: blur(12px); }
+.placebar { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) minmax(150px, 220px) auto; align-items: center; }
+@media (max-width: 719px) { .placebar { grid-template-columns: minmax(0, 1fr) auto; } .placebar .placefind { grid-column: 1 / -1; } .placetools { position: static; } }
+.placefind { position: relative; display: block; }
+.placefind svg { position: absolute; inset-inline-start: 14px; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
+.placefind input { padding-inline-start: 42px; border-radius: 99px; width: 100%; }
+.placebar select { border-radius: 99px; }
+.segmented { display: inline-flex; padding: 3px; gap: 2px; border-radius: 99px; background: var(--soft); border: 1px solid var(--line); }
+.segmented button { min-height: 40px; padding: 4px 14px; border: 0; border-radius: 99px; background: transparent; display: inline-flex; gap: 6px; align-items: center; font-weight: 600; font-size: .92rem; color: var(--ink); }
+.segmented button[aria-pressed="true"] { background: var(--bg); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.placekinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block-end: 2px; }
+.placekinds::-webkit-scrollbar { display: none; }
+.placekinds button { white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; min-height: 40px; }
+.placecount { margin: 4px 0 12px; color: var(--muted); font-size: .92rem; font-weight: 600; }
+.grid.places { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 22px 20px; }
+.placecard > a { display: grid; height: 100%; grid-template-rows: auto 1fr; color: inherit; text-decoration: none; background: var(--card, var(--bg)); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; transition: transform .25s var(--ease), box-shadow .25s var(--ease), border-color .25s; }
+.placecard > a:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--cobalt) 35%, var(--line)); }
+.placecard > a:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 3px; }
+.placetop { position: relative; }
+.placepic { position: relative; aspect-ratio: 4 / 3; overflow: hidden; display: grid; place-items: center; color: rgb(255 255 255 / .9);
+  --a: #2563ad; --b: #173f78;
+  background: radial-gradient(circle at 20% 15%, rgb(255 255 255 / .16), transparent 45%), repeating-linear-gradient(45deg, rgb(255 255 255 / .06) 0 2px, transparent 2px 14px), linear-gradient(150deg, var(--a), var(--b)); }
+.placepic.k-religious { --a: #2ea5b3; --b: #1b5f69; } .placepic.k-museum { --a: #7c5cbf; --b: #43337a; } .placepic.k-ancient { --a: #c8a571; --b: #7d5f33; }
+.placepic.k-bazaar { --a: #d6a83e; --b: #a05f22; } .placepic.k-leisure { --a: #d9488f; --b: #8a1f57; } .placepic.k-resort { --a: #2f9fd6; --b: #1b5b86; } .placepic.k-nature { --a: #3f8f6b; --b: #23543f; } .placepic.k-craft { --a: #c0533a; --b: #7e3022; } .placepic.k-modern { --a: #55606f; --b: #1f2937; }
+.placepic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .45s var(--ease), transform .6s var(--ease); }
+.placepic.loaded img { opacity: 1; }
+.placepic.loaded .placeicon { visibility: hidden; }
+.placecard > a:hover .placepic img { transform: scale(1.04); }
+.placepic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgb(0 0 0 / .28), transparent 34%); pointer-events: none; }
+.placebadges { position: absolute; inset-block-start: 12px; inset-inline-start: 12px; display: flex; gap: 6px; flex-wrap: wrap; z-index: 1; }
+.placebadges .badge { background: rgb(255 255 255 / .92); color: #172033; display: inline-flex; gap: 5px; align-items: center; box-shadow: 0 1px 4px rgb(0 0 0 / .18); }
+.placebadges .badge.three { background: linear-gradient(135deg, #f3c55a, #d6a83e); color: #2b1d05; font-weight: 800; }
+.placebody { display: grid; gap: 6px; align-content: start; padding: 14px 16px 18px; }
+.placebody h2, .placebody h3 { font-size: 1.14rem; line-height: 1.25; letter-spacing: -.01em; }
+.placebody p { margin: 0; }
+.placebody .clamp { -webkit-line-clamp: 2; line-clamp: 2; color: color-mix(in srgb, var(--ink) 82%, var(--muted)); }
+.placemap .map { border-radius: 20px; border: 1px solid var(--line); }
+.mappin.go { pointer-events: auto; cursor: pointer; }
+.mappin.go span { transition: transform .15s var(--ease), background .15s; }
+.mappin.go:hover span, .mappin.go:focus-visible span { transform: rotate(-45deg) scale(1.25); background: var(--saffron); }
+.mappin.go:focus-visible { outline: none; }
+.placemore { display: flex; margin: 26px auto 0; min-height: 48px; padding: 10px 26px; border-radius: 99px; font-weight: 650; gap: 4px; align-items: center; }
+.placemore span { color: var(--muted); font-weight: 500; }
+.mappin.small span { left: -9px; top: -24px; width: 18px; height: 18px; border-width: 2px; }
+.mappin.go.small::before { content: ""; position: absolute; left: -14px; top: -30px; width: 28px; height: 28px; }
+.mappin.small:hover span, .mappin.small:focus-visible span { transform: rotate(-45deg) scale(1.4); }
+.placeindex { list-style: none; padding: 0; margin: 16px 0 0; columns: 3 240px; column-gap: 20px; }
+.placeindex li { break-inside: avoid; }
+.placeindex a { display: grid; gap: 1px; padding: 8px 10px; border-radius: 10px; color: inherit; text-decoration: none; }
+.placeindex a:hover { background: var(--soft); }
+.crumbs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .92rem; color: var(--muted); margin-block-end: 12px; }
+.crumbs a { display: inline-flex; gap: 4px; align-items: center; font-weight: 600; }
+.placehero { margin: 0 0 22px; }
+.placeframe { position: relative; }
+.placehero .placepic { aspect-ratio: 16 / 7; border-radius: 26px; }
+@media (max-width: 719px) { .placehero .placepic { aspect-ratio: 4 / 3; border-radius: 20px; } }
+.placehero .placepic[role="button"] { cursor: zoom-in; }
+.placehero .placepic:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 3px; }
+.placehero .placebadges { inset-block-start: auto; inset-block-end: 16px; inset-inline-start: 16px; }
+.placehero .placepic::after { background: linear-gradient(to top, rgb(0 0 0 / .32), transparent 30%); }
+.placecredit { margin: 8px 4px 0; font-size: .8rem; color: var(--muted); }
+.placecredit a { color: inherit; }
+.placegrid { display: grid; gap: 22px 32px; grid-template-columns: minmax(0, 1fr); align-items: start; margin-block-end: 26px; }
+@media (min-width: 960px) { .placegrid { grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); } .placemapcard { position: sticky; top: 84px; } }
+.placetext h1 { font-size: clamp(1.9rem, 1.3rem + 2.2vw, 2.8rem); line-height: 1.08; letter-spacing: -.03em; }
+.placeabout { margin: 0; font-size: 1.12rem; line-height: 1.68; max-width: 64ch; }
+.placeactions { flex-wrap: wrap; gap: 10px; }
+.placeactions .btn, .placeactions button { display: inline-flex; gap: 7px; align-items: center; }
+.placeaddress { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 16px; }
+@media (max-width: 479px) { .placeaddress { grid-template-columns: auto minmax(0, 1fr); } .placeaddress > button { grid-column: 1 / -1; justify-self: start; } }
+.addricon { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--info-bg); color: var(--cobalt); }
+.placemapcard { display: grid; gap: 12px; padding: 12px; }
+.placemapcard .map { border-radius: 14px; }
+.placeoffers { margin-block-end: 34px; }
+.placeoffers .btn { display: inline-flex; gap: 6px; align-items: center; }
+[dir="rtl"] .placeoffers .btn svg, [dir="rtl"] a.tourlink > svg, [dir="rtl"] .crumbs a svg { transform: scaleX(-1); }
+@media (prefers-reduced-motion: reduce) { .placecard > a, .placepic img, a.tourlink { transition: none; } .placecard > a:hover, a.tourlink:hover { transform: none; } .placecard > a:hover .placepic img { transform: none; } }
+/* Places desk (administration) */
+.placethumb { width: 56px; height: 42px; border-radius: 8px; object-fit: cover; display: grid; place-items: center; background: var(--soft); color: var(--muted); }
+.placestable td { vertical-align: middle; }
+.placestable td .badge { margin-inline-end: 4px; }
+.placeedit { display: grid; gap: 18px; border-color: color-mix(in srgb, var(--cobalt) 40%, var(--line)); }
+.placeform label { display: grid; gap: 4px; }
+.placelangs { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.placelang { display: grid; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 0; }
+.placelang legend { font-weight: 700; padding: 0 6px; }
+.placephotos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.placephoto { margin: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: grid; }
+.placephoto img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.placephoto figcaption { display: grid; gap: 6px; padding: 8px; }
+.placephoto.off img { opacity: .35; filter: grayscale(1); }
+/* A map picture for a place with no photo yet */
+.mappic { position: absolute; inset: 0; overflow: hidden; background: #e8e4dc; }
+.mappicinner { position: absolute; left: 50%; top: 50%; }
+.mappicinner img { position: absolute; width: 256px; height: 256px; max-width: none; }
+.mappic .mappin.center { position: absolute; left: 50%; top: 50%; }
+.placepic.mapped::after { background: linear-gradient(to bottom, rgb(0 0 0 / .18), transparent 30%); }
+.placepic.mapped .placeicon { display: none; }
+.mapbadge { position: absolute; inset-block-end: 10px; inset-inline-end: 10px; z-index: 1; display: inline-flex; gap: 4px; align-items: center; font-size: .76rem; font-weight: 650; padding: 3px 9px; border-radius: 99px; background: rgb(255 255 255 / .92); color: #172033; box-shadow: 0 1px 4px rgb(0 0 0 / .18); }
+.placevisits { display: inline-flex; gap: 3px; align-items: center; }
+.placevisitors { margin: 0; display: flex; gap: 6px; align-items: center; color: var(--ink); font-weight: 600; }
+.placegallery { display: flex; gap: 8px; margin-block-start: 10px; overflow-x: auto; padding-block-end: 4px; }
+.placegallery button { padding: 0; border: 2px solid transparent; border-radius: 12px; overflow: hidden; flex: none; width: 96px; height: 72px; min-height: 0; cursor: zoom-in; }
+.placegallery button:hover, .placegallery button:focus-visible { border-color: var(--cobalt); }
+.placegallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Sign-in everywhere: steps, code field, hints, secret fields, the traveller's account button and sheet */
+.signsteps { list-style: none; margin: 0 0 4px; padding: 0; display: flex; gap: 8px; align-items: center; font-size: .86rem; color: var(--muted); }
+.signsteps li { display: inline-flex; gap: 6px; align-items: center; }
+.signsteps li + li::before { content: ""; width: 26px; height: 2px; background: var(--line); border-radius: 2px; margin-inline-end: 2px; }
+.signsteps span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .8rem; border: 2px solid var(--line); background: var(--bg); }
+.signsteps li.on { color: var(--ink); font-weight: 650; }
+.signsteps li.on span { border-color: var(--cobalt); background: var(--cobalt); color: var(--on-cobalt); }
+.signsteps li.done span { border-color: var(--ok); background: var(--ok); color: #fff; }
+.codesign label { font-weight: 600; }
+.codesign input.code, .authcard input.code { font-size: 1.6rem; letter-spacing: .45em; text-align: center; font-variant-numeric: tabular-nums; padding-inline: 12px; }
+.codesign input[aria-invalid="true"] { border-color: var(--bad); }
+.emailhint { margin: -4px 0 0; }
+.emailhint:empty { display: none; }
+.secretfield { display: grid; gap: 6px; }
+.secretrow { position: relative; }
+.secretrow input { width: 100%; padding-inline-end: 52px; }
+.secretrow .eye { position: absolute; inset-inline-end: 4px; top: 50%; translate: 0 -50%; min-height: 40px; width: 44px; padding: 0; display: grid; place-items: center; }
+.secretrow .eye[aria-pressed="true"] { color: var(--cobalt); }
+.capswarn { margin: 0; color: var(--warn); display: flex; gap: 6px; align-items: center; font-weight: 600; }
+#account { display: flex; align-items: center; flex: none; }
+.accountbtn { display: inline-flex; gap: 6px; align-items: center; min-height: 40px; padding: 4px 14px 4px 10px; border-radius: 99px; font-weight: 650; font-size: .92rem; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.accountbtn:hover { border-color: var(--cobalt); }
+.accountbtn.in { padding: 3px; width: 40px; justify-content: center; }
+.accountbtn .initial { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, var(--turq), var(--cobalt)); color: #fff; font-weight: 750; }
+@media (max-width: 719px) { .accountbtn .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .accountbtn:not(.in) { padding: 0; width: 40px; justify-content: center; } }
+.accountwrap { position: relative; }
+.accountmenu { position: absolute; inset-inline-end: 0; top: calc(100% + 8px); z-index: 60; min-width: 230px; display: grid; gap: 2px; padding: 10px; border-radius: 16px; background: var(--card, var(--bg)); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.accountmenu p { margin: 2px 8px 8px; overflow: hidden; text-overflow: ellipsis; }
+.accountmenu a, .accountmenu button { display: flex; gap: 8px; align-items: center; min-height: 42px; padding: 6px 10px; border-radius: 10px; color: inherit; text-decoration: none; justify-content: flex-start; font-weight: 600; }
+.accountmenu a:hover, .accountmenu button:hover, .accountmenu a:focus-visible, .accountmenu button:focus-visible { background: var(--soft); }
+dialog.signsheet { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 0; border-radius: 24px; padding: 24px; background: var(--card, var(--bg)); color: var(--ink); box-shadow: 0 24px 60px rgb(0 0 0 / .3); }
+dialog.signsheet::backdrop { background: rgb(10 20 31 / .55); backdrop-filter: blur(3px); }
+@media (max-width: 559px) { dialog.signsheet { margin: auto 0 0; width: 100vw; max-width: 100vw; border-radius: 22px 22px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); } }
+dialog.signsheet h2 { font-size: 1.45rem; letter-spacing: -.02em; }
+.signperks { list-style: none; margin: 0; padding: 12px 14px; display: grid; gap: 8px; border-radius: 16px; background: var(--info-bg); }
+.signperks li { display: flex; gap: 10px; align-items: center; font-weight: 550; }
+.signperks svg { color: var(--cobalt); flex: none; }
+.signothers { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 14px; font-size: .92rem; }
+.signothers p { margin: 0; }
+.signothers a { font-weight: 650; }
+.iconbtn { min-height: 40px; width: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.admindoor { max-width: 460px; margin-inline: auto; width: 100%; gap: 14px; margin-block-start: clamp(12px, 6vh, 60px); }
+.admindoor h1 { font-size: 1.8rem; }
+.admindoor label { font-weight: 600; }
+.doormark { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; flex: none; color: #fff; background: linear-gradient(135deg, var(--night), var(--cobalt)); }
+.agencyauth .authcard { align-self: center; }
+.signhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
