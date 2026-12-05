@@ -21,6 +21,15 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
 
+## Administrator dashboard: who uses the platform, and the money
+
+| | |
+|---|---|
+| **Activity tab** | How many people used the platform, by day, week, month or year: visitors to the site, signed-in travellers, providers and tour companies, and agencies. Each person counts once per group and period, so weekly and monthly numbers have no repeats. A table shows today, the last 7 and the last 30 days with the share who came back today; four small charts (one per group, each on its own scale) show the trend; new travellers, providers and agencies are counted as they join. |
+| **Service use** | Paid and agency bookings, searches, offer and place views, 3D heritage views, travellers' messages and providers' replies, trip plans, AI assistant plans, reviews, group price requests and help requests, for each period, with CSV export. |
+| **Income** | The Income tab adds the average booking, the platform's share of takings (take rate) and where income comes from: each sales channel's paid bookings, takings and commission, and commission against plans and ads. The overview opens with who is active today, this week and this month. |
+| **Privacy** | A person is stored only as a keyed hash per group and day (HMAC with a secret kept in the database), never an e-mail, IP address or account id. Crawlers and link previews are not counted. Rows are deleted after 400 days. |
+
 ## Sign-in and sign-up for everyone
 
 | | |

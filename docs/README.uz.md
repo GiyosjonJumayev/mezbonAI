@@ -20,6 +20,13 @@ Oddiy marketplace emas. Bu mahalliy turizm bizneslarini raqamlashtiradigan, ular
    - Daromad, konversiya, eng band vaqtlar, kelmaganlar, CSV.
    - Narx taqqosi, javobsiz talab, turistlar qidirgan sanalar va tillar.
 
+## Ma’muriyat paneli: kim foydalanmoqda va daromad
+
+- «Faollik» bo‘limi: saytga kirganlar, kirgan sayohatchilar, mezbon va turfirmalar hamda agentliklar soni kun, hafta, oy va yil bo‘yicha. Har bir odam har bir guruh va davrda bir marta sanaladi, shuning uchun haftalik va oylik sonlarda takror yo‘q. Bugun, 7 va 30 kun jadvali, har bir guruh uchun alohida grafik va yangi foydalanuvchilar.
+- Xizmatlardan foydalanish: to‘langan va agentlik bronlari, qidiruvlar, taklif va joy ko‘rishlari, 3D obidalar, xabarlar, sayohat va AI rejalari, sharhlar, guruh so‘rovlari va yordam murojaatlari; CSV yuklash.
+- «Tushum» bo‘limida o‘rtacha bron qiymati, platforma ulushi va daromad manbalari (savdo kanallari, komissiya, tarif va reklama). «Umumiy» bo‘lim bugungi faol foydalanuvchilar bilan ochiladi.
+- Maxfiylik: odam faqat kalitlangan xesh sifatida saqlanadi; email, IP yoki hisob raqami saqlanmaydi; botlar sanalmaydi; yozuvlar 400 kundan keyin o‘chadi.
+
 ## Hamma uchun kirish va ro‘yxatdan o‘tish
 
 - Sayyohlar: sarlavhadagi "Kirish" tugmasi sayyoh tilida oyna ochadi. Parol yo‘q: emailga 6 xonali kod keladi, yangi kishi uchun shu kod hisob ochadi. Ikki aniq bosqich, email xato yozilganda maslahat ("anna@gmail.com demoqchimisiz?"), Gmail, Outlook, Mail.ru yoki Yandex pochtasini ochish tugmasi, 30 soniyadan keyin qayta yuborish va xatolar maydon ostida. Kirgach, sarlavhada ism harfi va menyu: bronlarim, saqlanganlar, chiqish.

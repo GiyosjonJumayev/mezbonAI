@@ -38,12 +38,13 @@ const NS = "http://www.w3.org/2000/svg";
 function svg(tag, attrs = {}, ...kids) {
   const n = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) n.setAttribute(k, v);
-  n.append(...kids.flat().filter((x) => x != null && x !== false));
+  n.append(...kids.flat(Infinity).filter((x) => x != null && x !== false));
   return n;
 }
 /** Up to five round steps from 0 to a little above the largest value. */
 function ticks(max) {
   if (max <= 0) return [0, 1];
+  if (max <= 5) return Array.from({ length: Math.ceil(max) + 1 }, (_, i) => i); // small counts step by one, never by halves
   const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
   return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step);
 }
@@ -148,7 +149,7 @@ function csv(name, head, rows) {
 }
 
 // ---- state -----------------------------------------------------------------------------------------------
-const TABS = [["overview", "Umumiy", "chart"], ["stats", "Statistika", "search"], ["revenue", "Tushum", "wallet"], ["hosts", "Mezbonlar", "shield"], ["categories", "Yo‘nalishlar", "route"], ["profiles", "Profillar", "people"], ["ads", "Reklama", "megaphone"], ["places", "Joylar", "pin"], ["heritage", "Meros", "dome"], ["support", "Yordam", "bell"], ["ops", "Amallar", "flag"]];
+const TABS = [["overview", "Umumiy", "chart"], ["activity", "Faollik", "people"], ["stats", "Statistika", "search"], ["revenue", "Tushum", "wallet"], ["hosts", "Mezbonlar", "shield"], ["categories", "Yo‘nalishlar", "route"], ["profiles", "Profillar", "people"], ["ads", "Reklama", "megaphone"], ["places", "Joylar", "pin"], ["heritage", "Meros", "dome"], ["support", "Yordam", "bell"], ["ops", "Amallar", "flag"]];
 const state = { tab: (location.hash.slice(1) in Object.fromEntries(TABS)) ? location.hash.slice(1) : read("tab", "overview"), period: read("period", "day"), category: "", region: "", sample: read("sample", "") === "1", queue: "waiting" };
 let cfg, body, liveBox, stamp, badges = {};
 const q = () => new URLSearchParams({ period: state.period, ...(state.category && { category: state.category }), ...(state.region && { region: state.region }), ...(state.sample && { sample: "1" }) });
@@ -165,10 +166,12 @@ const loading = () => el("div.kpis", { "aria-busy": "true" }, Array.from({ lengt
 
 // ---- tabs ------------------------------------------------------------------------------------------------
 async function overview(box) {
-  const d = await api(`/api/admin/stats?${q()}`), s = d.series, [now, word] = CURRENT[d.period], col = (k) => s.map((r) => r[k]);
+  const [d, act] = await Promise.all([api(`/api/admin/stats?${q()}`), api(`/api/admin/activity?period=day${state.sample ? "&sample=1" : ""}`).catch(() => null)]), s = d.series, [now, word] = CURRENT[d.period], col = (k) => s.map((r) => r[k]);
   const t = d.total;
   box.replaceChildren(
     state.sample ? el("div.note.warn", { role: "status" }, "Namuna mezbonlar va sinov to‘lovlari ham sanalmoqda. Haqiqiy natija uchun belgini olib tashlang.") : null,
+    act && panel("Hozir faol foydalanuvchilar", "Bugun, 7 va 30 kun ichida kirganlar. To‘liq ma’lumot «Faollik» bo‘limida.", el("div.nowstrip", {}, AUD.map(([k, , name]) =>
+      el("div.nowcell", {}, el("span.small.muted", {}, name), el("b", {}, whole(act.now[k].today)), el("span.small", {}, `7 kun: ${whole(act.now[k].week)} · 30 kun: ${whole(act.now[k].month)}`))))),
     el("div.kpis", {},
       kpi(`${now}: tashrif buyurgan turistlar`, whole(d.now.visitors), col("visitors"), change(d.now.visitors, d.before.visitors, word)),
       kpi(`${now}: xizmatdan foydalandi (bron)`, whole(d.now.bookings), col("bookings"), change(d.now.bookings, d.before.bookings, word)),
@@ -223,6 +226,44 @@ async function statistics(box) {
       panel("Turistlar tili", "Qaysi tilda bron qilishdi", hbars(d.langs.map((r) => ({ name: cfg.langNames[r.key] ?? r.key, value: r.tourists, note: `· ${whole(r.asked)} murojaat` }))))));
 }
 
+// ---- activity: who used the platform and what for ----------------------------------------------------
+const AUD = [["visitor", "visitors", "Saytga kirganlar", "Sayt sahifasini ochgan odamlar (qurilma bo‘yicha)"], ["guest", "guests", "Kirgan sayohatchilar", "Hisobiga kirgan turistlar"],
+  ["host", "hosts", "Mezbon va turfirmalar", "Kabinetga kirgan bizneslar"], ["agency", "agencies", "Agentliklar", "Portalga kirgan turagentliklar"]];
+const USAGE = [["bookings", "To‘langan bronlar"], ["agency_bookings", "Agentlik orqali bronlar"], ["searches", "Qidiruvlar"], ["offer_views", "Taklif sahifasi ko‘rishlari"], ["place_visits", "Joylar sahifasi tashriflari"],
+  ["heritage_views", "3D obidalar ko‘rildi"], ["guest_messages", "Sayohatchilar xabarlari"], ["host_messages", "Mezbonlar javoblari"], ["trips", "Sayohat rejalari"], ["ai_plans", "AI yordamchi rejalari"],
+  ["reviews", "Sharhlar"], ["group_requests", "Guruh narx so‘rovlari"], ["support", "Yordam murojaatlari"]];
+const NEW = [["new_guests", "Yangi sayohatchilar"], ["new_hosts", "Yangi mezbon va turfirmalar"], ["new_agencies", "Yangi agentliklar"]];
+
+/** Today, 7 days and 30 days for each group, as a small table that reads in one glance. */
+const nowTable = (a) => el("div.scroll", { tabindex: 0, role: "region", "aria-label": "Faol foydalanuvchilar" }, el("table.nowtable", {},
+  el("thead", {}, el("tr", {}, ["Guruh", "Bugun", "7 kun", "30 kun", "Bugun / 30 kun"].map((h, i) => el("th" + (i ? ".n" : ""), { scope: "col" }, h)))),
+  el("tbody", {}, AUD.map(([k, , name, note]) => el("tr", {}, el("th", { scope: "row" }, el("b", {}, name), el("div.small.muted", {}, note)),
+    el("td.n", {}, whole(a.now[k].today)), el("td.n", {}, whole(a.now[k].week)), el("td.n", {}, whole(a.now[k].month)), el("td.n", {}, pct(a.now[k].month ? a.now[k].today / a.now[k].month : null)))))));
+
+async function activityTab(box) {
+  const a = await api(`/api/admin/activity?period=${state.period}${state.sample ? "&sample=1" : ""}`), s = a.series, col = (k) => s.map((r) => r[k]), t = a.total;
+  const [now, word] = CURRENT[a.period], cur = s.at(-1) ?? {}, prev = s.at(-2) ?? {};
+  const usageHead = ["Davr", ...USAGE.map(([, n]) => n)], usageRows = s.map((r) => [label(r.d, a.unit, true), ...USAGE.map(([k]) => r[k])]);
+  const peopleHead = ["Davr", ...AUD.map(([, , n]) => n), ...NEW.map(([, n]) => n)], peopleRows = s.map((r) => [label(r.d, a.unit, true), ...AUD.map(([, k]) => r[k]), ...NEW.map(([k]) => r[k])]);
+  box.replaceChildren(
+    el("p.small.muted", {}, "Har bir odam har bir guruhda kuniga bir marta sanaladi. Haftalik va oylik sonlar takrorlarsiz: bir kishi bir necha kun kirsa ham, bir marta. Email, IP yoki hisob raqami saqlanmaydi, faqat kalitlangan xesh; yozuvlar 400 kundan keyin o‘chadi."),
+    el("div.kpis", {}, AUD.map(([k, key, name]) => kpi(`${now}: ${name.toLowerCase()}`, whole(cur[key]), col(key), change(cur[key], prev[key], word)))),
+    panel("Hozir faol", "Bugun, so‘nggi 7 va 30 kun. Bugun / 30 kun ulushi — odamlar qanchalik tez-tez qaytishini ko‘rsatadi.", nowTable(a)),
+    el("div.grid2", {},
+      panel(`Yangi foydalanuvchilar, ${SPAN[a.period]}`, "Birinchi marta kirgan sayohatchilar, kabinet ochgan bizneslar va ulangan agentliklar",
+        hbars(NEW.map(([k, n]) => ({ name: n, value: t[k] ?? 0 }))),
+        barChart({ labels: col("d"), values: s.map((r) => r.new_guests + r.new_hosts + r.new_agencies), name: "Yangi foydalanuvchilar", unit: a.unit })),
+      panel("Qaytib keluvchilar", "30 kun ichida kirganlarning qanchasi bugun ham kirdi", hbars(AUD.map(([k, , name]) => ({ name, value: Math.round(100 * (a.now[k].month ? a.now[k].today / a.now[k].month : 0)), note: "%" }))))),
+    el("div.multiples", {}, AUD.map(([k, key, name]) => panel(name, `${SPAN[a.period]}, har bir davrda takrorsiz`, lineChart({ labels: col("d"), unit: a.unit, series: [{ name, values: col(key) }] })))),
+    panel("Foydalanuvchilar jadvali", SPAN[a.period], el("div.row", {}, el("button.mini", { type: "button", onclick: () => csv("faollik", peopleHead, peopleRows) }, "CSV yuklash")), tableView(peopleHead, peopleRows.map(([d, ...v]) => [d, ...v.map(whole)]))),
+    el("div.grid2", {},
+      panel(`Xizmatlardan foydalanish, ${SPAN[a.period]}`, "Qaysi xizmat qancha ishlatildi", hbars(USAGE.map(([k, n]) => ({ name: n, value: t[k] ?? 0 })).sort((x, y) => y.value - x.value))),
+      panel("Qidiruv va bronlar", SPAN[a.period], el("div.legend", {}, el("span", {}, el("i.key"), "Qidiruvlar"), el("span", {}, el("i.key.s2"), "Taklif ko‘rishlari")),
+        lineChart({ labels: col("d"), unit: a.unit, series: [{ name: "Qidiruv", values: col("searches") }, { name: "Ko‘rish", values: col("offer_views") }] }),
+        barChart({ labels: col("d"), values: col("bookings"), name: "To‘langan bronlar", unit: a.unit }))),
+    panel("Xizmatlar jadvali", SPAN[a.period], el("div.row", {}, el("button.mini", { type: "button", onclick: () => csv("xizmatlar", usageHead, usageRows) }, "CSV yuklash")), tableView(usageHead, usageRows.map(([d, ...v]) => [d, ...v.map(whole)]))));
+}
+
 async function revenue(box) {
   const r = await api(`/api/admin/revenue?${q()}`), s = r.series, t = r.total, col = (k) => s.map((x) => x[k]), [now, word] = CURRENT[state.period], cur = s.at(-1) ?? {}, prev = s.at(-2) ?? {};
   const head = ["Davr", "Qabul qilingan", "Komissiya", "Tarif va reklama", "Platforma daromadi", "Qaytarilgan", "Mezbonlarga o‘tkazilgan"];
@@ -232,7 +273,13 @@ async function revenue(box) {
       kpi(`${now}: qabul qilingan pul`, short(cur.received) + " so‘m", col("received"), change(cur.received, prev.received, word)),
       kpi(`${now}: platforma daromadi`, short(cur.income) + " so‘m", col("income"), change(cur.income, prev.income, word)),
       kpi(`Jami qabul qilingan, ${SPAN[state.period]}`, som(t.received)),
-      kpi("Komissiya", som(t.commission)), kpi("Tarif va reklama", som(t.services)), kpi("Qaytarilgan", som(t.refunded)), kpi("Mezbonlarga o‘tkazilgan", som(t.paid_out))),
+      kpi("Komissiya", som(t.commission)), kpi("Tarif va reklama", som(t.services)), kpi("Qaytarilgan", som(t.refunded)), kpi("Mezbonlarga o‘tkazilgan", som(t.paid_out)),
+      kpi("O‘rtacha bron qiymati", r.average == null ? "—" : som(r.average)), kpi("Platforma ulushi (take rate)", pct(r.takeRate), null, "komissiya / aylanma")),
+    panel("Daromad manbalari", `${SPAN[state.period]}: har bir savdo kanalining to‘langan bronlari, aylanmasi va platformaga qolgani`,
+      el("h3.subhead", {}, "Savdo kanallari bo‘yicha (platformaga qolgani)"),
+      hbars(r.channels.map((c) => ({ name: CHANNEL[c.key] ?? c.key, value: c.platform, note: `· ${whole(c.bookings)} bron · aylanma ${short(c.gross)} so‘m` })), short),
+      el("h3.subhead", {}, "Daromad turi bo‘yicha"),
+      hbars([{ name: "Brondan komissiya", value: t.commission }, { name: "Tarif va reklama", value: t.services }], short)),
     panel("Pul oqimi", `${SPAN[state.period]}: mehmonlar to‘lagan pul va platformaning ulushi`, el("div.legend", {}, el("span", {}, el("i.key"), "Qabul qilingan"), el("span", {}, el("i.key.s2"), "Platforma daromadi")),
       lineChart({ labels: col("d"), unit: r.unit, fmt: short, tipFmt: som, series: [{ name: "Qabul qilingan", values: col("received") }, { name: "Platforma", values: col("income") }] }),
       el("div.row", {}, el("button.mini", { type: "button", onclick: () => csv("tushum", head, rows) }, "CSV yuklash"), el("button.mini", { type: "button", onclick: () => print() }, "Chop etish / PDF")),
@@ -328,19 +375,19 @@ async function categoriesTab(box) {
 }
 
 // ---- shell -------------------------------------------------------------------------------------------------
-const DRAW = { overview, stats: statistics, revenue, hosts: hostsTab, categories: categoriesTab, profiles: (box) => panelled(box, "Profillar: ko‘rish, bog‘lanish va bronlar", profileNumbers), ads: (box) => panelled(box, "Reklamalar va litsenziyalar", adList), places: (box) => panelled(box, "Joylar: rasmlar, matnlar va tashriflar", (inner) => placesDesk(inner, cfg)), heritage: (box) => panelled(box, "Meros: 3D, AR va AI gid", heritageNumbers), support: (box) => panelled(box, "Yordam markaziga murojaatlar", supportList), ops: operations };
+const DRAW = { overview, activity: activityTab, stats: statistics, revenue, hosts: hostsTab, categories: categoriesTab, profiles: (box) => panelled(box, "Profillar: ko‘rish, bog‘lanish va bronlar", profileNumbers), ads: (box) => panelled(box, "Reklamalar va litsenziyalar", adList), places: (box) => panelled(box, "Joylar: rasmlar, matnlar va tashriflar", (inner) => placesDesk(inner, cfg)), heritage: (box) => panelled(box, "Meros: 3D, AR va AI gid", heritageNumbers), support: (box) => panelled(box, "Yordam markaziga murojaatlar", supportList), ops: operations };
 /** A section of the admin page drawn by one of the admin.js parts. */
 async function panelled(box, title, fill) { const inner = el("div"); await fill(inner); box.replaceChildren(el("section.card", {}, el("h2", {}, title), inner)); }
 let busy = null;
 async function draw() {
   const tab = state.tab, box = el("div.stack", { style: "gap:22px" }, loading());
-  body.replaceChildren(...[["overview", "stats", "revenue"].includes(tab) ? filters({ dims: tab !== "revenue" }) : el("div.row.between", {}, el("span"), liveBox), (state.category || state.region) && ["overview", "stats"].includes(tab) ? el("div.note.row.between", { role: "status" }, `Saralangan: ${[state.category && catName(state.category), state.region && regName(state.region)].filter(Boolean).join(", ")}`, el("button.mini", { type: "button", onclick: () => { state.category = state.region = ""; draw(); } }, "Saralashni olib tashlash")) : null, box].filter(Boolean));
+  body.replaceChildren(...[["overview", "activity", "stats", "revenue"].includes(tab) ? filters({ dims: !["revenue", "activity"].includes(tab) }) : el("div.row.between", {}, el("span"), liveBox), (state.category || state.region) && ["overview", "stats"].includes(tab) ? el("div.note.row.between", { role: "status" }, `Saralangan: ${[state.category && catName(state.category), state.region && regName(state.region)].filter(Boolean).join(", ")}`, el("button.mini", { type: "button", onclick: () => { state.category = state.region = ""; draw(); } }, "Saralashni olib tashlash")) : null, box].filter(Boolean));
   try { await DRAW[tab](box); stamp.textContent = `Yangilandi ${new Date().toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`; }
   catch (e) { if (e.status === 401) return login(); box.replaceChildren(el("div.note.bad", { role: "alert" }, e.message), el("button", { type: "button", onclick: draw }, "Qayta urinish")); }
 }
 /** Quietly redraws the numbers when something changed, at most every few seconds, never under the administrator's hands. */
 function soon() {
-  if (busy || !["overview", "stats", "revenue", "hosts"].includes(state.tab)) return;
+  if (busy || !["overview", "activity", "stats", "revenue", "hosts"].includes(state.tab)) return;
   busy = setTimeout(async () => { busy = null; if (document.querySelector("dialog[open]") || document.activeElement?.matches?.("input, textarea, select")) return; const y = scrollY; await draw(); scrollTo({ top: y }); }, 3000);
 }
 

@@ -12,15 +12,19 @@ import { createStatic } from "./static.mjs";
 import { createTours } from "./tours.mjs";
 import { createMaps } from "./maps.mjs";
 import { createSights } from "./sights.mjs";
+import { createActivity } from "./activity.mjs";
 import { LIMITS, createMedia } from "./media.mjs";
 import { allowed } from "../domain/team.mjs";
 
 const device = (ua = "") => [/Edg/.test(ua) ? "Edge" : /Firefox/.test(ua) ? "Firefox" : /Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Brauzer", /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : ""].filter(Boolean).join(", ");
 
+/** Public pages whose opening counts a visitor (the traveller app, the investor and impact pages). */
+const PUBLIC_PAGES = new Set(["/", "/impact", "/investorlar", "/investors"]);
+
 export function createHttp(app) {
   const { core, payments, config, live } = app;
   const photos = path.join(config.dataDir, "photos");
-  const tours = createTours(), maps = createMaps({ config, fetchFn: app.fetchFn }), sights = createSights({ config, fetchFn: app.fetchFn }), media = createMedia(config);
+  const tours = createTours(), maps = createMaps({ config, fetchFn: app.fetchFn }), sights = createSights({ config, fetchFn: app.fetchFn }), activity = createActivity({ db: app.db }), media = createMedia(config);
   const octo = createOctoApi(app), routes = createRoutes({ ...app, photos, tours, maps, sights }), seo = createSeo(app), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
   const streams = new Map(); // host id → Set of open event streams
   const limitWrite = limiter(90, 60e3), limitTiles = limiter(900, 60e3), limitUpload = limiter(60, 3600e3), limitPayCallback = limiter(1200, 60e3), limitRead = limiter(600, 60e3);
@@ -53,6 +57,9 @@ export function createHttp(app) {
       }
 
       const jar = cookies(req), key = req.headers["x-host-key"] ?? jar[SESSION];
+      // Daily users for the dashboard: a public page opened, or a request from someone signed in.
+      const publicPage = req.method === "GET" && PUBLIC_PAGES.has(pathname);
+      if (publicPage || (pathname.startsWith("/api/") && (jar[SESSION] || jar[GUEST] || jar[AGENCY]))) activity.track({ page: publicPage, ip, ua: String(req.headers["user-agent"] ?? ""), host: jar[SESSION], guest: jar[GUEST], agency: jar[AGENCY] });
       if (req.method === "POST") checkOrigin(req, config, Boolean(jar[SESSION] || jar[ADMIN] || jar[GUEST] || jar[AGENCY]));
       const setCookie = (c) => res.setHeader("Set-Cookie", [...[res.getHeader("Set-Cookie") ?? []].flat(), c]);
       const session = { token: jar[SESSION], set: (v, age) => setCookie(cookie(SESSION, v, age, config.https)) };

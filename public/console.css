@@ -129,3 +129,12 @@
 @keyframes shimmer { to { background-position: -200% 0; } }
 @media (forced-colors: active) { .chart .line, .chart .bar, .hbars .track i, .kpi svg polyline { forced-color-adjust: none; } .switch button[aria-checked="true"] { background: Highlight; } }
 @media print { .filters, [role="tablist"], .bulk, .live { display: none !important; } .panel, .kpi { break-inside: avoid; } }
+/* Activity: four audiences as small charts, the "active now" table and strip */
+.multiples { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.nowtable th[scope="row"] { text-align: start; font-weight: 400; }
+.nowtable td.n { font-variant-numeric: tabular-nums; font-size: 1.05rem; font-weight: 650; }
+.nowstrip { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.nowcell { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--soft); }
+.nowcell b { font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.subhead { font-size: .9rem; font-weight: 700; margin: 14px 0 6px; color: var(--muted); text-transform: none; }
+.filters input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; flex: none; margin: 0; accent-color: var(--cobalt); }

@@ -440,6 +440,7 @@ export function createRoutes({ investors, wallet, tours, maps, sights, core, pay
     "GET /api/admin/hosts": ({ q }) => admin.hosts(q.get("q") ?? ""),
     // The dashboard: numbers by period, activity, region and provider; money; the verification queue; activities.
     "GET /api/admin/stats": ({ q }) => stats.dashboard({ period: q.get("period") ?? "day", category: q.get("category") || null, region: q.get("region") || null, host: q.get("host") || null, sample: q.get("sample") === "1" }),
+    "GET /api/admin/activity": ({ q }) => stats.activity({ period: q.get("period") ?? "day", sample: q.get("sample") === "1" }),
     "GET /api/admin/revenue": ({ q }) => stats.revenue({ period: q.get("period") ?? "month", sample: q.get("sample") === "1" }),
     "GET /api/admin/verify": ({ q }) => desk.verifyQueue(q.get("state") ?? "waiting"),
     "POST /api/admin/verify": ({ body }) => desk.verifyMany(body.ids, body.on !== false),
