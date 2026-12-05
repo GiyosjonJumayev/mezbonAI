@@ -2,7 +2,7 @@
 import { GEO, api, el, plate, store, subscribe } from "/common.js";
 import { art, icon } from "/art.js";
 
-const KEYS = ["theme", "q", "region", "category", "date", "guests", "max"];
+const KEYS = ["theme", "q", "region", "category", "date", "guests", "max", "suits"];
 const PRICES = [100_000, 150_000, 200_000, 300_000, 500_000];
 const WHOLE = 200; // up to this many offers the page filters by itself
 const WALL = ["pottery", "ikat", "carpet", "cooking", "tour", "embroidery", "wood", "bread", "village", "metal", "ikat", "pottery"];
@@ -22,6 +22,8 @@ export async function explore(ctx, id) {
   if (!(f.region in cfg.regions)) f.region = "";
   if (!(f.category in cfg.categories)) f.category = "";
   if (!Object.hasOwn(cfg.themes, f.theme)) f.theme = "";
+  f.suits = f.suits.split(",").filter((x) => cfg.suits.includes(x)).join(",");
+  const needs = () => (f.suits ? f.suits.split(",") : []);
   const inTheme = (th, l) => Boolean(th) && (!th.categories || th.categories.includes(l.category)) && (!th.regions || th.regions.includes(l.region)) && (!th.maxMinutes || l.duration_min <= th.maxMinutes);
   let list = [], base = [], whole = true, turn = 0, small = KEYS.some((k) => f[k]), order = "", sort = store.get("sort") in SORTS ? store.get("sort") : "sortSoon";
   let nodes = new Map(); // listing id → its card in the grid
@@ -34,7 +36,7 @@ export async function explore(ctx, id) {
     if (!texts.has(l.id)) texts.set(l.id, fold([...Object.values(l.i18n).map((x) => x.title), l.host, l.place ?? "", ...Object.values(cfg.regionNames[l.region]), ...Object.values(cfg.categories[l.category])].join(" ")));
     return texts.get(l.id);
   };
-  const match = (l, skip) => (!f.theme || inTheme(cfg.themes[f.theme], l)) && (skip === "region" || !f.region || l.region === f.region) && (skip === "category" || !f.category || l.category === f.category) && (!f.max || cost(l) <= Number(f.max))
+  const match = (l, skip) => (!f.theme || inTheme(cfg.themes[f.theme], l)) && (skip === "region" || !f.region || l.region === f.region) && (skip === "category" || !f.category || l.category === f.category) && (!f.max || cost(l) <= Number(f.max)) && needs().every((x) => l.suits?.includes(x))
     && fold(f.q).split(/\s+/).every((w) => text(l).includes(w));
 
   // ---- controls -----------------------------------------------------------------------------
@@ -50,6 +52,8 @@ export async function explore(ctx, id) {
   const saturday = () => { for (let n = 0; n < 7; n++) { const d = addDays(today(), n), w = new Date(`${d}T00:00:00Z`).getUTCDay(); if (w === 6 || w === 0) return d; } };
   const quick = el("div.chips", { role: "group", "aria-label": t("date") }, [[today(), dayName(today())], [addDays(today(), 1), dayName(addDays(today(), 1))], [saturday(), t("weekend")]].filter(([d], i, all) => all.findIndex((x) => x[0] === d) === i)
     .map(([d, name]) => el("button", { type: "button", dataset: { d }, onclick: () => set("date", f.date === d ? "" : d) }, name)));
+  // Food rules, access, children, a woman host: each can be switched on and off, and all must hold.
+  const suits = el("div.chips", { role: "group", "aria-label": t("suitsTitle") }, cfg.suits.map((x) => el("button", { type: "button", dataset: { s: x }, onclick: () => { const on = new Set(needs()); on.has(x) ? on.delete(x) : on.add(x); set("suits", cfg.suits.filter((y) => on.has(y)).join(",")); } }, t(`s_${x}`))));
   const price = el("select", { name: "max", "aria-label": t("priceTo"), onchange: () => set("max", price.value) }, el("option", { value: "" }, t("anyPrice")), PRICES.map((n) => el("option", { value: n }, `≤ ${money(n)}`)));
   const rail = el("div.rail", { role: "group", "aria-label": t("activity") }, Object.keys(cfg.categories).map((c) => el("button", { type: "button", dataset: { c }, onclick: () => set("category", f.category === c ? "" : c) }, icon(c, 28), el("span", {}, cfg.categories[c][lang]), el("small"))));
   const sorter = el("select", { "aria-label": t("sort"), onchange: () => { sort = sorter.value; store.set("sort", sort); paint(); } }, Object.keys(SORTS).map((s) => el("option", { value: s, selected: s === sort }, t(s))));
@@ -67,12 +71,13 @@ export async function explore(ctx, id) {
     const r = hero.getBoundingClientRect();
     wall.style.setProperty("--mx", ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
     wall.style.setProperty("--my", ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
-  } }, wall, el("div.wrap", {}, el("div.say", {}, el("h1", {}, t("headline")), el("p", {}, t("heart"), " ", t("sub")), hotel && el("p.small", {}, `${t("via")} ${hotel.name}`)), form, el("div.quick", {}, quick, price, link({ yordam: 1 }, "a.btn.onhero.primary", {}, icon("spark", 20), t("planWith")), link({ plan: 1 }, "a.btn.onhero", {}, icon("route", 20), t("trip")))));
+  } }, wall, el("div.wrap", {}, el("div.say", {}, el("h1", {}, t("headline")), el("p", {}, t("heart"), " ", t("sub")), hotel && el("p.small", {}, `${t("via")} ${hotel.name}`)), form, el("div.quick", {}, quick, suits, price, link({ yordam: 1 }, "a.btn.onhero.primary", {}, icon("spark", 20), t("planWith")), link({ plan: 1 }, "a.btn.onhero", {}, icon("route", 20), t("trip")))));
 
   const sync = () => {
     for (const k of ["q", "region", "category", "date", "guests"]) if (form.elements[k].value !== f[k]) form.elements[k].value = f[k];
     price.value = PRICES.includes(Number(f.max)) ? f.max : "";
     for (const b of quick.children) b.setAttribute("aria-pressed", String(b.dataset.d === f.date));
+    for (const b of suits.children) b.setAttribute("aria-pressed", String(needs().includes(b.dataset.s)));
     hero.toggleAttribute("data-small", small);
   };
   const write = () => { const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString(); history.replaceState(null, "", q ? `/?${q}` : "/"); };
@@ -85,12 +90,12 @@ export async function explore(ctx, id) {
     write();
     if (!small && v) { small = true; swap(sync); scrollTo(0, 0); } else sync();
     if (["region", "category", "date"].includes(k)) tell();
-    if (["date", "guests"].includes(k) || (!whole && ["region", "category"].includes(k))) refreshSoon(); else paint();
+    if (["date", "guests"].includes(k) || (!whole && ["region", "category", "suits"].includes(k))) refreshSoon(); else paint();
   }
 
   // ---- results ------------------------------------------------------------------------------
   async function refresh() {
-    const mine = ++turn, ask = new URLSearchParams({ date: f.date, guests: f.guests, ...(!whole && { region: f.region, category: f.category }) });
+    const mine = ++turn, ask = new URLSearchParams({ date: f.date, guests: f.guests, ...(!whole && { region: f.region, category: f.category, suits: f.suits }) });
     grid.toggleAttribute("aria-busy", true);
     try {
       const got = await api(`/api/listings?log=0&${ask}`);

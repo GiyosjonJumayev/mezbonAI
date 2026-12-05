@@ -64,11 +64,10 @@ export function createGuests({ db, events, accounts, catalog, config }) {
     setAvatar: async (credential, file) => { const h = await accounts.authHost(credential), old = h.avatar; await db.run("UPDATE hosts SET avatar=? WHERE id=?", file, h.id); return { old }; },
 
     // ---- guests who sign in ------------------------------------------------------------------
-    /** A code only for an address that has booked; the answer is the same either way. */
+    /** A sign-in code for any address: the first sign-in opens the traveller's account (saved offers, chats, bookings). */
     async guestCode(address) {
       const email = cleanEmail(address);
       if (!email) throw fail(400, "Email kerak", "email");
-      if (!(await db.one("SELECT 1 x FROM bookings WHERE lower(guest_email)=lower(?) LIMIT 1", email))) return null;
       const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
       await db.run("DELETE FROM guest_codes WHERE lower(email)=lower(?)", email);
       await db.run("INSERT INTO guest_codes (email,code_hash,expires_at) VALUES (?,?,?)", email.toLowerCase(), codeHash(email, code), new Date(Date.now() + CODE_MIN * 60e3).toISOString());

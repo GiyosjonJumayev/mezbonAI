@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 13.0
+# SilkRoad Experience OS 31.0
 
 **AI-powered Tourism Business Operating System**
 
@@ -19,6 +19,74 @@ Oddiy marketplace emas. Bu mahalliy turizm bizneslarini raqamlashtiradigan, ular
 3. **Tourism Intelligence**: talab va biznes natijalari.
    - Daromad, konversiya, eng band vaqtlar, kelmaganlar, CSV.
    - Narx taqqosi, javobsiz talab, turistlar qidirgan sanalar va tillar.
+
+## Ma’muriyat paneli: kim foydalanmoqda va daromad
+
+- «Faollik» bo‘limi: saytga kirganlar, kirgan sayohatchilar, mezbon va turfirmalar hamda agentliklar soni kun, hafta, oy va yil bo‘yicha. Har bir odam har bir guruh va davrda bir marta sanaladi, shuning uchun haftalik va oylik sonlarda takror yo‘q. Bugun, 7 va 30 kun jadvali, har bir guruh uchun alohida grafik va yangi foydalanuvchilar.
+- Xizmatlardan foydalanish: to‘langan va agentlik bronlari, qidiruvlar, taklif va joy ko‘rishlari, 3D obidalar, xabarlar, sayohat va AI rejalari, sharhlar, guruh so‘rovlari va yordam murojaatlari; CSV yuklash.
+- «Tushum» bo‘limida o‘rtacha bron qiymati, platforma ulushi va daromad manbalari (savdo kanallari, komissiya, tarif va reklama). «Umumiy» bo‘lim bugungi faol foydalanuvchilar bilan ochiladi.
+- Maxfiylik: odam faqat kalitlangan xesh sifatida saqlanadi; email, IP yoki hisob raqami saqlanmaydi; botlar sanalmaydi; yozuvlar 400 kundan keyin o‘chadi.
+
+## Hamma uchun kirish va ro‘yxatdan o‘tish
+
+- Sayyohlar: sarlavhadagi "Kirish" tugmasi sayyoh tilida oyna ochadi. Parol yo‘q: emailga 6 xonali kod keladi, yangi kishi uchun shu kod hisob ochadi. Ikki aniq bosqich, email xato yozilganda maslahat ("anna@gmail.com demoqchimisiz?"), Gmail, Outlook, Mail.ru yoki Yandex pochtasini ochish tugmasi, 30 soniyadan keyin qayta yuborish va xatolar maydon ostida. Kirgach, sarlavhada ism harfi va menyu: bronlarim, saqlanganlar, chiqish.
+- Mezbonlar va turfirmalar: passkey va email kod saqlanadi; email maslahati, pochtani ochish tugmasi, kirish va kabinet ochish orasidagi havolalar qo‘shildi.
+- Agentliklar: portal eshigi agentlik nimaga ega bo‘lishini tushuntiradi, kalit formatini tekshiradi, kalitni ko‘rsatish/yashirish, Caps Lock ogohlantirishi va ruxsat so‘rash havolasi bor.
+- Ma’murlar: kalitni ko‘rsatish/yashirish, Caps Lock ogohlantirishi, ilova kodi maydoni, xatolar forma ostida va saytga qaytish havolasi.
+
+## 31.0 da yangi: ko‘rish kerak bo‘lgan joylar
+
+- Menyudagi "Joylar" (`/?joy=1`) butun mamlakat bo‘ylab qariyb 300 ta joyni ko‘rsatadi: har bir viloyatda, Toshkent shahri va Toshkent viloyatida kamida 20 tadan (Sirdaryo cho‘lida haqiqatan ham 11 ta). Yodgorliklar va muzeylar, ziyoratgohlar, qadimiy shaharlar, bozorlar va hunarmandchilik, shuningdek ko‘ngilochar joylar (bog‘lar, akvaparklar, teatr, sirk) va dam olish maskanlari (tog‘ va ko‘l bo‘yidagi kurortlar, sanatoriylar, o‘tovli lagerlar). Har birining o‘zbek, ingliz va rus tillarida qo‘lda yozilgan matni, manzili va sanasi bor. Qolgan yetti tilga AI bir marta tarjima qiladi va saqlanadi. Koordinatalar Wikidata va OpenStreetMap’dan olingan.
+- Rasmlar Wikimedia Commons’dan olinadi: server har birini bir marta yuklab, diskda saqlaydi va muallifi hamda litsenziyasi bilan ko‘rsatadi. Sayyoh brauzeri begona saytga murojaat qilmaydi.
+- Har bir joyda xarita, Google Maps, Yandex va 2GIS’da yo‘nalish bor. Ro‘yxatni bitta xaritada ko‘rish mumkin; har bir belgi o‘z joyini ochadi.
+- Yetti joyda o‘z 3D modeli va audiogid, har bir joyda Google Earth’dagi 3D ko‘rinish.
+- Nomi yoki shahar bo‘yicha qidiruv, hudud va tur bo‘yicha filtr; filtrlar havolada saqlanadi.
+- Joy sahifasida shu hududdagi bron qilinadigan tajribalar va eng yaqin to‘rtta joy; taklif sahifasida 60 km ichidagi joylar.
+- Ma’muriyat panelidagi "Joylar" bo‘limi: har bir joyning muqovasi, rasmlar soni va tashriflari; rasmsiz joylar filtri; matnlarni (o‘zbek, ingliz, rus), hudud, tur va xaritadagi o‘rnini tahrirlash; yangi joy qo‘shish va joyni yashirish. Har bir joyga 12 tagacha rasm yuklanadi, istalganini muqova qilish yoki Wikimedia rasmini yashirib, almashtirish mumkin. Har bir o‘zgarish jurnalga yoziladi.
+- Har bir joyda rasmlar galereyasi; rasmi hali yo‘q joyda "Xarita" belgisi bilan joylashuv xaritasi ko‘rsatiladi.
+- Tashriflar: har bir joy sahifasini ko‘rganlar soni (kishi boshiga kuniga bir marta), jami va so‘nggi 30 kun. Ro‘yxatni "Ko‘p ko‘rilgan" bo‘yicha saralash mumkin.
+
+## 30.0 da yangi: sayyoh va biznes o‘rtasida qulayroq chat
+
+- To‘langan bron sahifasida sayyohda "Message the host", biznes kabinetidagi bron kartasida "Chatda yozish" tugmasi bor. Ikkalasi ham bron oldidagi savollar chatini ochadi: rasm, joylashuv, ovoz va tarjima bilan, mehmon e-pochta bermagan bo‘lsa ham. Bron oldidan yozgan mehmon o‘sha bitta suhbatda qoladi. Chatda qaysi bron haqida ekani ko‘rinadi.
+- Bron taklifi: biznes o‘z taklifi, sana, vaqt va kishilar sonini tanlab karta yuboradi. Sayyoh o‘sha paytdagi narxni ko‘radi va bir bosishda bron qiladi; sana va vaqt tanlangan bo‘ladi. Joy qolmasa, vaqt o‘tsa yoki taklif sotuvdan olinsa, karta buni aytadi.
+- Tayyor javoblar: ko‘p beriladigan javoblar (manzil, nima olib kelish, mashina qo‘yish) bir marta yoziladi va bir bosishda xabar oynasiga tushadi, yuborishdan oldin tekshiriladi. Sayyoh o‘z tilida o‘qiydi.
+- "Yozmoqda…": har ikki tomon ikkinchisi yozayotganini ko‘radi. Bu hech qayerda saqlanmaydi.
+- Javob tezligi: biznes kamida uchta suhbatga javob bergach, sayyoh chatida odatda qancha vaqtda javob berishi ko‘rinadi (so‘nggi 90 kun bo‘yicha).
+- Suhbatlar ro‘yxatida ism bo‘yicha qidiruv va "O‘qilmagan" filtri bor.
+- Bron chatida telefon raqami biznes tasdiqlaguncha yashiriladi, tashrif tasdiqlangach o‘tadi.
+
+## 29.0 da yangi: investorlar uchun sahifa
+
+- `/investorlar` sahifasi uch tilda (ingliz, rus, o‘zbek): tizim nima qilishi, nima qurilgani, qanday daromad qilishi (tarif narxlari va komissiya koddan olinadi) va qaysi ishlar hamkor talab qilishi. Jonli raqamlar ma’lumotlar bazasidan olinadi; pul summalari ko‘rsatilmaydi. Namuna provayderlar va sinov to‘lovlari kirmaydi.
+- Ma’muriyatdagi "Investor havolalari" bo‘limida bitta investor uchun 7, 30 yoki 90 kunlik shaxsiy havola yaratiladi. U to‘liq jonli raqamlarni ko‘rsatadi: aylanma, daromad, voronka, oylik o‘sish, kanallar. Har bir havola necha marta ochilgani ko‘rinadi, uni darhol bekor qilish mumkin.
+- `INVESTOR_EMAIL` berilsa, sahifada "Bog‘lanish" tugmasi chiqadi.
+
+## 28.0 da yangi: agentliklarga ajratilgan joylar
+
+- Provayder kabinetdagi "Sotuv kanallari" bo‘limida bitta agentlikka bitta taklifdan joy ajratadi. Bunda har bir vaqt uchun nechta joy va qaysi sanalar oralig‘ida (bir yilgacha) ekanini tanlaydi. Bu joylarni sayt, sayohat rejalashtiruvchisi yoki boshqa agentlik ololmaydi.
+- Agentlik ishlatmagan joylar provayder tanlagan muddatda yana hammaga sotuvga chiqadi: tashrif kuni yoki 1, 3, 7, 14, 30 kun oldin. Provayder ajratishni oldinroq ham tugatishi mumkin. Qilingan bronlarga tegilmaydi.
+- Bitta taklifga ajratilgan joylar jami taklif sig‘imidan oshmaydi. Kalendarda har bir vaqtda agentlikka ajratilgan joylar ko‘rinadi.
+
+## 27.0 da yangi: turagentliklar uchun portal
+
+- `/agentlik` sahifasida agentlik SilkRoad bergan `sr_` kaliti bilan kiradi. Kalit brauzerda saqlanmaydi: uning o‘rniga 30 kunlik xavfsiz sessiya ochiladi.
+- Agentlik faqat agentliklarga ochilgan takliflarni ko‘radi: ommaviy narx va o‘z narxi (komissiyasi ayirilgan) yonma-yon turadi.
+- Sayyoh uchun 7 kun ichidagi vaqtni tanlab bron qiladi: ism, ixtiyoriy e-pochta va telefon, o‘z raqami. Mezbon tasdiqlagach, chipta havolasi chiqadi. Tashrifdan 24 soat oldingacha bekor qilish bepul.
+- Har oy uchun bitta raqamli hisob-faktura (`SR-YYYY-NNNNNN`) beriladi. Unda kompaniya rekvizitlari (nomi, STIR, manzil, e-pochta) bo‘ladi. Berilgan hisob-faktura keyin o‘zgarmaydi. Uni chop etish yoki CSV qilib yuklab olish mumkin.
+- `npm run demo` namuna agentlik yaratadi va uning kalitini chiqaradi.
+
+## 26.0 da yangi: "Kimga mos" va telefondagi chipta
+
+- Provayder taklif nimaga mosligini belgilaydi: halol taom, vegetarian taom, nogironlar aravachasi uchun qulaylik, bolalar, mezbon ayol. Sayyohlar qidiruvda shu tugmalar bilan saralaydi; taklif sahifasida "mezbon ma’lumoti" deb ko‘rsatiladi.
+- Tasdiqlangan chipta Google Wallet va Apple Wallet’ga qo‘shiladi (kalitlar `.env.example`da). Google’dagi chiptada bron havolasi yo‘q.
+
+## 25.0 da yangi: oldindan qisman to‘lov, SilkRoad krediti va WhatsApp
+
+- Provayder mehmonga 20, 30 yoki 50% ni oldindan, qolganini uchrashuvda to‘lashga ruxsat berishi mumkin. Oldindan to‘lov har doim SilkRoad, mehmonxona va hamkor ulushini qoplaydi. Joyida olinadigan summa bronda, chiptada va chipta skanerida ko‘rinadi.
+- Tashrifdan bir kun o‘tib, mehmon to‘lagan summaning 3% ini SilkRoad krediti sifatida oladi (joyida to‘lanadigan qism chipta skanerlangandan keyin hisoblanadi): bitta email uchun bitta karta, bir yil amal qiladi, sovg‘a kodi kabi ishlatiladi.
+- WhatsApp: `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` va tasdiqlangan shablon bilan mehmon bron yangiliklarini WhatsApp’da olishni tanlashi mumkin.
+- Sayqal: bosh sahifa sarlavhasi planshetda o‘qiladi, qidiruvda sana kesilmaydi, kabinet havolalari har kenglikda ko‘rinadi, daromad grafigi klaviatura va ekran o‘quvchi bilan ishlaydi, eskirgan havola sarlavha va "Kashf etish" tugmasi bilan sahifa ochadi. `cross-spawn` zaifligi yopildi.
 
 ## 24.0 da yangi: shartlar, maxfiylik, kafolat va yordam markazi
 

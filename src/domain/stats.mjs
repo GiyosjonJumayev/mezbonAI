@@ -1,7 +1,7 @@
 // The administrator's dashboard: who came, who booked, who asked and did not book, and the money, by day, week, month or year,
 // split by activity, region and provider. Sample providers and test money are left out unless asked for.
 import { CATEGORIES, REGIONS } from "../lib/i18n.mjs";
-import { fail, known } from "../lib/util.mjs";
+import { fail, known, today } from "../lib/util.mjs";
 
 /** How many buckets each period shows, and the PostgreSQL unit behind it. */
 export const PERIODS = { day: { n: 30, unit: "day" }, week: { n: 12, unit: "week" }, month: { n: 12, unit: "month" }, year: { n: 5, unit: "year" } };
@@ -90,6 +90,50 @@ export function createStats({ db }) {
       return { period: Object.keys(PERIODS).find((k) => PERIODS[k] === s.p), unit: s.p.unit, series: rows, now: cur, before: prev, total: withRate(total), categories, regions, hosts, lost, channels, langs };
     },
 
+    /**
+     * Who used the platform and what for, by day, week, month or year: distinct visitors, signed-in travellers,
+     * providers and agencies in each period (counted once per person), how many joined, and how much each service was used.
+     */
+    async activity(q = {}) {
+      const s = scope({ period: q.period, sample: q.sample });
+      const unit = s.p.unit, at = (col) => `date_trunc('${unit}', ${col} AT TIME ZONE '${TZ}')`, on = (col) => `date_trunc('${unit}', ${col}::timestamp)`;
+      const host = s.sample ? "true" : "NOT h.demo AND NOT h.stage";
+      const rows = await db.all(`WITH k AS (SELECT generate_series(${s.start}, date_trunc('${unit}', now() AT TIME ZONE '${TZ}'), interval '1 ${unit}') d),
+          a AS (SELECT ${on("day")} d, audience, COUNT(DISTINCT actor) n FROM activity WHERE day >= ${s.start}::date GROUP BY 1, 2),
+          firsts AS (SELECT actor, MIN(day) first FROM activity WHERE audience='guest' GROUP BY 1),
+          ng AS (SELECT ${on("first")} d, COUNT(*) n FROM firsts WHERE first >= ${s.start}::date GROUP BY 1),
+          nh AS (SELECT ${at("h.created_at")} d, COUNT(*) n FROM hosts h WHERE ${host} AND h.created_at AT TIME ZONE '${TZ}' >= ${s.start} GROUP BY 1),
+          na AS (SELECT ${at("created_at")} d, COUNT(*) n FROM resellers WHERE created_at AT TIME ZONE '${TZ}' >= ${s.start} GROUP BY 1),
+          se AS (SELECT ${at("created_at")} d, COUNT(*) n FROM searches WHERE ${s.sample ? "true" : "NOT demo"} AND created_at AT TIME ZONE '${TZ}' >= ${s.start} GROUP BY 1),
+          vw AS (SELECT ${on("v.day")} d, SUM(v.n) n FROM views v JOIN listings l ON l.id=v.listing_id JOIN hosts h ON h.id=l.host_id WHERE ${host} AND v.day >= ${s.start}::date GROUP BY 1),
+          pl AS (SELECT ${on("day")} d, SUM(visitors) n FROM place_daily WHERE day >= ${s.start}::date GROUP BY 1),
+          he AS (SELECT ${on("day")} d, SUM(views) n FROM heritage_daily WHERE day >= ${s.start}::date GROUP BY 1),
+          ch AS (SELECT ${at("created_at")} d, COUNT(*) FILTER (WHERE sender='guest') g, COUNT(*) FILTER (WHERE sender='host') h FROM chat_messages WHERE created_at AT TIME ZONE '${TZ}' >= ${s.start} GROUP BY 1),
+          tr AS (SELECT ${at("created_at")} d, COUNT(*) n FROM trips WHERE created_at AT TIME ZONE '${TZ}' >= ${s.start} GROUP BY 1),
+          ai AS (SELECT ${on("day")} d, SUM(plans) n FROM assistant_daily WHERE day >= ${s.start}::date GROUP BY 1),
+          rv AS (SELECT ${at("created_at")} d, COUNT(*) n FROM reviews WHERE created_at AT TIME ZONE '${TZ}' >= ${s.start} GROUP BY 1),
+          gr AS (SELECT ${at("g.created_at")} d, COUNT(*) n FROM group_requests g JOIN listings l ON l.id=g.listing_id JOIN hosts h ON h.id=l.host_id WHERE ${host} AND g.created_at AT TIME ZONE '${TZ}' >= ${s.start} GROUP BY 1),
+          su AS (SELECT ${at("created_at")} d, COUNT(*) n FROM support_requests WHERE created_at AT TIME ZONE '${TZ}' >= ${s.start} GROUP BY 1),
+          bk AS (SELECT ${at("b.created_at")} d, COUNT(*) n, COUNT(*) FILTER (WHERE b.reseller_id IS NOT NULL) agency FROM bookings b JOIN listings l ON l.id=b.listing_id JOIN hosts h ON h.id=l.host_id WHERE ${host} AND ${s.sold} AND b.created_at AT TIME ZONE '${TZ}' >= ${s.start} GROUP BY 1)
+        SELECT to_char(k.d, 'YYYY-MM-DD') d,
+          ${[["visitor", "visitors"], ["guest", "guests"], ["host", "hosts"], ["agency", "agencies"]].map(([x, name]) => `COALESCE((SELECT n FROM a WHERE a.d=k.d AND audience='${x}'), 0) ${name}`).join(", ")},
+          COALESCE(ng.n, 0) new_guests, COALESCE(nh.n, 0) new_hosts, COALESCE(na.n, 0) new_agencies,
+          COALESCE(se.n, 0) searches, COALESCE(vw.n, 0) offer_views, COALESCE(pl.n, 0) place_visits, COALESCE(he.n, 0) heritage_views,
+          COALESCE(ch.g, 0) guest_messages, COALESCE(ch.h, 0) host_messages, COALESCE(tr.n, 0) trips, COALESCE(ai.n, 0) ai_plans,
+          COALESCE(rv.n, 0) reviews, COALESCE(gr.n, 0) group_requests, COALESCE(su.n, 0) support, COALESCE(bk.n, 0) bookings, COALESCE(bk.agency, 0) agency_bookings
+        FROM k LEFT JOIN ng ON ng.d=k.d LEFT JOIN nh ON nh.d=k.d LEFT JOIN na ON na.d=k.d LEFT JOIN se ON se.d=k.d LEFT JOIN vw ON vw.d=k.d LEFT JOIN pl ON pl.d=k.d
+          LEFT JOIN he ON he.d=k.d LEFT JOIN ch ON ch.d=k.d LEFT JOIN tr ON tr.d=k.d LEFT JOIN ai ON ai.d=k.d LEFT JOIN rv ON rv.d=k.d LEFT JOIN gr ON gr.d=k.d
+          LEFT JOIN su ON su.d=k.d LEFT JOIN bk ON bk.d=k.d ORDER BY k.d`);
+      // People counted once over the whole window, and right now: today, the last 7 days and the last 30 days.
+      const people = await db.all(`SELECT audience, COUNT(DISTINCT actor) FILTER (WHERE day >= ${s.start}::date) span,
+          COUNT(DISTINCT actor) FILTER (WHERE day = ?::date) today, COUNT(DISTINCT actor) FILTER (WHERE day >= ?::date - 6) last7,
+          COUNT(DISTINCT actor) FILTER (WHERE day >= ?::date - 29) last30 FROM activity GROUP BY 1`, today(), today(), today());
+      const now = Object.fromEntries(["visitor", "guest", "host", "agency"].map((x) => { const p = num(people.find((r) => r.audience === x) ?? {}); return [x, { span: p.span ?? 0, today: p.today ?? 0, week: p.last7 ?? 0, month: p.last30 ?? 0 }]; }));
+      const series = rows.map(num);
+      const total = series.reduce((t, r) => { for (const [k, v] of Object.entries(r)) if (typeof v === "number") t[k] = (t[k] ?? 0) + v; return t; }, {});
+      return { period: Object.keys(PERIODS).find((k) => PERIODS[k] === s.p), unit, series, total, now };
+    },
+
     /** Money in and out over the window: what guests paid, the platform's part, refunds, payouts, and what is still owed. */
     async revenue(q = {}) {
       const s = scope({ ...q, category: null, region: null, host: null });
@@ -109,7 +153,12 @@ export function createStats({ db }) {
       const series = rows.map(num).map((r) => ({ ...r, income: r.commission + r.services }));
       const kinds = (await db.all(`SELECT p.kind, p.provider, COUNT(*) n, SUM(p.amount_uzs) uzs FROM payments p WHERE p.paid_at IS NOT NULL AND p.paid_at AT TIME ZONE '${TZ}' >= ${s.start} AND ${real} GROUP BY 1, 2 ORDER BY 4 DESC`)).map(num);
       const total = series.reduce((t, r) => { for (const [k, v] of Object.entries(r)) if (typeof v === "number") t[k] = (t[k] ?? 0) + v; return t; }, {});
-      return { unit: s.p.unit, series, kinds, total };
+      // Where the platform's income comes from: each sales channel's paid bookings, takings and commission.
+      const channels = (await db.all(`SELECT b.channel key, COUNT(*) bookings, COALESCE(SUM(b.total_uzs), 0) gross, COALESCE(SUM(b.platform_uzs), 0) platform
+        FROM bookings b JOIN listings l ON l.id=b.listing_id JOIN hosts h ON h.id=l.host_id
+        WHERE b.created_at AT TIME ZONE '${TZ}' >= ${s.start} AND ${s.filter} AND ${s.sold} GROUP BY 1 ORDER BY 4 DESC`, ...s.params)).map(num);
+      const sold = channels.reduce((t, c) => ({ bookings: t.bookings + c.bookings, gross: t.gross + c.gross, platform: t.platform + c.platform }), { bookings: 0, gross: 0, platform: 0 });
+      return { unit: s.p.unit, series, kinds, total, channels, average: sold.bookings ? Math.round(sold.gross / sold.bookings) : null, takeRate: sold.gross ? sold.platform / sold.gross : null };
     },
   };
 }

@@ -3,7 +3,7 @@ import { seed } from "./seed.mjs";
 import { addDays, DAY, today } from "./lib/util.mjs";
 
 /** Fills an empty database; returns null when there is data already. */
-export async function fillDemo({ db, core, payments, admin }) {
+export async function fillDemo({ db, core, payments, admin, resellers }) {
   const day = (n) => addDays(today(), n);
   if (!(await seed(db, core))) return null;
 
@@ -69,6 +69,24 @@ export async function fillDemo({ db, core, payments, admin }) {
   await core.updateListing(more[4].key, more[4].listings[0].id, { pricing: { last: { hours: 48, pct: 15 }, group: { from: 5, pct: 12 } } });
   await db.run("UPDATE searches SET demo=true");
   await core.report(more[4].listings[0].id, { reason: "false", details: "Namuna shikoyat" });
+  if (resellers) { // a sample agency, to try the agency portal
+    await resellers.setResell(rustam.key, out.a, true);
+    await resellers.setResell(rustam.key, out.b, true);
+    const agency = await resellers.createReseller({ name: "Namuna Travel (namuna)", pct: 10 });
+    out.agencyKey = agency.key;
+    await resellers.giveAllotment(rustam.key, { listing_id: out.a, reseller_id: agency.id, date_from: day(10), date_to: day(60), places: 2, release_days: 7 });
+  }
 
+  // Sample daily users for the dashboard's Activity tab: 60 days of visitors, travellers, providers and agencies,
+  // drawn from fixed pools so the same "person" comes back on several days, as real people do. Marked as sample actors.
+  const pools = { visitor: [400, 30, 110], guest: [60, 3, 14], host: [9, 2, 7], agency: [3, 0, 2] };
+  for (let back = 59; back >= 0; back--) {
+    const d = day(-back), weekend = [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
+    for (const [audience, [size, lo, hi]] of Object.entries(pools)) {
+      const n = Math.round((lo + Math.random() * (hi - lo)) * (audience === "visitor" && weekend ? 1.3 : 1) * (1 + (59 - back) / 120));
+      const who = new Set(Array.from({ length: n }, () => Math.floor(Math.random() * size)));
+      for (const i of who) await db.run("INSERT INTO activity (day, audience, actor) VALUES (?,?,?) ON CONFLICT DO NOTHING", d, audience, `sample-${audience}-${i}`);
+    }
+  }
   return out;
 }

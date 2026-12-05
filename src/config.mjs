@@ -1,4 +1,5 @@
 // One place that reads the environment. The server refuses to start with an unsafe combination.
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { base32 } from "./lib/totp.mjs";
@@ -52,10 +53,28 @@ export function loadConfig(env = process.env) {
     port: Number(env.PORT) || 4321, host: env.HOST || "127.0.0.1", trustProxy: env.TRUST_PROXY === "1",
     dataDir: env.MEZBON_DATA || path.join(ROOT, "data"), mapTiles: env.MAP_TILES || undefined,
     // Who runs the platform, as the public documents and the help centre show it; a lawyer's yes turns off the draft notes.
+    investorEmail: /^[^\s@<>"]{1,64}@[^\s@<>"]{1,190}\.[A-Za-z]{2,}$/.test(env.INVESTOR_EMAIL ?? "") ? env.INVESTOR_EMAIL : null,
     operator: { name: env.LEGAL_NAME || undefined, address: env.LEGAL_ADDRESS || undefined, inn: env.LEGAL_INN || undefined, email: env.SUPPORT_EMAIL || undefined, phone: env.SUPPORT_PHONE || undefined, telegram: env.SUPPORT_TELEGRAM || undefined, dataLocation: env.DATA_LOCATION || undefined },
+    // Booking news by WhatsApp (Meta Cloud API): an access token, the sender's phone number id and an approved template with three values.
+    whatsapp: env.WHATSAPP_TOKEN && /^\d{5,30}$/.test(env.WHATSAPP_PHONE_ID ?? "") ? { token: env.WHATSAPP_TOKEN, phoneId: env.WHATSAPP_PHONE_ID, template: env.WHATSAPP_TEMPLATE || "booking_update" } : null,
+    // Tickets in the phone's wallet. Each turns on only when all of its keys are given; a key that cannot be read stops the start.
+    googleWallet: walletFile(env.GOOGLE_WALLET_KEY_FILE, "GOOGLE_WALLET_KEY_FILE", problems, (f) => {
+      const j = JSON.parse(f);
+      return /^\d{5,30}$/.test(env.GOOGLE_WALLET_ISSUER_ID ?? "") && j.client_email && j.private_key ? { issuerId: env.GOOGLE_WALLET_ISSUER_ID, email: j.client_email, key: j.private_key, origin: publicUrl } : (problems.push("GOOGLE_WALLET_ISSUER_ID yoki kalit fayli to‘liq emas"), null);
+    }),
+    appleWallet: env.APPLE_PASS_TYPE_ID && /^[A-Z0-9]{10}$/.test(env.APPLE_TEAM_ID ?? "") ? walletFile(env.APPLE_PASS_CERT, "APPLE_PASS_CERT", problems, (cert) => {
+      const key = walletFile(env.APPLE_PASS_KEY, "APPLE_PASS_KEY", problems, (k) => k), wwdr = walletFile(env.APPLE_WWDR_CERT, "APPLE_WWDR_CERT", problems, (w) => w);
+      return key && wwdr ? { passTypeId: env.APPLE_PASS_TYPE_ID, teamId: env.APPLE_TEAM_ID, cert, key, wwdr } : (problems.push("Apple Wallet uchun APPLE_PASS_KEY va APPLE_WWDR_CERT kerak"), null);
+    }) : null,
     legalReviewed: env.LEGAL_REVIEWED === "1", geocoder: env.GEOCODER_URL || undefined, seed: demoSite || (env.SEED !== "0" && !production), demoSite, stage: demoSite || (!production && testPayments), usdRate: Number(env.USD_RATE) || null,
     octo, payme, click, fiscal, testPayments, adminKey, adminTotp, mail,
     telegramToken: env.TELEGRAM_BOT_TOKEN || null, telegramBot: /^[A-Za-z0-9_]{5,32}$/.test(env.TELEGRAM_BOT_NAME ?? "") ? env.TELEGRAM_BOT_NAME : null, pushContact: env.PUSH_CONTACT || (https ? publicUrl : "mailto:noreply@example.com"),
     retentionDays: Math.max(30, Number(env.RETENTION_DAYS) || 365),
   };
+}
+
+/** Reads a key or certificate file named in the environment; null when it is not set. */
+function walletFile(file, name, problems, use) {
+  if (!file) return null;
+  try { return use(readFileSync(file, "utf8")); } catch (e) { problems.push(`${name}: faylni o‘qib bo‘lmadi (${e.message})`); return null; }
 }

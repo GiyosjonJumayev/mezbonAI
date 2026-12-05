@@ -55,6 +55,8 @@ export function createLive({ gather = 400, slow = 2000 } = {}) {
     booking: (bid) => send(`b:${bid}`, { t: "booking" }),
     /** A new message in a conversation: the traveller's open page fetches it. */
     chat: (cid) => send(`c:${cid}`, { t: "chat" }),
+    /** The provider is writing: shown for a few seconds on the traveller's open page. */
+    typing: (cid) => send(`c:${cid}`, { t: "typing" }),
     /** Totals change often, so they are announced at most every two seconds. */
     numbers() { numbers ??= setTimeout(() => { numbers = null; send("all", { t: "numbers" }); }, slow).unref(); },
     count: () => total,

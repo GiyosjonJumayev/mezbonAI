@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 24.0
+# SilkRoad Experience OS 31.0
 
 **AI-powered Tourism Business Operating System.** Every Local Experience. One Digital Platform. [O‘zbekcha](docs/README.uz.md)
 
@@ -20,6 +20,95 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Six-digit e-mail codes** | Sign in on any device with a code that arrives by e-mail. It works once, for 10 minutes and 5 tries, is stored only as a hash, and the answer never reveals whether an address has an account. The e-mail link still works too. |
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
+
+## Administrator dashboard: who uses the platform, and the money
+
+| | |
+|---|---|
+| **Activity tab** | How many people used the platform, by day, week, month or year: visitors to the site, signed-in travellers, providers and tour companies, and agencies. Each person counts once per group and period, so weekly and monthly numbers have no repeats. A table shows today, the last 7 and the last 30 days with the share who came back today; four small charts (one per group, each on its own scale) show the trend; new travellers, providers and agencies are counted as they join. |
+| **Service use** | Paid and agency bookings, searches, offer and place views, 3D heritage views, travellers' messages and providers' replies, trip plans, AI assistant plans, reviews, group price requests and help requests, for each period, with CSV export. |
+| **Income** | The Income tab adds the average booking, the platform's share of takings (take rate) and where income comes from: each sales channel's paid bookings, takings and commission, and commission against plans and ads. The overview opens with who is active today, this week and this month. |
+| **Privacy** | A person is stored only as a keyed hash per group and day (HMAC with a secret kept in the database), never an e-mail, IP address or account id. Crawlers and link previews are not counted. Rows are deleted after 400 days. |
+
+## Sign-in and sign-up for everyone
+
+| | |
+|---|---|
+| **Travellers** | A "Sign in" button in the header opens a sheet in the traveller's language: no password, a 6-digit code by e-mail, and the same code opens an account for someone new, so saved offers, chats and bookings follow them before they have booked anything. Two clear steps (e-mail, code), a hint when the address looks mistyped ("Did you mean anna@gmail.com?"), a button that opens Gmail, Outlook, Mail.ru or Yandex, a 30-second resend, "use another e-mail", and errors under the field. Once signed in, the header shows the traveller's initial with My bookings, Saved and Sign out. The sheet points businesses to their cabinet and agencies to their portal. |
+| **Hosts and tour companies** | The business cabinet keeps passkeys and e-mail codes and gains the same typo hint, a mailbox button and a spam hint after the code is sent, links between signing in and opening a cabinet, and links for travellers and agencies who land there. |
+| **Agencies** | The portal's door explains what an agency gets, checks the key's format before sending it, lets the key be shown or hidden, warns about Caps Lock, says plainly when a key is wrong or too many tries were made, and shows where to ask for access. |
+| **Administrators** | The admin door has a show/hide key, a Caps Lock warning, a clear field for the authenticator code, messages under the form (wrong key, wrong code, locked for 15 minutes) and a way back to the site. |
+
+## New in 31.0: places to visit
+
+| | |
+|---|---|
+| **Nearly 300 places across the country** | "Places" in the menu (`/?joy=1`) covers what travellers come to see, do and rest at in every region: at least 20 places in each region and in Tashkent city and Tashkent Region (the Syrdarya steppe honestly has 11). Monuments and museums, pilgrimage shrines, ancient cities, bazaars and crafts, and also places for fun (parks, aquaparks, theatres, a circus) and for rest (mountain and lake resorts, spas, yurt camps). Each has a short text written by hand in Uzbek, English and Russian, its address and its dates. The other seven languages are translated by AI once, ten places at a time, and kept. Coordinates come from Wikidata and OpenStreetMap. |
+| **Photos with credit** | Photos come from Wikimedia Commons. The server fetches each one once, keeps it on disk and shows it with its author and licence, so a visitor's browser never contacts a third party. Credits are asked for fifty at a time. 231 places have a photo; the other 58, mostly smaller parks, spas and remote sites with no free photo yet, show a map of where they are until an administrator uploads one. |
+| **Map and directions** | Every place has a map with its pin and directions in Google Maps, Yandex and 2GIS. The list can be shown as one map of all places; each pin opens its place. Coordinates were checked against OpenStreetMap. |
+| **3D** | Seven places open their own 3D model with an audio tour; every place opens in Google Earth's 3D view. |
+| **Find and filter** | Search by name or city, choose a region, and filter by kind: architecture, pilgrimage and shrines, museums, ancient sites, bazaars, nature, fun and entertainment, rest and resorts, crafts, modern city. The list shows 24 places at a time with a "Show more" button. The filters stay in the link, so a filtered list can be shared. |
+| **Tied to bookings** | A place shows bookable experiences in its region, nearest first, and its four nearest places. An offer's page lists the places within 60 km. |
+| **Places desk for administrators** | A "Joylar" tab in the admin console lists every place with its cover, photo count and visitors, filters places without a photo, and edits any place: texts in Uzbek, English and Russian, region, kind and position (click the map). Administrators add new places, hide places (nothing is deleted), and upload up to 12 photos per place. Uploads are made smaller in the browser, checked to be real images and stripped of GPS data; they come first in the gallery, any of them can be made the cover, and the Wikimedia photo can be hidden to replace it. Edited texts are translated again into the other seven languages. Every change goes to the audit log. |
+| **Gallery and a picture for every place** | A place shows all its photos in a gallery that opens full screen. A place with no photo yet shows a map of where it is, labelled "Map", until an administrator uploads one. |
+| **Visitors** | Each place page counts its visitors, once per visitor a day, and shows the total and the last 30 days. The list can be sorted by "Most visited". Only the daily totals are stored. |
+
+## New in 30.0: a better chat between travellers and providers
+
+| | |
+|---|---|
+| **One chat after booking** | Once a booking is paid, the traveller's booking page has "Message the host", and the provider's booking card has "Chatda yozish". Both open the same chat as questions before booking, with photos, places, voice and translation, even when the guest booked without an e-mail. A guest who wrote before booking keeps that one conversation. The chat shows which booking it is about. |
+| **Booking offers in the chat** | A provider picks one of their offers, a date, a time and the number of people and sends it as a card. The traveller sees the price that booking costs at that moment and books it with one tap; the date and time are already chosen. A card says so when the time is full, past or no longer on sale. |
+| **Saved replies** | A provider writes their common answers once (address, what to bring, parking) and puts one into the message box with a tap, to read over before sending. The traveller reads it in their own language. |
+| **"Writing…"** | Each side sees when the other is typing. Nothing about it is stored. |
+| **Reply speed** | Once a provider has answered three or more conversations, the traveller's chat shows how fast they usually reply (within an hour, a few hours, a day or a few days), counted from the last 90 days. |
+| **Inbox filters** | The provider's inbox has a search by name and an "Unread" filter. |
+| **Phones after confirmation** | Phone numbers in a booked chat are hidden while the booking waits for the provider and pass once the visit is confirmed, when the platform shares them anyway. |
+
+## New in 29.0: a page for investors
+
+| | |
+|---|---|
+| **Public page** | `/investorlar` (also `/investors`), in English, Russian and Uzbek, covers what the system does, what is built, how it earns (plan prices and commission are read from the code, not typed in) and what still needs partners. Its live numbers come from the database: offers on sale, providers, regions, completed visits, guests, their languages and checked letters of intent. It shows no money. Sample providers and test payments are left out; a demonstration site says plainly that its numbers are sample data. |
+| **Private links** | In the admin, "Investor havolalari" creates a link for one investor, valid for 7, 30 or 90 days. It shows the full live numbers: GMV, SilkRoad revenue and take rate, average booking, repeat guests, provider counts, reply time, rating, refunds, the booking funnel, 12 months of growth as an accessible chart and table, sales channels and guest languages. The admin sees how often each link was opened and can withdraw it at once. |
+| **Contact** | Set `INVESTOR_EMAIL` to show a "Contact us" button. Without it, the page tells investors to ask the founder for a private link. |
+
+## New in 28.0: places held for agencies
+
+| | |
+|---|---|
+| **Held places** | In the cabinet's sales channels tab, a provider can hold places for one agency on one offer: a number of places at each time over a range of dates (up to a year). Nobody else can book those places, on the site, in the trip planner or through another agency. The agency sees them as its own, both in the portal and in the OCTO API. |
+| **Back on sale by themselves** | The provider picks when unused places are released: on the day, or 1, 3, 7, 14 or 30 days before the visit. From then on they are everyone's again. The provider can also end a hold early. Bookings already made are never touched. |
+| **Never oversold** | All holds on an offer together can never exceed its size. Holding is checked under the same lock as every booking, so two buyers can never get the last place. |
+| **Where it shows** | The provider sees each hold, with how much of it the agency has used, and the calendar marks the places still held at each time. The agency portal names each hold on the offer, opens the booking window on the first held day, and marks the times that include its places. |
+
+## New in 27.0: a portal for travel agencies
+
+| | |
+|---|---|
+| **Agency portal** | At `/agentlik` an agency signs in with the `sr_` key SilkRoad gave it. The key is exchanged for a 30-day HttpOnly session, so it is never kept in the browser. Switching the agency off in the admin ends its sessions. The portal is in English, Russian and Uzbek. |
+| **Trade prices** | The agency sees only the offers that providers chose to share with agencies, with the public price and its own price (the public price less its commission) side by side. It can filter them by region, activity and text. |
+| **Book for a traveller** | The agency picks a time in the next 7 days and enters the traveller's name, optional e-mail and phone, and its own reference. The booking goes through the same reseller path as the API, so places, payment and the provider's confirmation work the same way. The ticket link appears once the provider confirms. Cancelling is free until 24 hours before the visit. |
+| **One invoice a month** | A running statement shows what the agency sold that month and what it owes. Once a month is over and the company's legal name, INN (STIR), address and e-mail are filled in, the agency issues one invoice, numbered `SR-YYYY-NNNNNN` in the order invoices are issued. Its lines are frozen when it is issued, so later changes never rewrite a sent invoice. It can be printed or downloaded as a CSV that is safe to open in a spreadsheet. The admin API lists invoices and marks them paid. |
+| **Try it** | `npm run demo` creates a sample agency and prints its key. |
+
+## New in 26.0: what an offer suits, and tickets in the phone's wallet
+
+| | |
+|---|---|
+| **Good for** | A provider ticks what an offer suits: halal food, a vegetarian option, wheelchair access, children, a woman host. Travellers switch these on as chips under the search; every chosen one must hold, and the choice stays in the address so a filtered search can be shared. The offer page lists them with "as stated by the host" and a hint to ask in the chat when it matters. The API takes `?suits=halal,kids`. Nothing else can be claimed. |
+| **Google Wallet** | With `GOOGLE_WALLET_ISSUER_ID` and a service-account key file (`GOOGLE_WALLET_KEY_FILE`), a confirmed ticket gets "Add to Google Wallet": a signed save link with the same QR code the provider scans, the date, guests and what is paid on the day. Google keeps the pass, so it carries no booking link and no part of the booking secret. |
+| **Apple Wallet** | With `APPLE_PASS_TYPE_ID`, `APPLE_TEAM_ID`, the Pass Type ID certificate and key and Apple's WWDR certificate (`APPLE_PASS_CERT`, `APPLE_PASS_KEY`, `APPLE_WWDR_CERT`), Apple devices get "Add to Apple Wallet": a signed `.pkpass` that shows on the lock screen near the time and place of the visit. It is signed with Node's own crypto; OpenSSL accepts the signature. |
+| **Polish** | The compact search bar keeps the date readable on tablets; the provider's feature checkboxes sit in a tidy grid. |
+
+## New in 25.0: deposits, SilkRoad credit and WhatsApp
+
+| | |
+|---|---|
+| **Pay a deposit now, the rest on the day** | A provider can let travellers pay 20, 30 or 50% online and the rest in person. The deposit always covers SilkRoad's, the hotel's and the partner's shares, so only the provider's own money waits for the day. The booking page, the ticket and the provider's ticket scanner all show what is collected on the day, and the traveller is told never to transfer it in advance. Payouts count only the part paid online. Cancelling in time refunds the deposit as usual. The sample transfer allows 30%. |
+| **SilkRoad credit** | A day after a paid visit, the traveller gets 3% of what they paid as credit (money due in person counts once the provider has scanned the ticket) on one card per e-mail address, valid for a year after their latest visit, and an e-mail with the code. It is spent like a gift code. Refunded, resold or e-mail-less bookings earn nothing; each visit counts once. The booking page shows the credit coming. |
+| **WhatsApp news** | With `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` and an approved template (`WHATSAPP_TEMPLATE`, three values: offer, what happened, link), travellers can tick "send booking updates to WhatsApp". Only they get messages: paid, confirmed, declined, cancelled, refunded and the reminder. |
+| **Polish and safety** | The home page headline stays readable on tablets and small laptops, and the search bar no longer cuts off the date. Provider pages show their header links at every width. The provider assistant's text box makes room when its column is narrow. The income chart is one control: arrow keys, Home and End walk the days and a screen reader reads each one; a finger or pointer anywhere over a bar shows it. A broken or old link opens a page with a heading and a way back instead of a bare error. A vulnerable copy of `cross-spawn` (under the MCP SDK) was updated; `npm audit` reports nothing. |
 
 ## New in 24.0: terms, privacy, a guarantee and a help centre
 
@@ -342,6 +431,8 @@ With the server running, add this to your MCP client. It can search, plan a trip
 - **Translations** have not been reviewed by native speakers.
 - **Guide certificates and the verified badge** depend on an administrator really looking at documents. There is no registry check.
 - **Overnight stays** are not supported. Guesthouses can sell experiences such as dinners or workshops.
+- **Wallet passes** were checked with self-made certificates, not with Apple's and Google's live services. They need an Apple Developer account (Pass Type ID) and a Google Wallet issuer account.
+- **"Good for" features** are what providers say. Nobody checks a kitchen or a ramp.
 - **GetYourGuide, Viator and Klook** are not connected. There is a neutral export at `/feeds/products.json`.
 - **The waiting list**, win-back, after-visit, referral reward and group quote e-mails work only with a mail server.
 - **The OCTO API** follows the published core specification and was tested with this project's own tests, not yet with a real reseller. GetYourGuide and Viator need their own certification.

@@ -360,9 +360,3 @@ async function openAR(ctx, s, variant) {
   try { stop = await cameraAR(v, video, {}); }
   catch (e) { console.error(e); d.close(); toast(t("arNoCamera"), true); }
 }
-
-/** For an offer page: the historic sites in the same region, as small links. */
-export async function sitesIn(region, lang) {
-  const all = await api(`/api/heritage?lang=${lang}`).catch(() => []);
-  return all.filter((x) => x.region === region);
-}

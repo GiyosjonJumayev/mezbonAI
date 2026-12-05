@@ -2,7 +2,8 @@
 // They see only offers whose provider allowed resale, and pay for what they sell on a monthly statement.
 import { randomUUID } from "node:crypto";
 import { LANGS } from "../lib/i18n.mjs";
-import { addDays, fail, id, isDate, secret, sha256, str, today } from "../lib/util.mjs";
+import { addDays, bad, fail, id, int, isDate, secret, sha256, str, today } from "../lib/util.mjs";
+import { LIVE } from "./availability.mjs";
 import { cleanEmail, cleanPhone } from "./mail.mjs";
 import { ON_SALE } from "./catalog.mjs";
 import { unitPrice } from "./pricing.mjs";
@@ -13,7 +14,7 @@ const TZ = "+05:00", HOLD_MAX = 30, LOOK_MAX = 90, UNIT = "adult", OPTION = "DEF
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const plus = (date, time, min) => { const d = new Date(Date.parse(`${date}T${time}:00${TZ}`) + min * 60e3 + 5 * 3600e3); return d.toISOString().slice(0, 16) + TZ; };
 
-export function createResellers({ db, audit, catalog, availability, bookings, payments, accounts }) {
+export function createResellers({ db, audit, catalog, availability, bookings, payments, accounts, events }) {
   const offer = async (pid) => {
     const l = typeof pid === "string" ? await db.one(`SELECT l.* FROM listings l JOIN hosts h ON h.id=l.host_id WHERE ${ON_SALE} AND l.resell AND l.id=?`, pid) : null;
     if (!l) throw octoError("INVALID_PRODUCT_ID", "The Product ID was invalid or missing", { productId: pid ?? null });
@@ -95,6 +96,48 @@ export function createResellers({ db, audit, catalog, availability, bookings, pa
       await db.run("UPDATE listings SET resell=? WHERE id=?", Boolean(on), l.id);
       return { ok: true, resell: Boolean(on) };
     },
+    /** Places a provider keeps for one agency, with what the agency has used of them so far. */
+    async hostAllotments(credential) {
+      const h = await accounts.authHost(credential);
+      const rows = await db.all(`SELECT a.id, a.listing_id, l.i18n->'uz'->>'title' title, a.reseller_id, r.name agency, a.date_from, a.date_to, a.places, a.release_days, a.created_at,
+          (SELECT COALESCE(SUM(b.guests),0)::int FROM bookings b WHERE b.listing_id=a.listing_id AND b.reseller_id=a.reseller_id AND b.date BETWEEN a.date_from AND a.date_to AND ${LIVE.replace(/status/g, "b.status").replace(/expires_at/g, "b.expires_at")}) used
+        FROM allotments a JOIN listings l ON l.id=a.listing_id JOIN resellers r ON r.id=a.reseller_id
+        WHERE l.host_id=? AND a.ended_at IS NULL AND a.date_to >= ? ORDER BY a.date_from, a.created_at`, h.id, today());
+      return rows;
+    },
+    /**
+     * Keeps `places` at every time of an offer for one agency from `date_from` to `date_to`. Others cannot take them;
+     * what the agency has not used goes back on sale `release_days` before each visit. Bookings already made stay.
+     */
+    async giveAllotment(credential, p = {}) {
+      const l = await catalog.ownListing(credential, p.listing_id);
+      if (!l.resell) throw fail(409, "Avval taklifni agentliklarga oching", "resell");
+      const r = typeof p.reseller_id === "string" ? await db.one("SELECT id, name FROM resellers WHERE id=? AND active", p.reseller_id) : null;
+      if (!r) throw fail(404, "Agentlik topilmadi", "notfound");
+      const from = p.date_from, to = p.date_to, d = today();
+      if (!isDate(from) || !isDate(to) || from < d || to < from) throw bad("Sanalarni tekshiring");
+      if (to > addDays(d, 366) || to > addDays(from, 366)) throw bad("Bir yildan uzoq emas");
+      const places = int(p.places, "Joylar soni", 1, l.capacity), release = int(p.release_days ?? 7, "Qaytarish kuni", 0, 60);
+      return db.tx(async () => {
+        await availability.lock(l.id);
+        const { n } = await db.one("SELECT COALESCE(SUM(places),0)::int n FROM allotments WHERE listing_id=? AND ended_at IS NULL AND date_to >= ? AND date_from <= ?", l.id, from, to);
+        if (n + places > l.capacity) throw fail(409, `Bu sanalarda agentliklarga allaqachon ${n} joy ajratilgan; jami ${l.capacity} tadan oshmasin`, "too_many");
+        const aid = id("al_");
+        await db.run("INSERT INTO allotments (id, listing_id, reseller_id, date_from, date_to, places, release_days) VALUES (?,?,?,?,?,?,?)", aid, l.id, r.id, from, to, places, release);
+        await audit(l.host_id, "allotment_given", aid);
+        events?.emit("slots", { listing: l.id });
+        return { id: aid, listing_id: l.id, reseller_id: r.id, agency: r.name, date_from: from, date_to: to, places, release_days: release };
+      });
+    },
+    /** Gives the places back to everyone at once. Bookings the agency already made stay. */
+    async endAllotment(credential, aid) {
+      const h = await accounts.authHost(credential);
+      const a = await db.one("UPDATE allotments SET ended_at=now() WHERE id=? AND ended_at IS NULL AND listing_id IN (SELECT id FROM listings WHERE host_id=?) RETURNING id, listing_id", String(aid ?? ""), h.id);
+      if (!a) throw fail(404, "Topilmadi", "notfound");
+      await audit(h.id, "allotment_ended", a.id);
+      events?.emit("slots", { listing: a.listing_id });
+      return { ok: true };
+    },
     // ---- administrators ------------------------------------------------------------------------------
     async createReseller({ name, pct } = {}) {
       const n = str(name, "Nomi", 80);
@@ -133,13 +176,13 @@ export function createResellers({ db, audit, catalog, availability, bookings, pa
       option(body);
       const n = count(body.units), ids = Array.isArray(body.availabilityIds) ? body.availabilityIds : null;
       const { start, days } = ids ? { start: today(), days: LOOK_MAX } : range(body);
-      const out = (await availability.slots(l, start, days)).flatMap((d) => d.times.map((t) => slot(l, d.date, t, r, pricing, n)));
+      const out = (await availability.slots(l, start, days, null, r.id)).flatMap((d) => d.times.map((t) => slot(l, d.date, t, r, pricing, n)));
       return ids ? out.filter((a) => ids.includes(a.id)) : out;
     },
     async calendar(r, body, pricing) {
       const l = await offer(body.productId);
       option(body);
-      const n = Math.max(1, count(body.units)), { start, days } = range(body), open = new Map((await availability.slots(l, start, days)).map((d) => [d.date, d]));
+      const n = Math.max(1, count(body.units)), { start, days } = range(body), open = new Map((await availability.slots(l, start, days, null, r.id)).map((d) => [d.date, d]));
       return Array.from({ length: days }, (_, i) => {
         const date = addDays(start, i), d = open.get(date), free = d ? d.times.reduce((s, t) => s + t.free, 0) : 0, cap = d ? d.times.length * l.capacity : 0, best = d ? Math.max(0, ...d.times.map((t) => t.free)) : 0;
         return { localDate: date, available: best >= n, status: !d ? "CLOSED" : !free ? "SOLD_OUT" : free < cap / 2 ? "LIMITED" : "AVAILABLE", vacancies: d ? free : null, capacity: d ? cap : null, openingHours: [],

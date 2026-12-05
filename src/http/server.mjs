@@ -11,19 +11,24 @@ import { createSeo } from "./seo.mjs";
 import { createStatic } from "./static.mjs";
 import { createTours } from "./tours.mjs";
 import { createMaps } from "./maps.mjs";
+import { createSights } from "./sights.mjs";
+import { createActivity } from "./activity.mjs";
 import { LIMITS, createMedia } from "./media.mjs";
 import { allowed } from "../domain/team.mjs";
 
 const device = (ua = "") => [/Edg/.test(ua) ? "Edge" : /Firefox/.test(ua) ? "Firefox" : /Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Brauzer", /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : ""].filter(Boolean).join(", ");
 
+/** Public pages whose opening counts a visitor (the traveller app, the investor and impact pages). */
+const PUBLIC_PAGES = new Set(["/", "/impact", "/investorlar", "/investors"]);
+
 export function createHttp(app) {
   const { core, payments, config, live } = app;
   const photos = path.join(config.dataDir, "photos");
-  const tours = createTours(), maps = createMaps({ config, fetchFn: app.fetchFn }), media = createMedia(config);
-  const octo = createOctoApi(app), routes = createRoutes({ ...app, photos, tours, maps }), seo = createSeo(app), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
+  const tours = createTours(), maps = createMaps({ config, fetchFn: app.fetchFn }), sights = createSights({ config, fetchFn: app.fetchFn }), activity = createActivity({ db: app.db }), media = createMedia(config);
+  const octo = createOctoApi(app), routes = createRoutes({ ...app, photos, tours, maps, sights }), seo = createSeo(app), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
   const streams = new Map(); // host id → Set of open event streams
   const limitWrite = limiter(90, 60e3), limitTiles = limiter(900, 60e3), limitUpload = limiter(60, 3600e3), limitPayCallback = limiter(1200, 60e3), limitRead = limiter(600, 60e3);
-  const SESSION = config.https ? "__Host-sr" : "sr", ADMIN = config.https ? "__Host-sra" : "sra", GUEST = config.https ? "__Host-srg" : "srg";
+  const SESSION = config.https ? "__Host-sr" : "sr", ADMIN = config.https ? "__Host-sra" : "sra", GUEST = config.https ? "__Host-srg" : "srg", AGENCY = config.https ? "__Host-srp" : "srp";
 
   const server = http.createServer(async (req, res) => {
     secureHeaders(res, config);
@@ -52,7 +57,10 @@ export function createHttp(app) {
       }
 
       const jar = cookies(req), key = req.headers["x-host-key"] ?? jar[SESSION];
-      if (req.method === "POST") checkOrigin(req, config, Boolean(jar[SESSION] || jar[ADMIN] || jar[GUEST]));
+      // Daily users for the dashboard: a public page opened, or a request from someone signed in.
+      const publicPage = req.method === "GET" && PUBLIC_PAGES.has(pathname);
+      if (publicPage || (pathname.startsWith("/api/") && (jar[SESSION] || jar[GUEST] || jar[AGENCY]))) activity.track({ page: publicPage, ip, ua: String(req.headers["user-agent"] ?? ""), host: jar[SESSION], guest: jar[GUEST], agency: jar[AGENCY] });
+      if (req.method === "POST") checkOrigin(req, config, Boolean(jar[SESSION] || jar[ADMIN] || jar[GUEST] || jar[AGENCY]));
       const setCookie = (c) => res.setHeader("Set-Cookie", [...[res.getHeader("Set-Cookie") ?? []].flat(), c]);
       const session = { token: jar[SESSION], set: (v, age) => setCookie(cookie(SESSION, v, age, config.https)) };
       const adminSession = { twoStep: admins.twoStep, open: (k, c) => setCookie(cookie(ADMIN, admins.open(k, c), admins.maxAge, config.https)), close: () => setCookie(cookie(ADMIN, "", 0, config.https)) };
@@ -90,6 +98,8 @@ export function createHttp(app) {
       }
       const tile = req.method === "GET" && /^\/tiles\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/.exec(pathname);
       if (tile) { limitTiles(ip); return await maps.tile(res, +tile[1], +tile[2], +tile[3]); }
+      const sight = req.method === "GET" && /^\/sights\/([a-z0-9]{2,32})-(s|l)\.img$/.exec(pathname);
+      if (sight) { limitTiles(ip); return await sights.image(res, sight[1], sight[2]); }
       const chatLive = req.method === "GET" && /^\/api\/chats\/([A-Za-z0-9_-]{20,64})\/live$/.exec(pathname);
       if (chatLive) { limitRead(ip); return live.open(res, `c:${await core.chatId(chatLive[1])}`, ip); }
       const followTour = req.method === "GET" && /^\/api\/tours\/([A-Za-z0-9]{6})\/live$/.exec(pathname);
@@ -110,6 +120,20 @@ export function createHttp(app) {
         const text = await core.calendar(ics[1]);
         res.writeHead(200, { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'attachment; filename="mezbon.ics"', "Cache-Control": "no-store" });
         return res.end(text);
+      }
+      const pkpass = req.method === "GET" && /^\/api\/bookings\/([A-Za-z0-9_-]{1,64})\/ticket\.pkpass$/.exec(pathname);
+      if (pkpass && app.wallet?.apple) {
+        const file = await app.wallet.apple(pkpass[1]);
+        res.writeHead(200, { "Content-Type": "application/vnd.apple.pkpass", "Content-Disposition": 'attachment; filename="silkroad.pkpass"', "Cache-Control": "no-store" });
+        return res.end(file);
+      }
+      // An agency's month as a spreadsheet file: the issued invoice if there is one, otherwise the statement so far.
+      const csv = req.method === "GET" && /^\/api\/agency\/statements\/(\d{4}-\d{2})\.csv$/.exec(pathname);
+      if (csv) {
+        limitRead(ip);
+        const r = await app.agencies.agencyOf(jar[AGENCY]), v = await app.agencies.agencyStatement(r, csv[1]);
+        res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="silkroad-${v.id ?? csv[1]}.csv"`, "Cache-Control": "no-store" });
+        return res.end(app.agencies.invoiceCsv(v));
       }
       const feed = req.method === "GET" && /^\/calendar\/([A-Za-z0-9_-]{32})\.ics$/.exec(pathname);
       if (feed) {
@@ -133,7 +157,7 @@ export function createHttp(app) {
             limitWrite(ip);
             body = await readJson(req, /\/photo$|\/review$|^\/api\/host\/(avatar|photos)$/.test(pathname) ? 4e6 : 20e3);
           } else limitRead(ip);
-          return json(200, await r.fn({ id: m[1], q: url.searchParams, body, key, ip, label: device(req.headers["user-agent"]), session, adminSession, guest: { token: jar[GUEST], set: (v, age) => setCookie(cookie(GUEST, v, age, config.https)) } }));
+          return json(200, await r.fn({ id: m[1], q: url.searchParams, body, key, ip, label: device(req.headers["user-agent"]), session, adminSession, guest: { token: jar[GUEST], set: (v, age) => setCookie(cookie(GUEST, v, age, config.https)) }, agencyCookie: { token: jar[AGENCY], set: (v, age) => setCookie(cookie(AGENCY, v, age, config.https)) } }));
         }
         throw fail(404, "Topilmadi", "notfound");
       }

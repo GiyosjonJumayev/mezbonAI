@@ -126,6 +126,7 @@ export function art(seed, category) {
 
 /** Small line icons, one per category plus interface glyphs. 24 px grid, drawn with currentColor. */
 const ICONS = {
+  eye: "M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12zM12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0", mail: "M3 5h18v14H3zM3 6l9 7 9-7",
   pottery: "M6 7h12M8 7c-4 5-3 12 2 14h4c5-2 6-9 2-14M9 3h6v4H9z", ikat: "M12 3l6 9-6 9-6-9zM12 8l3 4-3 4-3-4z", embroidery: "M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v6M12 15v6M3 12h6M15 12h6M6 6l4 4M14 14l4 4M18 6l-4 4M10 14l-4 4",
   cooking: "M3 11h18a9 9 0 0 1-18 0zM8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4", bread: "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 12h.01", carpet: "M4 5h16v14H4zM8 5v14M16 5v14M12 9l3 3-3 3-3-3z", wood: "M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6z", metal: "M4 20l5-5M8 14l8-11 4 4-11 8zM6 18l-2 2",
   village: "M3 20l6-10 4 6 3-4 5 8zM17 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0", tour: "M5 21V11c0-5 7-6 7-9 0 3 7 4 7 9v10M9 21v-6a3 3 0 0 1 6 0v6M3 21h18",

@@ -82,6 +82,11 @@ export function createMail({ db, config, transport = config.mail && nodemailer.c
       const lang = LANGS.includes(l.lang) ? l.lang : "en", t = (k) => UI[k][lang];
       return queue(l.email, `${l.host_name}: ${t("answerTitle")}`, { title: t("answerTitle"), lines: [`${t("yourQuestion")}: ${l.text}`, `${l.host_name}: ${l.answer_translated}`], button: { text: t("contactProvider"), url: `${config.publicUrl}/?host=${l.host_id}&lang=${lang}` } }, lang);
     },
+    /** SilkRoad credit for the next experience, after a visit. */
+    credit(c) {
+      const lang = LANGS.includes(c.lang) ? c.lang : "en", t = (k) => UI[k][lang];
+      return queue(c.email, `${t("creditTitle")}: ${uzs(c.amount, lang)}`, { title: t("creditTitle"), lines: [`${t("creditEarned")}: ${uzs(c.amount, lang)}`, `${t("creditBalance")}: ${uzs(c.balance, lang)}`, `${t("creditCode")}: ${c.code}`, t("creditHow")], button: { text: t("creditOpen"), url: `${config.publicUrl}/?giftcard=${c.token}&lang=${lang}` } }, lang);
+    },
     /** For a guest who brought a friend. */
     reward(to, code, lg) {
       const lang = LANGS.includes(lg) ? lg : "en", t = (k) => UI[k][lang];

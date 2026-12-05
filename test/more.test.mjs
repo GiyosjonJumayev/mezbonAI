@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { addDays, isoWeekday } from "../src/lib/util.mjs";
 import { UI } from "../src/lib/i18n.mjs";
-import { day, req, serve, settle, setup, status } from "./helpers.mjs";
+import { day, eventually, req, serve, settle, setup, status } from "./helpers.mjs";
 
 const MAIL = { SMTP_URL: "smtp://mail.test", MAIL_FROM: "SilkRoad <x@example.com>" };
 const weekday = (n) => { let d = day(n); while (isoWeekday(d) > 5) d = addDays(d, 1); return d; };
@@ -82,8 +82,7 @@ test("group requests: the host quotes a time and one price, the guest books it, 
   const other = await s.core.createHost("Other");
   await status(s.core.answerGroup(other.key, r.id, { time: "10:00", total_uzs: 1500000 }), 404);
   await s.core.answerGroup(h.key, r.id, { time: "10:00", total_uzs: 1500000, note: "Lunch included" });
-  await flush();
-  const quote = sent.find((m) => m.to === "t@example.com");
+  const quote = await eventually(async () => { await flush(); return sent.find((m) => m.to === "t@example.com"); });
   assert.ok(quote.subject.includes(UI.quoteTitle.fr) && quote.text.includes(`/?q=${token}`) && quote.text.includes("1 500 000"));
   const seen = await s.core.groupRequest(token);
   assert.deepEqual([seen.status, seen.quote.total_uzs, seen.quote.time], ["quoted", 1500000, "10:00"]);

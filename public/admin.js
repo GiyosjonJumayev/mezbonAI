@@ -3,6 +3,7 @@
 import { PAY_NAME, act, api, ask, copy, el, som, toast } from "/common.js";
 import { icon } from "/art.js";
 import { themePicker } from "/pwa.js";
+import { secretField } from "/signin.js";
 
 const app = document.getElementById("app"), prefs = document.getElementById("prefs");
 const page = (...kids) => app.replaceChildren(el("div.wrap", {}, ...kids));
@@ -24,10 +25,31 @@ const run = (fn) => act(fn, explain);
 export async function login() {
   const { twoStep } = await api("/api/admin/door");
   prefs.replaceChildren(theme);
-  const code = el("input", { inputmode: "numeric", autocomplete: "one-time-code", maxlength: 8, required: twoStep });
-  const key = el("input", { type: "password", required: true, autocomplete: "current-password", maxlength: 200 });
-  const go = run(async () => { await api("/api/admin/login", { key: key.value, code: code.value }); key.value = ""; await hooks.boot(); });
-  page(el("form.card", { style: "max-width:460px;margin-inline:auto;width:100%", onsubmit: (e) => { e.preventDefault(); go({ currentTarget: e.submitter }); } }, el("h1", {}, "Ma’muriyat"), el("label", {}, "Ma’muriyat kaliti", key), twoStep && el("label", {}, "Ilovadagi 6 xonali kod", code), el("button.primary", { type: "submit" }, icon("key", 20), "Kirish"), el("p.small.muted", {}, "Kalit serverdagi ADMIN_KEY sozlamasida turadi.")));
+  const key = el("input", { type: "password", id: "admin-key", required: true, autocomplete: "current-password", maxlength: 200, spellcheck: "false", autocapitalize: "off" });
+  const code = el("input.code", { id: "admin-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: 6, pattern: "[0-9]{6}", required: twoStep, "aria-describedby": "admin-code-hint",
+    oninput: () => { code.value = code.value.replace(/\D/g, "").slice(0, 6); } });
+  const msg = el("p.formerr", { role: "alert", hidden: true });
+  const fail = (text) => { msg.textContent = text; msg.hidden = !text; };
+  const btn = el("button.primary.wide", { type: "submit" }, icon("key", 20), "Kirish");
+  const form = el("form.stack.card.admindoor", { noValidate: true, onsubmit: async (e) => {
+    e.preventDefault(); fail("");
+    if (!key.value) { fail("Ma’muriyat kalitini kiriting."); key.focus(); return; }
+    if (twoStep && !/^\d{6}$/.test(code.value)) { fail("Ilovadagi 6 xonali kodni kiriting."); code.focus(); return; }
+    btn.disabled = true; btn.setAttribute("aria-busy", "true");
+    try { await api("/api/admin/login", { key: key.value, code: code.value }); key.value = ""; await hooks.boot(); }
+    catch (err) {
+      fail(err.status === 429 ? "Urinishlar juda ko‘p. Xavfsizlik uchun kirish 15 daqiqaga to‘xtatildi." : err.status === 401 || err.status === 403 ? (twoStep ? "Kalit yoki kod noto‘g‘ri. Kod har 30 soniyada yangilanadi." : "Kalit noto‘g‘ri.") : explain(err));
+      (twoStep && key.value ? code : key).select();
+    } finally { btn.disabled = false; btn.removeAttribute("aria-busy"); }
+  } },
+    el("div.row", { style: "gap:12px" }, el("span.doormark", { "aria-hidden": "true" }, icon("shield", 26)), el("div.stack", { style: "gap:2px" }, el("h1", {}, "Ma’muriyat"), el("p.small.muted", {}, "Faqat platforma ma’murlari uchun. Har bir amal o‘chirib bo‘lmaydigan jurnalga yoziladi."))),
+    el("label", { for: "admin-key" }, "Ma’muriyat kaliti"), secretField(key, { show: "Kalitni ko‘rsatish", hide: "Kalitni yashirish", capsOn: "Caps Lock yoqilgan" }),
+    twoStep && [el("label", { for: "admin-code" }, "Ilovadagi kod"), code, el("p.small.muted", { id: "admin-code-hint" }, "Google Authenticator yoki shunga o‘xshash ilovadagi 6 xonali kod.")],
+    msg, btn,
+    el("p.small.muted", {}, "Kalit serverdagi ADMIN_KEY sozlamasida turadi. Sessiya 8 soatdan keyin yopiladi."),
+    el("p.small", {}, el("a", { href: "/" }, "← Saytga qaytish")));
+  page(form);
+  key.focus();
 }
 
 let q = "";
@@ -62,7 +84,7 @@ function payout(h) {
 export async function operations(root) {
   const a = await api("/api/admin");
   sample ??= !a.methods.some((m) => m !== "test"); // a demonstration starts with its sample data
-  const c = a.counts, box = el("div"), letters = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), sellers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), codes = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), payouts = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), numbers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")),  search = el("input", { type: "search", value: q, placeholder: "Ism yoki ID", "aria-label": "Mezbon qidirish" });
+  const c = a.counts, box = el("div"), ilinks = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), letters = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), sellers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), codes = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), payouts = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), numbers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")),  search = el("input", { type: "search", value: q, placeholder: "Ism yoki ID", "aria-label": "Mezbon qidirish" });
   const pay = (p) => el("span.badge" + (PAY_STATUS[p.status]?.[1] ?? ""), {}, PAY_STATUS[p.status]?.[0] ?? p.status);
   root.replaceChildren(el("div.stack.ops", {},
     el("div.tiles", {}, [["Mezbonlar", c.hosts], ["Sotuvdagi takliflar", c.listings], ["Javob kutayotgan bronlar", c.waiting], ["Tasdiqlangan bronlar", c.confirmed], ["Qabul qilingan pul", som(c.received)]].map(([k, v]) => el("div.card.tile", {}, el("b", {}, String(v)), el("span.muted", {}, k)))),
@@ -78,10 +100,11 @@ export async function operations(root) {
     card("Sotuv hamkorlari (OCTO API)", sellers),
     card("Niyat xatlari", letters),
     card("Investor ko‘rsatkichlari", numbers),
+    card("Investor havolalari", ilinks),
     card("Mezbonlar", el("form.compose", { role: "search", onsubmit: (e) => { e.preventDefault(); q = search.value.trim(); hosts(box).catch((x) => toast(explain(x), true)); } }, search, el("button", { type: "submit" }, icon("search", 20), "Qidirish")), box),
     card("So‘nggi to‘lovlar", a.payments.length ? table("To‘lovlar", ["Vaqt", "Turi", "Usul", "Summa", "Holati", "Izoh"], a.payments.map((p) => [when(p.created_at), KIND[p.kind] ?? "Bron", PROVIDER[p.provider], som(p.amount_uzs), pay(p), p.note ?? ""])) : el("p.muted", {}, "Hali to‘lov yo‘q.")),
     card("Amallar jurnali", a.audit.length ? table("Jurnal", ["Vaqt", "Kim", "Amal", "Obyekt"], a.audit.map((x) => [when(x.at), x.actor === "system" ? "tizim" : x.actor === "admin" ? "ma’mur" : x.actor, ACTION[x.action] ?? x.action, x.target])) : el("p.muted", {}, "Hali yozuv yo‘q."))));
-  await Promise.all([hosts(box), investor(numbers),  letterList(letters), sellerList(sellers), promoList(codes), payoutList(payouts)]);
+  await Promise.all([hosts(box), investor(numbers), investorLinks(ilinks), letterList(letters), sellerList(sellers), promoList(codes), payoutList(payouts)]);
 }
 
 // ---- payouts ----------------------------------------------------------------------------------------
@@ -206,6 +229,25 @@ export async function heritageNumbers(box) {
     el("p.small.muted", {}, "Har bir tashrifchi har bir obida va amal uchun yarim soatda bir marta sanaladi. Shaxsiy ma’lumot saqlanmaydi."),
     el("div.tiles.three", {}, [["Obida sahifasi ko‘rildi", T.views], ["Sayohat boshlandi", T.tours, `oxirigacha: ${pct(h.finish_rate)}`], ["AI gidga savollar", T.questions], ["AR ochildi", T.ar], ["Taklifga o‘tdi", T.clicks, `ko‘rishdan: ${pct(h.click_rate)}`], ["Guruh sayohatlari / saytlarga qo‘yilgan", `${T.groups} / ${T.embeds}`]].map(([k, v, sub]) => el("div.card.tile", {}, el("b", {}, String(v)), el("span.muted", {}, k), sub && el("span.small.muted", {}, sub)))),
     table("Obidalar", ["Obida", "Ko‘rish", "Sayohat", "Oxirigacha", "Savol", "AR", "Taklifga", "Guruh", "Saytda"], h.sites.map((x) => [x.name, x.views, x.tours, x.finished, x.questions, x.ar, x.clicks, x.groups, x.embeds].map(String)))));
+}
+
+// ---- private links for investors ------------------------------------------------------------------
+/** A link that shows one investor the live numbers until it expires; it is shown once, then only its use is listed. */
+async function investorLinks(box) {
+  const list = await api("/api/admin/investor-links"), again = () => investorLinks(box).catch((x) => toast(x.message, true));
+  const label = el("input", { maxlength: 80, required: true, "aria-label": "Kimga (fond yoki ism)", placeholder: "Kimga: fond yoki ism" });
+  const days = el("select", { "aria-label": "Muddati" }, [[7, "7 kun"], [30, "30 kun"], [90, "90 kun"]].map(([v, t]) => el("option", { value: v, selected: v === 30 }, t)));
+  const made = el("div");
+  const state = (l) => (l.revoked_at ? "bekor qilingan" : new Date(l.expires_at) < new Date() ? "muddati o‘tgan" : `${when(l.expires_at)} gacha`);
+  box.replaceChildren(el("div.stack", { style: "gap:14px" },
+    el("p.small.muted", {}, "Investor havolani ochganda ma’mur kirishisiz jonli raqamlarni ko‘radi: aylanma, daromad, voronka, oylik o‘sish. Havola bir marta ko‘rsatiladi; uni faqat shu investorga yuboring."),
+    el("form.row", { onsubmit: act(async (e) => { e.preventDefault(); const l = await api("/api/admin/investor-links", { label: label.value, days: Number(days.value) }); label.value = "";
+      await again(); made.replaceChildren(el("div.note.ok.stack", { role: "status", style: "gap:8px" }, el("b", {}, `${l.label} uchun havola (${l.days} kun). Hozir nusxa oling: boshqa ko‘rsatilmaydi.`), el("code", { style: "overflow-wrap:anywhere" }, l.url),
+        el("button.mini", { type: "button", onclick: () => copy(l.url).then(() => toast("Nusxa olindi")) }, "Nusxa olish"))); }) }, label, days, el("button.primary", { type: "submit" }, "Havola yaratish")),
+    made,
+    list.length ? table("Investor havolalari", ["Kimga", "Yaratilgan", "Holati", "Ochilgan", "Oxirgi marta", el("span.vh", {}, "Amallar")], list.map((l) => [l.label, when(l.created_at), state(l), String(l.views), l.last_seen_at ? when(l.last_seen_at) : "—",
+      !l.revoked_at && new Date(l.expires_at) > new Date() ? el("button.mini.text.danger", { type: "button", onclick: act(async () => { if (!(await ask(`${l.label}: havola bekor qilinsinmi? U darhol ishlamay qoladi.`, "Ha, bekor qilish", "Yo‘q"))) return; await api(`/api/admin/investor-links/${l.id}/revoke`, {}); toast("Havola bekor qilindi"); await again(); }) }, "Bekor qilish") : ""]))
+      : el("p.muted", {}, "Hali havola yaratilmagan.")));
 }
 
 // ---- numbers for investors ----------------------------------------------------------------------
