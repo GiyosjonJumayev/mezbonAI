@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 31.0
+# SilkRoad Experience OS 32.0
 
 **AI-powered Tourism Business Operating System.** Every Local Experience. One Digital Platform. [O‘zbekcha](docs/README.uz.md)
 
@@ -20,6 +20,40 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Six-digit e-mail codes** | Sign in on any device with a code that arrives by e-mail. It works once, for 10 minutes and 5 tries, is stored only as a hash, and the answer never reveals whether an address has an account. The e-mail link still works too. |
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
+
+## New in 32.0: a host academy and a quality mark
+
+Six short lessons in the cabinet (welcoming guests, food hygiene, workshop safety, different needs, fair prices, foreign guests and personal data), each with a three-question test graded on the server. Passing all six shows travellers "Trained host" in their language. The SilkRoad quality mark also needs verification and at least three guest ratings averaging 4.5, and is worked out each time, so it is lost when ratings fall. It is the platform's own mark, not a state certificate, and the cabinet says so.
+
+## New in 32.0: a simpler way to post an offer
+
+While a provider speaks or types, the five things to say (what, where, how long, price, group size) are ticked off. The editor is now seven numbered steps instead of one long form, with a readiness list whose items jump to the field, ready-made durations and start times, drag-and-drop photos with short tips, the guest's view of the card, what the provider keeps per guest after commission, and the price range of similar offers. A draft saves itself after each change; a live offer changes only on "Saqlash". On a phone the list shows only what is missing.
+
+## New in 32.0: a regional tourism report for the Tourism Committee
+
+`/qomita` is one printable page for the Tourism Committee (the whole country) or a regional tourism department (its own region), for 30 days, 90 days or a year.
+
+| | |
+|---|---|
+| **What it shows** | Visits that happened (paid, confirmed, not refunded), guests, guests who booked in a foreign language, guest nights in family guesthouses, money that reached local businesses and their share of takings, the share earned outside Tashkent, regions reached, active businesses and unanswered searches. Then: every region side by side (guests, visits, guest nights, business income, live offers, businesses, place-page views, unanswered searches), 12 months of trend, booking languages, citizenships of foreign guests, popular kinds of experience, the most viewed places, demand gaps ("searched, found nothing") with the biggest one named, E-mehmon registration discipline, and businesses (registered, new, selling, verified, by type). |
+| **Privacy** | Counts and sums only: no name, phone, e-mail or passport. Business income is shown for a region or month only when at least three businesses earned, so no one's own income can be read. Sample businesses and test money are left out on a real site; the demo says plainly that its numbers are samples. |
+| **Access** | The administrator makes a read-only link in /admin ("Turizm qo‘mitasi va hududlar uchun havolalar"): for whom, for the whole country or one region, for 30, 90 or 365 days. Only the hash of its secret is kept; the secret leaves the address bar at once and stays only in that browser tab. A regional link always shows its own region. Each opening is counted and a link can be withdrawn. A signed-in administrator opens the same page without a link. |
+| **Output** | Print or save as PDF (a clean print layout), and CSV of the regions table. |
+
+## New in 32.0: overnight stays and registering foreign guests (E-mehmon)
+
+A foreign visitor who sleeps at a provider's home has to be registered at the place of stay in the state's E-mehmon system. For a family guesthouse or a village host this has been a reason to say no to overnight guests. SilkRoad now carries the paperwork from booking to registration.
+
+| | |
+|---|---|
+| **Offers with nights** | A provider sets "nights" (0 to 30) on an offer, for example a village day with one night. Travellers see "Overnight stay with your host"; a booking keeps the nights it was sold with. Tickets and transfers cannot have nights. |
+| **Passport details before arrival** | The booking page shows a registration card in the traveller's language (10 languages): one form per guest with surname and given names in Latin letters as in the passport, citizenship (every country, named in the reader's language), sex, date of birth, passport number, passport expiry, date of entry and visa. Citizens of Uzbekistan give only their name. The form checks what the server checks (Latin letters, passport format, a passport valid for the whole stay) and asks for consent. The traveller then sees a masked copy (passport ending •••678) and can correct it until the host has registered them. |
+| **Sealed for one provider** | The details are encrypted with AES-256-GCM, bound to the booking, readable only by the provider of that booking (owner or manager, not a guide who is not assigned) and never by the dashboard. Every opening is written to the audit log. They are wiped 30 days after departure, or as soon as a booking is cancelled; the record that registration was done stays. |
+| **The provider's «Ro‘yxat» tab** | Overnight guests with their status (waiting for details, to register, late, registered), the deadline, citizenships, and the details in a table with a copy button for every value, to type into E-mehmon. "Registered" takes an optional E-mehmon number and works also when the guest showed a paper passport at the door. |
+| **Reminders** | The traveller gets an e-mail in their language three days before arrival if no details came; the provider gets a notification and an e-mail on the day of arrival and again when it is not marked as registered three hours after arrival (`STAY_GRACE_HOURS`). Accommodation registers a guest [at the moment of arrival](https://lex.uz/docs/8644096) (decree PF-255 of 1 December 2026). Each is sent once. |
+| **For the administrator and the regional report** | The dashboard's «Ro‘yxat» tab shows overnight bookings, guest nights, foreign guests, the share who sent details in advance, the share registered on time, late registrations now, citizenships and regions, with CSV. Counts only. |
+
+SilkRoad does not file anything with the state itself: there is no public E-mehmon interface for this, and the rules change (a new decree on registering foreigners was signed on 1 December 2026). The provider stays responsible for registration and is told to check the current procedure and deadline on [emehmon.uz](https://emehmon.uz).
 
 ## Administrator dashboard: who uses the platform, and the money
 
@@ -297,7 +331,7 @@ Plans for what comes next: [docs/ROADMAP.md](docs/ROADMAP.md).
 | | |
 |---|---|
 | **PostgreSQL** | Every rule that protects money or places is enforced by the database as well as the code. |
-| **Real payments** | Octo (Visa, Mastercard, Uzcard, Humo) and Payme, with refunds, plans and a payout ledger. |
+| **Real payments** | Octo and Uzum Checkout (Visa, Mastercard, Uzcard, Humo), Click and Payme, with refunds, plans and a payout ledger. |
 | **Trip planner** | A route built only from places that are really free, reserved as a whole or not at all. |
 | **Passkeys** | Providers sign in with a fingerprint, face or PIN. There are no passwords to steal. |
 | **Administration** | Verified hosts, reports, suspension, refunds, payouts and an audit log that cannot be edited. |
@@ -354,13 +388,15 @@ The server refuses to start in production without HTTPS and an admin key. Step b
 
 Guests pay on the payment company's own page. Card data never reaches this server.
 
-| | Octo | Click | Payme |
-|---|---|---|---|
-| Cards | Visa, Mastercard, Uzcard, Humo | Uzcard, Humo | Uzcard, Humo |
-| How a payment is trusted | The server asks Octo itself; amount and id must match | Signed Prepare and Complete calls | Payme calls with its own key |
-| Address to register | sent with each payment | `https://your-domain/pay/click` | `https://your-domain/pay/payme` |
-| Refunds | automatic, whole or part | automatic, whole, within the month | made in Payme's cabinet, recognised automatically |
-| Whole trip in one payment | yes | no | no |
+| | Octo | Uzum Checkout | Click | Payme |
+|---|---|---|---|---|
+| Cards | Visa, Mastercard, Uzcard, Humo | Visa, Mastercard, Uzcard, Humo | Uzcard, Humo | Uzcard, Humo |
+| How a payment is trusted | The server asks Octo itself; amount and id must match | The server asks Uzum itself (callbacks are unsigned); amount and order must match | Signed Prepare and Complete calls | Payme calls with its own key |
+| Address to register | sent with each payment | `https://your-domain/pay/uzum` | `https://your-domain/pay/click` | `https://your-domain/pay/payme` |
+| Refunds | automatic, whole or part | automatic, whole or part, same key on every retry | automatic, whole, within the month | made in Payme's cabinet, recognised automatically |
+| Whole trip in one payment | yes | yes | no | no |
+
+Step-by-step connection guide in Uzbek: [docs/TOLOVLAR.md](docs/TOLOVLAR.md).
 
 Set the keys of at least one company in `.env`. Test payments switch off as soon as one is set.
 

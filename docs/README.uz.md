@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 31.0
+# SilkRoad Experience OS 32.0
 
 **AI-powered Tourism Business Operating System**
 
@@ -19,6 +19,36 @@ Oddiy marketplace emas. Bu mahalliy turizm bizneslarini raqamlashtiradigan, ular
 3. **Tourism Intelligence**: talab va biznes natijalari.
    - Daromad, konversiya, eng band vaqtlar, kelmaganlar, CSV.
    - Narx taqqosi, javobsiz talab, turistlar qidirgan sanalar va tillar.
+
+## 32.0 da yangi: mezbonlar akademiyasi va sifat belgisi
+
+Kabinetda oltita qisqa dars: mehmonni kutish, gigiena, xavfsizlik, turli ehtiyojlar, halol narx, xorijlik mehmon va shaxsiy ma’lumot. Har birida server tekshiradigan uch savollik test. Hammasidan o‘tgan mezbonda «O‘qigan mezbon» belgisi chiqadi. SilkRoad sifat belgisi uchun tekshiruv va kamida uchta bahodan o‘rtacha 4,5 ham kerak; baho tushsa, belgi yo‘qoladi. Bu platforma belgisi, davlat sertifikati emas.
+
+## 32.0 da yangi: taklif joylashtirish osonlashdi
+
+Mezbon gapirgan yoki yozgan sari beshta muhim narsa (nima, qayerda, qancha vaqt, narx, necha kishi) belgilanib boradi. Bitta uzun forma o‘rniga yettita raqamlangan qadam: maydonga olib boradigan tayyorlik ro‘yxati, tayyor davomiylik va vaqtlar, rasmni sudrab tashlash, mehmon ko‘radigan karta, komissiyadan keyin sizga qoladigan summa va o‘xshash takliflar narxi. Qoralama o‘zi saqlanadi; sotuvdagi taklif faqat «Saqlash» bosilganda o‘zgaradi. Telefonda faqat yetishmayotgan narsalar ko‘rinadi.
+
+## 32.0 da yangi: Turizm qo‘mitasi uchun hududiy hisobot
+
+`/qomita` — Turizm qo‘mitasi (butun respublika) yoki viloyat turizm boshqarmasi (o‘z hududi) uchun chop etiladigan bitta sahifa: 30 kun, 90 kun yoki 1 yil.
+
+- **Nimani ko‘rsatadi.** Amalga oshgan tashriflar (to‘langan, tasdiqlangan, qaytarilmagan), mehmonlar, chet tilida bron qilganlar, oilaviy mehmon uylaridagi mehmon-kechalar, mahalliy bizneslarga tushgan daromad va uning tushumdagi ulushi, Toshkentdan tashqaridagi ulush, tashrif bo‘lgan hududlar, daromad olgan bizneslar, javobsiz qidiruvlar. Keyin: barcha hududlar yonma-yon, 12 oylik dinamika, bron tillari, xorijlik mehmonlarning fuqaroligi, mashhur yo‘nalishlar, eng ko‘p ko‘rilgan joylar, talab bo‘shliqlari (eng kattasi nomi bilan), E-mehmon intizomi va bizneslar (ro‘yxatdan o‘tgan, yangi, sotayotgan, tekshirilgan, turi bo‘yicha).
+- **Maxfiylik.** Faqat sonlar: ism, telefon, email yoki pasport yo‘q. Biznes daromadi hudud yoki oy bo‘yicha kamida uchta biznes daromad olganda ko‘rsatiladi. Haqiqiy saytda namuna bizneslar va sinov to‘lovlari sanalmaydi.
+- **Kirish.** Ma’mur /admin da faqat o‘qish uchun havola yaratadi: kimga, butun respublika yoki bitta hudud, 30/90/365 kun. Faqat sirning xeshi saqlanadi; sir manzil satridan darhol olib tashlanadi. Hududiy havola doim o‘z hududini ko‘rsatadi. Har bir ochilish sanaladi, havolani bekor qilish mumkin. Kirgan ma’mur sahifani havolasiz ochadi.
+- **Natija.** Chop etish yoki PDF, hududlar jadvali CSV.
+
+## 32.0 da yangi: tunab qolish va xorijlik mehmonni ro‘yxatga olish (E-mehmon)
+
+Mezbon uyida tunab qoladigan xorijlik mehmon yashash joyida E-mehmon tizimida ro‘yxatga olinishi kerak. Oilaviy mehmon uyi yoki qishloq mezboni uchun bu tunab qoladigan mehmondan voz kechish sababi bo‘lib kelgan. Endi SilkRoad bron qilishdan ro‘yxatga olishgacha bo‘lgan ishni yengillashtiradi.
+
+- **Tunab qolinadigan taklif.** Mezbon taklifda «Tunab qolish, kecha» (0–30) ni belgilaydi. Sayohatchi «Mezbon uyida tunash» belgisini ko‘radi; bron sotilgan paytdagi kechalar sonini saqlaydi. Chipta va transferda tunash bo‘lmaydi.
+- **Pasport ma’lumotlari oldindan.** Bron sahifasida sayohatchining tilida (10 til) ro‘yxat kartasi: har bir mehmon uchun familiya va ism (pasportdagidek, lotincha), fuqarolik, jinsi, tug‘ilgan sana, pasport raqami va muddati, kirgan sana, viza. O‘zbekiston fuqarosi faqat ismini yozadi. Forma server tekshiradigan narsalarni tekshiradi va rozilik so‘raydi. Keyin sayohatchi yashirilgan nusxani ko‘radi (•••678) va mezbon ro‘yxatga olguncha tuzatishi mumkin.
+- **Faqat shu mezbon uchun shifrlangan.** AES-256-GCM, bronga bog‘langan; faqat shu bron mezboni (egasi yoki menejer) ochadi, ma’muriyat paneli ko‘rmaydi. Har bir ochilish jurnalga yoziladi. Ma’lumotlar ketgandan 30 kun keyin yoki bron bekor qilinishi bilan o‘chiriladi; ro‘yxatga olingani haqidagi yozuv qoladi.
+- **Mezbon kabinetida «Ro‘yxat» bo‘limi.** Holat (ma’lumot kutilmoqda, ro‘yxatga olish kerak, muddati o‘tgan, ro‘yxatga olingan), muddat, fuqaroliklar; E-mehmon’ga kiritish uchun har bir qiymatni nusxalash tugmasi bilan jadval. «Ro‘yxatga oldim» ixtiyoriy raqam bilan, mehmon pasportini eshik oldida ko‘rsatgan bo‘lsa ham ishlaydi.
+- **Eslatmalar.** Ma’lumot kelmasa, sayohatchiga kelishidan 3 kun oldin o‘z tilida email; mezbonga kelish kuni va kelganidan 3 soat o‘tib belgi qo‘yilmagan bo‘lsa (`STAY_GRACE_HOURS`) xabar va email. Joylashtirish joyi mehmonni [kelgan paytida](https://lex.uz/docs/8644096) ro‘yxatga oladi (PF-255, 2026-yil 1-dekabr). Har biri bir marta.
+- **Ma’muriyat va hududiy hisobot.** Paneldagi «Ro‘yxat» bo‘limi: tunab qolinadigan bronlar, mehmon-kechalar, xorijlik mehmonlar, oldindan ma’lumot yuborganlar va o‘z vaqtida ro‘yxatga olinganlar ulushi, hozir muddati o‘tganlar, fuqaroliklar va hududlar, CSV. Faqat sonlar.
+
+SilkRoad davlat tizimiga o‘zi hech narsa yubormaydi: buning uchun ochiq E-mehmon interfeysi yo‘q, qoidalar esa o‘zgarib turadi (xorijliklarni ro‘yxatga olish bo‘yicha yangi farmon 2026-yil 1-dekabrda imzolangan). Ro‘yxatga olish uchun mezbonning o‘zi javobgar; amaldagi tartib va muddatni [emehmon.uz](https://emehmon.uz) dan tekshirishi so‘raladi.
 
 ## Ma’muriyat paneli: kim foydalanmoqda va daromad
 

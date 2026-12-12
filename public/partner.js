@@ -1,11 +1,11 @@
 // Letter of intent: read it, sign it, keep the link. The link is the only key to the letter.
-import { act, api, ask, copy, el, som, toast } from "/common.js";
+import { act, api, ask, copy, el, som, toast, dateFmt } from "/common.js";
 import { icon } from "/art.js";
 import { demoBanner, themePicker } from "/pwa.js";
 
 const app = document.getElementById("app"), page = (...kids) => app.replaceChildren(el("div.wrap", {}, ...kids));
 document.getElementById("prefs").append(themePicker({ theme: "Mavzu", auto: "Avtomatik", light: "Yorug‘", dark: "Qorong‘i" }));
-const day = (iso) => new Intl.DateTimeFormat("uz", { timeZone: "Asia/Tashkent", day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
+const day = (iso) => dateFmt("uz", { timeZone: "Asia/Tashkent", day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
 const STATE = { signed: ["Imzolandi. Jamoa qo‘ng‘iroq qiladi", ".warn"], verified: ["Qo‘ng‘iroq bilan tasdiqlangan", ".ok"], joined: ["Siz platformadasiz", ".ok"], rejected: ["Qabul qilinmadi", ""], withdrawn: ["Qaytarib olingan", ""] };
 let cfg;
 

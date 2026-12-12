@@ -50,7 +50,14 @@ export function createMail({ db, config, transport = config.mail && nodemailer.c
       if (["paid", "confirmed", "reminder"].includes(type)) lines.push(`${t("where")}: ${[type === "paid" ? null : b.address, b.address?.includes(b.place) && type !== "paid" ? null : b.place, REGION_NAMES[b.region]?.[lang]].filter(Boolean).join(", ")}`);
       if (["confirmed", "reminder"].includes(type)) { if (b.host_phone) lines.push(`${t("callHost")}: ${b.host_phone}`); if (b.lat != null) lines.push(`${t("openMap")}: ${mapLink(b)}`); }
       if (["paid", "refunded"].includes(type)) lines.push(`${t("total")}: ${uzs(b.total_uzs, lang)}`);
+      if (b.nights > 0 && ["paid", "confirmed"].includes(type)) lines.push(t("stayText"));
       return queue(b.guest_email, `${b.i18n[lang].title}: ${says}`, { title: b.i18n[lang].title, lines, button: { text: t("open"), url: `${config.publicUrl}/?b=${b.token}&lang=${lang}` } }, lang);
+    },
+    /** Before an overnight stay: the passport details the provider needs to register the guests. */
+    stay(b) {
+      if (!b.guest_email) return false;
+      const lang = LANGS.includes(b.lang) ? b.lang : "en", t = (k) => UI[k][lang];
+      return queue(b.guest_email, `${b.i18n[lang].title}: ${t("stayMail")}`, { title: t("stayMail"), lines: [b.i18n[lang].title, `${t("date")}: ${longDate(b.date, lang)}, ${b.time}`, t("stayText"), t("stayPrivacy")], button: { text: t("staySend"), url: `${config.publicUrl}/?b=${b.token}&lang=${lang}#stay` } }, lang);
     },
     /** One reminder that a hold ran out while the place is still free. */
     recall(b) {

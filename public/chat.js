@@ -1,6 +1,6 @@
 // The traveller's side of a conversation: messages in their own language, the words as written one tap away,
 // any message in any other language, ready phrases that are exact in every language, live updates.
-import { api, el, store, subscribe, toast, uzs } from "/common.js";
+import { api, el, store, subscribe, toast, uzs, dateFmt } from "/common.js";
 import { icon } from "/art.js";
 import { mapLinks, slippyMap } from "/map.js";
 
@@ -8,8 +8,8 @@ import { mapLinks, slippyMap } from "/map.js";
 export const myChats = () => store.json("chats", []);
 export const keepChat = (token) => store.set("chats", JSON.stringify([token, ...myChats().filter((x) => x !== token)].slice(0, 30)));
 
-const day = (iso, lang) => { try { return new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "long" }).format(new Date(iso)); } catch { return iso.slice(0, 10); } };
-const time = (iso, lang) => { try { return new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" }).format(new Date(iso)); } catch { return iso.slice(11, 16); } };
+const day = (iso, lang) => { try { return dateFmt(lang, { weekday: "short", day: "numeric", month: "long" }).format(new Date(iso)); } catch { return iso.slice(0, 10); } };
+const time = (iso, lang) => { try { return dateFmt(lang, { hour: "2-digit", minute: "2-digit" }).format(new Date(iso)); } catch { return iso.slice(11, 16); } };
 
 /** Photos on the whole screen: swipe, arrow keys, or the buttons. */
 function viewer(items, at, words) {
@@ -43,7 +43,7 @@ function placeCard(m, words) {
 /** A ready-to-book offer from the provider. Its price is today's; the traveller books it with one tap while there is room. */
 function offerCard(m, words, lang, book) {
   const o = m.offer, state = o.gone ? words.offerGone : o.past ? words.offerPast : !o.open ? words.offerFull : null;
-  const when = (() => { try { return new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${o.date}T00:00:00Z`)); } catch { return o.date; } })();
+  const when = (() => { try { return dateFmt(lang, { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${o.date}T00:00:00Z`)); } catch { return o.date; } })();
   return el("div.chatoffer", {},
     el("span.small.muted.row", { style: "gap:6px" }, icon("ticket", 16), words.offerFromHost),
     o.title && el("b", { dir: "auto" }, o.title),

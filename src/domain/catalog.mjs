@@ -1,6 +1,7 @@
 // Listings: drafting, editing, photos, publishing, search and the partner feed.
 import { buildListing } from "../ai/claude.mjs";
 import { missing, templateI18n } from "../ai/extract.mjs";
+import { QUALITY_SQL, TRAINED } from "./academy.mjs";
 import { CATEGORIES, LANGS, REGIONS } from "../lib/i18n.mjs";
 import { bad, fail, id, int, isDate, known, lang, notFound, str, today } from "../lib/util.mjs";
 import { cleanExtras, cleanPricing, unitPrice } from "./pricing.mjs";
@@ -12,7 +13,7 @@ export const MAX_PHOTOS = 6;
 const OPEN = "l.status='published' AND h.suspended_at IS NULL";
 /** Shown to everyone. A listing can also be open by its link only. */
 export const ON_SALE = `${OPEN} AND NOT l.unlisted`;
-const LISTING = `SELECT l.*, h.name host_name, h.avatar host_avatar, h.languages host_languages, h.demo host_demo, h.type host_type, h.plan host_plan, h.plan_until host_plan_until, h.verified_at host_verified,
+const LISTING = `SELECT l.*, h.name host_name, h.avatar host_avatar, h.languages host_languages, h.demo host_demo, h.type host_type, h.plan host_plan, h.plan_until host_plan_until, h.verified_at host_verified, ${TRAINED} host_trained, ${QUALITY_SQL} host_quality,
   (SELECT AVG(rating) FROM reviews WHERE listing_id=l.id AND hidden_at IS NULL) rating, (SELECT COUNT(*) FROM reviews WHERE listing_id=l.id AND hidden_at IS NULL) review_count,
   (SELECT COALESCE(SUM(guests),0) FROM bookings WHERE listing_id=l.id AND checked_in_at IS NOT NULL) hosted
   FROM listings l JOIN hosts h ON h.id = l.host_id`;
@@ -26,11 +27,11 @@ const cleanSuits = (v) => {
 export const publicListing = (r) => ({
   id: r.id, host_id: r.host_id, category: r.category, region: r.region, place: r.place, price_uzs: r.price_uzs, duration_min: r.duration_min,
   capacity: r.capacity, weekdays: r.weekdays, times: r.times, i18n: r.i18n, photo: r.photos[0] ?? null, photos: r.photos, hosted: r.hosted, pricing: r.pricing, extras: r.extras, instant: r.instant, promoted: Boolean(r.promoted_until && new Date(r.promoted_until) > new Date()),
-  host: r.host_name, host_avatar: r.host_avatar, host_languages: r.host_languages, host_type: r.host_type, verified: Boolean(r.host_verified), demo: r.host_demo,
+  host: r.host_name, host_avatar: r.host_avatar, host_languages: r.host_languages, host_type: r.host_type, verified: Boolean(r.host_verified), trained: Boolean(r.host_trained), quality: Boolean(r.host_quality), demo: r.host_demo,
   rating: r.rating == null ? null : Math.round(r.rating * 10) / 10, reviews: r.review_count,
   // About 1 km: the exact meeting point is for a guest who booked.
   area: r.lat == null ? null : [Math.round(r.lat * 100) / 100, Math.round(r.lng * 100) / 100],
-  site_id: r.site_id ?? null, unit: r.unit ?? "person", seats: r.seats ?? null, route: r.route ?? null, deposit_pct: r.deposit_pct ?? null, suits: r.suits ?? [],
+  site_id: r.site_id ?? null, unit: r.unit ?? "person", seats: r.seats ?? null, route: r.route ?? null, deposit_pct: r.deposit_pct ?? null, suits: r.suits ?? [], nights: r.nights ?? 0,
 });
 export const hostListing = (r) => ({ ...publicListing(r), status: r.status, cert_no: r.cert_no, address: r.address, lat: r.lat, lng: r.lng, transcript: r.transcript, engine: r.engine, edited: r.edited, closed: r.closed, resell: r.resell, promoted_until: r.promoted_until, missing: [...missing(r), ...listingGaps(r.i18n)] });
 
@@ -90,6 +91,7 @@ export function createCatalog({ db, accounts, plans, events }) {
       if ("price_uzs" in p) n.price_uzs = int(p.price_uzs, "Narx", 1000, 100_000_000);
       if ("duration_min" in p) n.duration_min = int(p.duration_min, "Davomiylik", 15, 720);
       if ("capacity" in p) n.capacity = int(p.capacity, "Mehmonlar soni", 1, 100);
+      if ("nights" in p) n.nights = p.nights == null || p.nights === "" ? 0 : int(p.nights, "Tunash", 0, 30); // nights at the provider's home
       if ("address" in p) n.address = p.address ? str(p.address, "Manzil", 200) : null;
       // A ticket or a tour belongs to a historic site; a transfer is sold per vehicle along a route.
       if ("site_id" in p) { if (p.site_id != null && !SITE_IDS.includes(p.site_id)) throw bad("Obida noto‘g‘ri"); n.site_id = p.site_id ?? null; }
@@ -139,9 +141,10 @@ export function createCatalog({ db, accounts, plans, events }) {
           if (!n.edited.includes(`${g}.${f}`)) n.edited.push(`${g}.${f}`);
         }
       }
+      if (n.nights && (n.unit === "vehicle" || ["ticket", "transfer"].includes(n.category))) throw bad("Tunash faqat mehmon uyida o‘tadigan taklif uchun");
       const gaps = [...missing(n), ...listingGaps(n.i18n)]; // no phone, link or card in what every visitor reads
       if (l.status === "published" && gaps.length) throw bad(gaps[0].text);
-      await db.run("UPDATE listings SET site_id=?, unit=?, seats=?, route=?, deposit_pct=?, suits=? WHERE id=?", n.site_id ?? null, n.unit ?? "person", n.seats ?? null, n.route ? JSON.stringify(n.route) : null, n.deposit_pct ?? null, n.suits ?? [], l.id);
+      await db.run("UPDATE listings SET site_id=?, unit=?, seats=?, route=?, deposit_pct=?, suits=?, nights=? WHERE id=?", n.site_id ?? null, n.unit ?? "person", n.seats ?? null, n.route ? JSON.stringify(n.route) : null, n.deposit_pct ?? null, n.suits ?? [], n.nights ?? 0, l.id);
       await db.run("UPDATE listings SET category=?,region=?,place=?,price_uzs=?,duration_min=?,capacity=?,cert_no=?,weekdays=?,times=?,closed=?,i18n=?,edited=?,address=?,lat=?,lng=?,pricing=?,extras=?,resell=?,instant=? WHERE id=?",
         n.category, n.region, n.place, n.price_uzs, n.duration_min, n.capacity, n.cert_no ?? null, JSON.stringify(n.weekdays), JSON.stringify(n.times), JSON.stringify(n.closed), JSON.stringify(n.i18n), JSON.stringify(n.edited), n.address, n.lat, n.lng, JSON.stringify(n.pricing), JSON.stringify(n.extras), n.resell, n.instant, l.id);
     }),
@@ -205,13 +208,13 @@ export function createCatalog({ db, accounts, plans, events }) {
     },
     /** A provider's public page. Only what helps a traveller decide. */
     async provider(hid) {
-      const h = await db.one(`SELECT h.id, h.name, h.type, h.verified_at, h.demo, h.created_at, h.bio, h.bio_i18n, h.languages, h.avatar, h.address, h.region, h.lat, h.lng, h.exact_public, h.licence_checked_at, h.sites, h.regions, h.day_rate_uzs, h.experience_since, h.services, h.photos, h.contacts_public AND (h.public_phone IS NOT NULL OR h.telegram IS NOT NULL OR h.website IS NOT NULL) has_contacts FROM hosts h WHERE h.id=? AND h.suspended_at IS NULL AND (EXISTS (SELECT 1 FROM listings l WHERE l.host_id=h.id AND l.status='published') OR EXISTS (SELECT 1 FROM ads a WHERE a.host_id=h.id AND a.stopped_at IS NULL AND NOT a.paused AND a.until > now()))`, String(hid));
+      const h = await db.one(`SELECT h.id, h.name, h.type, h.verified_at, ${TRAINED} trained, ${QUALITY_SQL} quality, h.demo, h.created_at, h.bio, h.bio_i18n, h.languages, h.avatar, h.address, h.region, h.lat, h.lng, h.exact_public, h.licence_checked_at, h.sites, h.regions, h.day_rate_uzs, h.experience_since, h.services, h.photos, h.contacts_public AND (h.public_phone IS NOT NULL OR h.telegram IS NOT NULL OR h.website IS NOT NULL) has_contacts FROM hosts h WHERE h.id=? AND h.suspended_at IS NULL AND (EXISTS (SELECT 1 FROM listings l WHERE l.host_id=h.id AND l.status='published') OR EXISTS (SELECT 1 FROM ads a WHERE a.host_id=h.id AND a.stopped_at IS NULL AND NOT a.paused AND a.until > now()))`, String(hid));
       if (!h) throw notFound("Mezbon topilmadi");
       const stats = await db.one(`SELECT COUNT(b.decided_at) answered, percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM b.decided_at - b.asked_at)) seconds FROM bookings b JOIN listings l ON l.id=b.listing_id
         WHERE l.host_id=? AND b.decided_at >= b.asked_at AND b.decided_at > now() - interval '180 days'`, h.id);
       const rows = (await db.all(`${LISTING} WHERE l.host_id=? AND ${ON_SALE} ORDER BY l.published_at DESC`, h.id)).map(publicListing), rated = rows.filter((l) => l.reviews), reviews = rated.reduce((s, l) => s + l.reviews, 0);
       return {
-        id: h.id, name: h.name, type: h.type, verified: Boolean(h.verified_at), demo: h.demo, bio: h.bio, bio_i18n: h.bio_i18n, languages: h.languages, avatar: h.avatar, place: publicPlace(h), licence: Boolean(h.licence_checked_at), sites: h.sites, regions: h.regions, day_rate_uzs: h.day_rate_uzs, experience_since: h.experience_since, services: h.services, gallery: h.photos, has_contacts: Boolean(h.has_contacts), since: h.created_at.slice(0, 7), hosted: rows.reduce((s, l) => s + l.hosted, 0), reviews,
+        id: h.id, name: h.name, type: h.type, verified: Boolean(h.verified_at), trained: h.trained, quality: h.quality, demo: h.demo, bio: h.bio, bio_i18n: h.bio_i18n, languages: h.languages, avatar: h.avatar, place: publicPlace(h), licence: Boolean(h.licence_checked_at), sites: h.sites, regions: h.regions, day_rate_uzs: h.day_rate_uzs, experience_since: h.experience_since, services: h.services, gallery: h.photos, has_contacts: Boolean(h.has_contacts), since: h.created_at.slice(0, 7), hosted: rows.reduce((s, l) => s + l.hosted, 0), reviews,
         rating: reviews ? Math.round((rated.reduce((s, l) => s + l.rating * l.reviews, 0) / reviews) * 10) / 10 : null,
         reply_hours: stats.answered >= 3 ? Math.max(1, Math.ceil(stats.seconds / 3600)) : null, listings: rows,
       };

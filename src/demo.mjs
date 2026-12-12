@@ -29,6 +29,7 @@ export async function fillDemo({ db, core, payments, admin, resellers }) {
   await core.setContact(rustam.key, { phone: "+998 90 000 00 00" });
   for (const l of rustam.listings) await core.updateListing(rustam.key, l.id, { address: "Namuna ko‘chasi 1, Rishton", point: { lat: 40.3567, lng: 71.2834 } });
   for (const plan of ["pro", "business"]) await payments.startPlan(rustam.key, plan, "test");
+  await core.updateListing(rustam.key, rustam.listings[1].id, { nights: 1 }); // a night in the village: registration of foreign guests (E-mehmon)
 
   const names = ["Li Wei", "Emma", "Kim", "Anna", "Yuki", "Omar", "Paul"], langs = ["zh", "de", "ko", "en", "ja", "ar", "fr"], channel = ["web", "hotel", "ai"], out = { key: rustam.key, host: rustam.id, a: rustam.listings[0].id, b: rustam.listings[1].id };
   for (let i = 0; i < 26; i++) {
@@ -50,6 +51,13 @@ export async function fillDemo({ db, core, payments, admin, resellers }) {
     await payments.startBooking(x.token, "test");
     await core.decide(o.key, await core.bookingId(x.token), true);
     await db.run("UPDATE bookings SET date=?, created_at=?, checked_in_at=now() - interval '1 day' WHERE token=?", day(-2 - k - i), new Date(Date.now() - (6 + k * 17 + i * 5) * DAY).toISOString(), x.token);
+  }
+  // Sample passport details (marked SAMPLE) for two of the overnight stays; one is already registered.
+  const nightly = await db.all("SELECT token, guests FROM bookings WHERE listing_id=? AND status='confirmed' AND date >= ? ORDER BY date LIMIT 2", rustam.listings[1].id, day(1));
+  const sample = (n) => Array.from({ length: n }, (_, k) => (k === 2 ? { surname: "Namuna", given: "Aziz", country: "UZ" } : { surname: ["Li", "Weber"][k], given: ["Wei", "Emma"][k], country: ["CN", "DE"][k], sex: ["M", "F"][k], birth: ["1990-04-12", "1987-09-03"][k], passport: `SAMPLE00${k + 1}`, expiry: "2032-01-01" }));
+  for (const [k, s] of nightly.entries()) {
+    await core.saveStay(s.token, { people: sample(s.guests), consent: true });
+    if (k === 1) await core.markStay(rustam.key, await core.bookingId(s.token), { reg_no: "NAMUNA-1" });
   }
   await db.run("UPDATE bookings SET date=?, time='23:30' WHERE token=?", day(0), out.today);
   out.code = (await core.guestBooking(out.today)).ticket.code;

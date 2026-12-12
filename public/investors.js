@@ -1,6 +1,6 @@
 // For investors: what is built, how it earns and what is live, in English, Russian and Uzbek.
 // With a private link (#k=…) it also shows the full numbers: money, funnel and growth, live from the database.
-import { api, counter, el, store, uzs } from "/common.js";
+import { api, counter, el, store, uzs, dateFmt } from "/common.js";
 import { icon } from "/art.js";
 import { demoBanner, themePicker } from "/pwa.js";
 
@@ -124,8 +124,8 @@ const money = (n) => (n == null ? "—" : uzs(Math.round(n), lang, fx()));
 /** In tables, so'm only: the dollar estimate would make every column twice as wide on a phone. */
 const plain = (n) => (n == null ? "—" : uzs(Math.round(n), lang, null));
 const short = (n) => new Intl.NumberFormat(lang === "uz" ? "ru" : lang, { notation: "compact", maximumFractionDigits: 1 }).format(n);
-const monthName = (m) => new Intl.DateTimeFormat(lang === "uz" ? "uz-Latn" : lang, { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
-const longDay = (d) => new Intl.DateTimeFormat(lang === "uz" ? "uz-Latn" : lang, { day: "numeric", month: "long", year: "numeric" }).format(new Date(d));
+const monthName = (m) => dateFmt(lang, { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
+const longDay = (d) => dateFmt(lang, { day: "numeric", month: "long", year: "numeric" }).format(new Date(d));
 const langName = (k) => { try { return new Intl.DisplayNames([lang === "uz" ? "uz-Latn" : lang], { type: "language" }).of(k) ?? k; } catch { return k; } };
 const tile = (k, v, label, show = String) => el("div.card.tile", {}, v == null ? el("b", {}, "—") : counter(k, v, show), el("span.muted", {}, label));
 const section = (title, ...kids) => el("section.stack", { style: "gap:16px" }, el("h2", {}, title), ...kids);

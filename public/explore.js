@@ -48,7 +48,8 @@ export async function explore(ctx, id) {
     pick("category", t("activity"), t("allCats"), Object.keys(cfg.categories), (o) => cfg.categories[o][lang]),
     el("label", {}, t("date"), el("input", { type: "date", name: "date", min: today(), max: addDays(today(), 360), onchange: (e) => set("date", e.target.value) })),
     el("label", {}, t("guests"), el("input", { type: "number", name: "guests", min: 1, max: 100, inputmode: "numeric", placeholder: "2", oninput: (e) => set("guests", e.target.value) })),
-    el("button.primary", { type: "submit" }, icon("search"), t("search")));
+    el("button.more", { type: "button", "aria-expanded": "false", onclick: (e) => { const open = form.classList.toggle("open"); e.currentTarget.setAttribute("aria-expanded", String(open)); } }, icon("filter", 20), el("span", {}, t("filters")), el("b.dot", { hidden: true })),
+    el("button.primary", { type: "submit" }, icon("search"), el("span", {}, t("search"))));
   const saturday = () => { for (let n = 0; n < 7; n++) { const d = addDays(today(), n), w = new Date(`${d}T00:00:00Z`).getUTCDay(); if (w === 6 || w === 0) return d; } };
   const quick = el("div.chips", { role: "group", "aria-label": t("date") }, [[today(), dayName(today())], [addDays(today(), 1), dayName(addDays(today(), 1))], [saturday(), t("weekend")]].filter(([d], i, all) => all.findIndex((x) => x[0] === d) === i)
     .map(([d, name]) => el("button", { type: "button", dataset: { d }, onclick: () => set("date", f.date === d ? "" : d) }, name)));
@@ -79,6 +80,7 @@ export async function explore(ctx, id) {
     for (const b of quick.children) b.setAttribute("aria-pressed", String(b.dataset.d === f.date));
     for (const b of suits.children) b.setAttribute("aria-pressed", String(needs().includes(b.dataset.s)));
     hero.toggleAttribute("data-small", small);
+    form.querySelector(".more .dot").hidden = !["region", "category", "date", "guests"].some((k) => f[k]); // a hidden filter is still on
   };
   const write = () => { const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString(); history.replaceState(null, "", q ? `/?${q}` : "/"); };
   function shrink() { if (!small) { small = true; swap(sync); } }

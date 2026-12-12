@@ -49,6 +49,11 @@ export function createHttp(app) {
         const raw = (await readBody(req, 20e3)).toString();
         if (pathname === "/pay/payme") return json(200, await payments.payme(req.headers.authorization, raw, ip));
         if (pathname === "/pay/click") return json(200, await payments.click(raw));
+        if (pathname === "/pay/uzum") {
+          let body;
+          try { body = JSON.parse(raw); } catch { throw fail(400, "JSON noto‘g‘ri"); }
+          return json(200, await payments.uzumNotify(body));
+        }
         if (pathname === "/pay/octo") {
           let body;
           try { body = JSON.parse(raw); } catch { throw fail(400, "JSON noto‘g‘ri"); }

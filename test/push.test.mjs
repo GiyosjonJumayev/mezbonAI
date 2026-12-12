@@ -5,7 +5,7 @@ import { generateRequestDetails } from "web-push";
 import { okEndpoint } from "../src/domain/push.mjs";
 import { UI } from "../src/lib/i18n.mjs";
 import { tashkentNow } from "../src/lib/util.mjs";
-import { day, req, serve, settle as tick } from "./helpers.mjs";
+import { eventually, day, req, serve, settle as tick } from "./helpers.mjs";
 
 const keys = () => { const e = createECDH("prime256v1"); e.generateKeys(); return { p256dh: e.getPublicKey("base64url"), auth: randomBytes(16).toString("base64url") }; };
 const sub = (id = "a") => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${id}`, keys: keys() });
@@ -90,8 +90,8 @@ test("a dropped subscription is forgotten; a failing push service never breaks a
   assert.equal((await db.one("SELECT COUNT(*) n FROM push_subs")).n, 1);
   onSend(() => { throw Object.assign(new Error("x"), { statusCode: 410 }); });
   await book(4);
-  await tick();
-  assert.equal((await db.one("SELECT COUNT(*) n FROM push_subs")).n, 0);
+  // Sending happens after the booking is saved; under load that can take a while, so wait for it rather than a fixed time.
+  assert.equal(await eventually(async () => Number((await db.one("SELECT COUNT(*) n FROM push_subs")).n) === 0, 15_000), true);
 });
 
 test("HTTP: subscribing needs the provider key or the booking link; keys survive a restart", async () => {

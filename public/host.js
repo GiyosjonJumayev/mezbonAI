@@ -1,4 +1,4 @@
-import { act, api, ask, copy, counter, el, listen, plate, som, store, tint, toast, visual } from "/common.js";
+import { act, api, ask, copy, counter, el, listen, plate, som, store, tint, toast, visual, dateFmt } from "/common.js";
 import { account, enter, keyCard } from "/account.js";
 import { authScreen, secureCard } from "/auth.js";
 import { assistant, forget } from "/assistant.js";
@@ -10,6 +10,8 @@ import { adsTab } from "/adsdesk.js";
 import { chatDesk } from "/chatdesk.js";
 import { reviewDesk } from "/reviewdesk.js";
 import { ROLE, assignRow, channelsTab, teamTab } from "/teamdesk.js";
+import { staysTab } from "/hoststays.js";
+import { academyTab } from "/academy.js";
 
 const app = document.getElementById("app");
 let cfg;
@@ -60,7 +62,13 @@ function welcome() {
 
 // ---- new listing ----------------------------------------------------------------------------
 function composer() {
-  const text = el("textarea", { maxlength: 4000, placeholder: "Nima o‘rgatasiz, qayerda, qancha vaqt, narxi va necha kishi?", oninput: () => { speech = text.value; } });
+  const text = el("textarea", { maxlength: 4000, placeholder: "Nima o‘rgatasiz, qayerda, qancha vaqt, narxi va necha kishi?", oninput: () => { speech = text.value; heard(); } });
+  // As the provider speaks or types, the five things to say are ticked off.
+  const ASKS = [["Nima o‘rgatasiz yoki ko‘rsatasiz", (s) => s.trim().split(/\s+/).length >= 4],
+    ["Qayerda: shahar yoki tuman", (s) => /\p{Lu}[\p{L}‘’'ʻ-]+(da|dan|dagi)/u.test(s) || Object.values(cfg.regions).some((r) => s.toLowerCase().includes(r.toLowerCase().slice(0, 5))) || /shahar|tuman|qishloq|mahalla/i.test(s)],
+    ["Qancha davom etadi", (s) => /soat|daqiqa|minut|kun bo/i.test(s)], ["Bir kishi uchun narxi", (s) => /so[‘’'`]?m|ming|sum|\d{4,}/i.test(s)], ["Necha kishini qabul qilasiz", (s) => /kishi|nafar|odam/i.test(s)]];
+  const askList = el("ol.steps.heard", { style: "grid-template-columns:1fr", "aria-live": "polite" });
+  function heard() { askList.replaceChildren(...ASKS.map(([t, ok]) => { const y = ok(text.value); return el("li" + (y ? ".done" : ""), {}, t, el("span.vh", {}, y ? " — aytildi" : " — hali aytilmadi")); })); }
   text.value = speech;
   const SR = window.SpeechRecognition ?? window.webkitSpeechRecognition;
   const label = el("span", {}, "Gapirishni boshlash");
@@ -77,6 +85,7 @@ function composer() {
         let interim = "";
         for (let i = e.resultIndex; i < e.results.length; i++) e.results[i].isFinal ? (final += e.results[i][0].transcript + " ") : (interim += e.results[i][0].transcript);
         speech = text.value = final + interim;
+        heard();
       };
       rec.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") toast({ "not-allowed": "Mikrofonga ruxsat bering", network: "Nutqni tanish uchun internet kerak", "language-not-supported": "Bu brauzer o‘zbekchani tanimaydi. Matn yozing" }[e.error] ?? "Nutqni tanib bo‘lmadi. Matn yozing", true); };
       rec.onend = () => { rec = null; mic.classList.remove("on"); label.textContent = "Gapirishni boshlash"; };
@@ -101,8 +110,8 @@ function composer() {
           toast(`10 tilda tayyor: ${sec()} soniya`);
         } finally { clearInterval(timer); clock.textContent = ""; }
       }) }, "Taklifni tayyorlash"),
-      el("button", { onclick: () => { speech = text.value = SAMPLE; text.focus(); } }, "Namuna matn"), clock)),
-  el("div.card", {}, el("h2", {}, "Nimalarni ayting"), el("ol.steps", { style: "grid-template-columns:1fr" }, ["Nima o‘rgatasiz yoki ko‘rsatasiz", "Qayerda: shahar yoki tuman", "Qancha davom etadi", "Bir kishi uchun narxi", "Necha kishini qabul qilasiz"].map((x) => el("li", {}, x)))));
+      el("button", { onclick: () => { speech = text.value = SAMPLE; heard(); text.focus(); } }, "Namuna matn"), clock)),
+  el("div.card", {}, el("h2", {}, "Nimalarni ayting"), el("p.small.muted", {}, "Aytganingiz sari belgilanadi. Aytilmaganini keyin formada to‘ldirasiz."), (heard(), askList), el("p.small.muted", {}, "Keyin: rasmlar, ish kunlari va uchrashuv joyi. Taxminan 5 daqiqa.")));
 }
 
 async function shrink(file) {
@@ -111,117 +120,266 @@ async function shrink(file) {
   c.width = Math.round(img.width * k);
   c.height = Math.round(img.height * k);
   c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", 0.82).split(",")[1];
+  // A small picture still goes up, but the provider is told that a larger one looks better.
+  return { data: c.toDataURL("image/jpeg", 0.82).split(",")[1], small: Math.max(img.width, img.height) < 800 };
 }
 
 // ---- listing editor -------------------------------------------------------------------------
+const DURATIONS = [[60, "1 soat"], [90, "1,5 soat"], [120, "2 soat"], [180, "3 soat"], [240, "4 soat"], [480, "Kun bo‘yi"]];
+const TIME_PRESETS = ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "18:00"];
+const howLong = (m) => (!m ? "—" : m % 60 === 0 ? `${m / 60} soat` : m > 60 ? `${Math.floor(m / 60)} soat ${m % 60} daqiqa` : `${m} daqiqa`);
+let peers = null; // published offers, for the price hint; asked once per page
+const askPeers = () => (peers ??= api("/api/listings?log=0").catch(() => []));
+/** Template text still waiting for a number ("Davomiyligi: ? daqiqa"). */
+const unfilled = (t) => /:\s*\?|\?\s*(daqiqa|kishi|so‘m|soat)/.test(`${t?.title ?? ""} ${t?.description ?? ""}`);
+
+/**
+ * The offer editor in numbered steps, with what is still needed before publishing, the guest's view and what the
+ * provider earns per guest kept beside it. A draft saves itself a few seconds after each change.
+ */
 function editor(l) {
-  const need = new Set(l.missing.map((m) => m.field)), touch = () => { dirty = true; };
-  const num = (f, label) => el("label", {}, label, el("input", { type: "number", name: f, value: l[f] ?? "", inputmode: "numeric", "aria-invalid": need.has(f) ? "true" : null, oninput: touch }));
+  const published = l.status === "published";
+  let autosave = null, saving = Promise.resolve(), edits = 0; // `edits` tells a save whether something changed while it was on its way
+  const touch = () => { dirty = true; edits++; refresh(); if (!published) { clearTimeout(autosave); autosave = setTimeout(() => quietSave(), 2500); savedNote.textContent = "Saqlanmagan o‘zgarishlar bor"; } else savedNote.textContent = "Saqlanmagan o‘zgarishlar bor: «Saqlash»ni bosing"; };
+  const field = (id, label, input, hint) => { input.id = id; return el("div.efield", {}, el("label", { for: id }, label), input, hint && el("span.small.muted", {}, hint)); };
+  const numIn = (name, attrs = {}) => el("input", { type: "number", name, value: l[name] ?? "", inputmode: "numeric", oninput: touch, ...attrs });
   const opts = (m, name) => Object.keys(m).map((k) => el("option", { value: k }, name(k)));
-  const region = el("select", { onchange: touch, "aria-invalid": need.has("region") ? "true" : null }, el("option", { value: "" }, "Tanlang"), opts(cfg.regions, (k) => cfg.regions[k]));
+
+  // 1. What and where
+  const category = el("select", { name: "category", onchange: () => { touch(); kind(); } }, opts(cfg.categories, (k) => cfg.categories[k].uz));
+  category.value = l.category;
+  const region = el("select", { name: "region", onchange: touch }, el("option", { value: "" }, "Tanlang"), opts(cfg.regions, (k) => cfg.regions[k]));
   region.value = l.region ?? "";
-  const cert = el("input", { maxlength: 40, value: l.cert_no ?? "", oninput: touch, "aria-invalid": need.has("cert_no") ? "true" : null });
-  const certLabel = el("label", {}, "Gid sertifikati raqami", cert);
-  const category = el("select", { onchange: () => { touch(); certLabel.hidden = category.value !== "tour"; kind(); } }, opts(cfg.categories, (k) => cfg.categories[k].uz));
-  // A ticket or a tour names its historic site; a transfer is sold per vehicle along a route.
-  const site = el("select", { onchange: touch, "aria-label": "Qaysi obida" }, el("option", { value: "" }, "— obida tanlanmagan —"), cfg.sites.map((s) => el("option", { value: s.id, selected: s.id === l.site_id }, s.name.uz)));
-  const siteLabel = el("label", {}, "Qaysi obida uchun", site);
+  const place = el("input", { maxlength: 60, value: l.place ?? "", oninput: touch, placeholder: "Masalan: Rishton" });
+  const cert = el("input", { maxlength: 40, value: l.cert_no ?? "", oninput: touch });
+  const certBox = field("e-cert", "Gid sertifikati raqami", cert, "Ekskursiya uchun shart");
+  const site = el("select", { onchange: touch }, el("option", { value: "" }, "— obida tanlanmagan —"), cfg.sites.map((s) => el("option", { value: s.id, selected: s.id === l.site_id }, s.name.uz)));
+  const siteBox = field("e-site", "Qaysi obida uchun", site);
   const r0 = l.route ?? {};
   const from = el("input", { maxlength: 80, value: r0.from ?? "", placeholder: "Masalan: Toshkent aeroporti", oninput: touch }), to = el("input", { maxlength: 80, value: r0.to ?? "", placeholder: "Masalan: Samarqand, mehmonxonangiz", oninput: touch });
   const regionPick = (v) => el("select", { onchange: touch }, el("option", { value: "" }, "— viloyat —"), Object.keys(cfg.regions).map((k) => el("option", { value: k, selected: k === v }, cfg.regions[k])));
   const fromRegion = regionPick(r0.from_region), toRegion = regionPick(r0.to_region);
   const seats = el("input", { type: "number", min: 1, max: 60, value: l.seats ?? "", inputmode: "numeric", oninput: touch });
   const transfer = el("fieldset.stack.transferbox", { style: "gap:8px" }, el("legend", {}, "Transfer: narx bitta mashina uchun"),
-    el("div.fields", {}, el("label", {}, "Qayerdan", from), el("label", {}, "Viloyat", fromRegion), el("label", {}, "Qayerga", to), el("label", {}, "Viloyat", toRegion), el("label", {}, "Bitta mashinada o‘rindiq", seats)),
+    el("div.fields", {}, field("e-from", "Qayerdan", from), field("e-fromr", "Viloyat", fromRegion), field("e-to", "Qayerga", to), field("e-tor", "Viloyat", toRegion), field("e-seats", "Bitta mashinada o‘rindiq", seats)),
     el("p.small.muted", {}, "«Mehmonlar» maydoni endi mashinalar soni: bir vaqtda nechta mashina bera olasiz. Mehmon yo‘lovchilar sonini, olib ketish manzilini va reys raqamini yozadi."));
-  const kind = () => { siteLabel.hidden = !["ticket", "tour"].includes(category.value); transfer.hidden = category.value !== "transfer"; };
-  category.value = l.category;
-  certLabel.hidden = l.category !== "tour";
-  const place = el("input", { maxlength: 60, value: l.place ?? "", oninput: touch });
-  const address = el("input", { maxlength: 200, value: l.address ?? "", oninput: touch, placeholder: "Masalan: Kulollar ko‘chasi 12, Rishton" });
-  let point = l.lat == null ? null : { lat: l.lat, lng: l.lng };
-  const pointText = el("span.small.muted", { role: "status" }), showPoint = () => { pointText.textContent = point ? `Nuqta belgilangan: ${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}` : "Xaritada nuqta belgilanmagan"; };
-  const locate = el("button", { type: "button", onclick: act(() => new Promise((done, fail) => {
-    if (!navigator.geolocation) return fail(new Error("Bu qurilma joylashuvni bilmaydi"));
-    navigator.geolocation.getCurrentPosition((p) => { point = { lat: p.coords.latitude, lng: p.coords.longitude }; touch(); showPoint(); done(); }, () => fail(new Error("Joylashuvga ruxsat berilmadi")), { enableHighAccuracy: true, timeout: 15000 });
-  })) }, icon("pin", 20), "Hozir turgan joyim");
-  showPoint();
-  const times = el("input", { value: l.times.join(", "), oninput: touch });
-  const days = new Set(l.weekdays), closed = new Set(l.closed.filter((d) => d >= today()));
-  const form = el("form.fields", { onsubmit: (e) => e.preventDefault() },
-    el("label", {}, "Mashg‘ulot", category), el("label", {}, "Viloyat", region), el("label", {}, "Joy", place),
-    num("price_uzs", "Narx, so‘m / kishi"), num("duration_min", "Davomiyligi, daqiqa"), num("capacity", "Mehmonlar, kishi"),
-    el("label", {}, "Boshlanish vaqtlari", times), certLabel, siteLabel);
-  kind();
-  const meeting = el("div.stack", { style: "gap:8px" }, el("label", {}, "Aniq manzil (faqat tasdiqlangan mehmonga ko‘rinadi)", address), el("div.row", {}, locate, point && el("button.ghost", { type: "button", onclick: (e) => { point = null; touch(); showPoint(); e.currentTarget.remove(); } }, "Nuqtani olib tashlash"), pointText));
+
+  // 2. Price, length, group
+  const price = numIn("price_uzs", { min: 1000, step: 1000, placeholder: "Masalan: 150000" });
+  const duration = numIn("duration_min", { min: 15, max: 720, step: 15, placeholder: "daqiqa" });
+  const capacity = numIn("capacity", { min: 1, max: 100, placeholder: "kishi" });
+  const nights = el("input", { type: "number", name: "nights", min: 0, max: 30, value: l.nights ?? 0, inputmode: "numeric", oninput: touch });
+  const nightsBox = field("e-nights", "Tunab qolish, kecha", nights, "0 — tunab qolinmaydi. Kecha bo‘lsa, xorijlik mehmonni E-mehmon’da ro‘yxatga olish yordamchisi yoqiladi.");
+  const durChips = el("div.chips.small", { role: "group", "aria-label": "Tez tanlash: davomiylik" });
+  const drawDur = () => durChips.replaceChildren(...DURATIONS.map(([m, t]) => el("button", { type: "button", "aria-pressed": String(Number(duration.value) === m), onclick: () => { duration.value = m; touch(); drawDur(); } }, t)));
+  duration.addEventListener("input", drawDur);
+  drawDur();
+  const priceHint = el("p.small.pricehint", { role: "status" });
+  const unitWord = () => (category.value === "transfer" ? "mashina" : "kishi");
+  const priceBox = field("e-price", "Narx", price), capBox = field("e-cap", "Mehmonlar", capacity);
+
+  // 3. When
+  const times = new Set(l.times), days = new Set(l.weekdays), closed = new Set(l.closed.filter((d) => d >= today()));
+  const timeChips = el("div.chips", { role: "group", "aria-label": "Boshlanish vaqtlari", id: "e-times" });
+  const drawTimes = () => timeChips.replaceChildren(...[...new Set([...TIME_PRESETS, ...times])].sort().map((t) => el("button", { type: "button", "aria-pressed": String(times.has(t)), onclick: () => { times.has(t) ? times.delete(t) : times.add(t); touch(); drawTimes(); } }, t)));
+  drawTimes();
+  const otherTime = el("input", { type: "time", step: 900, "aria-label": "Boshqa vaqt" });
+  const dayChips = el("div.chips", { role: "group", "aria-label": "Ish kunlari", id: "e-days" }, DAYS.map((d, i) => el("button", { type: "button", "aria-pressed": String(days.has(i + 1)), onclick: (e) => { days.has(i + 1) ? days.delete(i + 1) : days.add(i + 1); e.currentTarget.setAttribute("aria-pressed", String(days.has(i + 1))); touch(); } }, d)));
   const dayOff = el("input", { type: "date", min: today(), "aria-label": "Dam olish kuni" });
   const closedList = el("div.chips");
   const drawClosed = () => closedList.replaceChildren(...[...closed].sort().map((d) => el("button", { type: "button", "aria-label": `${uzDate(d)} kunini ochish`, onclick: () => { closed.delete(d); touch(); drawClosed(); } }, `${uzDate(d)} ×`)));
   drawClosed();
 
-  // Text editing, one language at a time.
-  let lg = "uz";
-  const title = el("input", { maxlength: 120, dir: "auto", oninput: () => { touch(); textDirty = true; } }), desc = el("textarea", { maxlength: 1500, dir: "auto", oninput: () => { touch(); textDirty = true; } });
-  let textDirty = false;
+  // 4. Where to meet
+  const address = el("input", { maxlength: 200, value: l.address ?? "", oninput: touch, placeholder: "Masalan: Kulollar ko‘chasi 12, Rishton" });
+  let point = l.lat == null ? null : { lat: l.lat, lng: l.lng };
+  const pointText = el("span.small.muted", { role: "status" });
+  const showPoint = () => { pointText.textContent = point ? `Nuqta belgilangan: ${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}` : "Xaritada nuqta belgilanmagan"; };
+  const locate = el("button", { type: "button", onclick: act(() => new Promise((done, failed) => {
+    if (!navigator.geolocation) return failed(new Error("Bu qurilma joylashuvni bilmaydi"));
+    navigator.geolocation.getCurrentPosition((p) => { point = { lat: p.coords.latitude, lng: p.coords.longitude }; touch(); showPoint(); done(); }, () => failed(new Error("Joylashuvga ruxsat berilmadi")), { enableHighAccuracy: true, timeout: 15000 });
+  })) }, icon("pin", 20), "Hozir turgan joyim");
+  showPoint();
+
+  // 6. Text, one language at a time
+  let lg = "uz", textDirty = false;
+  const title = el("input", { maxlength: 120, dir: "auto", oninput: () => { textDirty = true; count(); touch(); } }), desc = el("textarea", { maxlength: 1500, rows: 8, dir: "auto", oninput: () => { textDirty = true; count(); touch(); } });
+  const counts = el("span.small.muted", { "aria-live": "polite" });
+  const count = () => { counts.textContent = `Sarlavha ${title.value.length}/120 · tavsif ${desc.value.length}/1500`; };
   const texts = structuredClone(l.i18n);
   const keep = () => { if (textDirty) { texts[lg] = { title: title.value, description: desc.value }; textDirty = false; } };
-  const chips = el("div.chips", { role: "group", "aria-label": "Til" }, cfg.langs.map((g) => el("button", { type: "button", dataset: { lang: g }, onclick: () => { keep(); lg = g; showText(); } }, cfg.langNames[g])));
+  const langChips = el("div.chips", { role: "group", "aria-label": "Til" }, cfg.langs.map((g) => el("button", { type: "button", dataset: { lang: g }, onclick: () => { keep(); lg = g; showText(); refresh(); } }, cfg.langNames[g])));
   function showText() {
     title.lang = desc.lang = lg;
     title.value = texts[lg].title;
     desc.value = texts[lg].description;
-    for (const c of chips.children) c.setAttribute("aria-pressed", String(c.dataset.lang === lg));
+    for (const c of langChips.children) c.setAttribute("aria-pressed", String(c.dataset.lang === lg));
+    count();
   }
   showText();
+  const textNote = el("p.note.warn.small", { role: "note", hidden: true }, "Matnda «?» qolgan: narx, davomiylik va mehmonlar sonini kiriting. Qoralama saqlanganda matn raqamlar bilan o‘zi yangilanadi.");
 
-  const rules = priceRules(l, form, touch), sell = channels(l, touch);
+  // 5. Photos: drop or choose; each is made smaller in the browser first.
+  const file = el("input", { type: "file", accept: "image/*", multiple: true, id: "e-photos", onchange: () => upload([...file.files]) });
+  async function upload(list) {
+    const chosen = list.filter((f) => f.type.startsWith("image/")).slice(0, cfg.maxPhotos - l.photos.length);
+    if (!chosen.length) return;
+    file.disabled = true;
+    try {
+      await save();
+      let small = 0;
+      for (const f of chosen) { const s = await shrink(f); if (s.small) small++; await api(`/api/host/listings/${l.id}/photo`, { data: s.data }); }
+      toast(`${chosen.length} ta rasm saqlandi${small ? `. ${small} tasi kichik: sifatliroq rasm yaxshi ko‘rinadi` : ""}`);
+    } catch (e) { toast(e.message, true); }
+    await reload();
+    draw();
+  }
+  const photo = (what, f) => act(async () => { await save(); await api(`/api/host/listings/${l.id}/photo-${what}`, { file: f }); await reload(); draw(); });
+  const drop = el("label.dropzone", { for: "e-photos", ondragover: (e) => { e.preventDefault(); drop.classList.add("over"); }, ondragleave: () => drop.classList.remove("over"), ondrop: (e) => { e.preventDefault(); drop.classList.remove("over"); upload([...e.dataTransfer.files]); } },
+    icon("share", 22), el("b", {}, "Rasm qo‘shish"), el("span.small.muted", {}, `Bu yerga tashlang yoki bosib tanlang · ${l.photos.length}/${cfg.maxPhotos}`));
+  const photos = el("div.stack", { style: "gap:10px" },
+    l.photos.length > 0 && el("div.photos", {}, l.photos.map((f, i) => el("figure", {}, el("img", { src: `/photos/${f}`, alt: `${i + 1}-rasm`, loading: "lazy" }),
+      el("div.row", { style: "gap:6px" }, i === 0 ? el("span.badge.ok", {}, "Muqova") : el("button.mini", { type: "button", onclick: photo("cover", f) }, "Muqova qilish"), el("button.mini.danger", { type: "button", "aria-label": `${i + 1}-rasmni o‘chirish`, onclick: photo("remove", f) }, "O‘chirish"))))),
+    l.photos.length < cfg.maxPhotos ? [drop, file] : el("p.small.muted", {}, "Barcha rasm joylari band"),
+    el("ul.tips.small.muted", {}, el("li", {}, "Kamida 3 ta: ish jarayoni, tayyor buyum yoki taom, joyning o‘zi."), el("li", {}, "Kunduzgi yorug‘likda, telefonni yotiq ushlab oling."), el("li", {}, "Rasmda telefon raqami yoki yozuv bo‘lmasin.")));
+
+  // 7. More: flexible prices, add-ons, sales channels
+  const form = el("form.stack.editform", { style: "gap:18px", onsubmit: (e) => e.preventDefault() });
+  const rules = priceRules(l, { elements: { price_uzs: price } }, touch), sell = channels(l, touch);
+
+  const kind = () => {
+    certBox.hidden = category.value !== "tour";
+    siteBox.hidden = !["ticket", "tour"].includes(category.value);
+    transfer.hidden = category.value !== "transfer";
+    nightsBox.hidden = ["ticket", "transfer"].includes(category.value);
+    priceBox.querySelector("label").textContent = `Narx, so‘m / ${unitWord()}`;
+    capBox.querySelector("label").textContent = category.value === "transfer" ? "Bir vaqtda mashinalar" : "Bir vaqtda mehmonlar, kishi";
+  };
+  kind();
+
+  // What is still needed. Required items stop publishing; the others make the offer sell better.
+  const checks = () => {
+    const n = (x) => Number(x.value || 0);
+    return [
+      ["Viloyat", Boolean(region.value), region, true],
+      ["Narx", n(price) >= 1000, price, true],
+      ["Davomiylik", n(duration) >= 15, duration, true],
+      ["Mehmonlar soni", n(capacity) >= 1, capacity, true],
+      ...(category.value === "tour" ? [["Gid sertifikati raqami", cert.value.trim().length > 0, cert, true]] : []),
+      ["Kamida bitta boshlanish vaqti", times.size > 0, timeChips, true],
+      ["Kamida bitta ish kuni", days.size > 0, dayChips, true],
+      ["Kamida 3 ta rasm", l.photos.length >= 3, drop, false],
+      ["Uchrashuv manzili yoki xaritadagi nuqta", Boolean(address.value.trim() || point), address, false],
+      ["Matn to‘liq, «?» qolmagan", !unfilled(texts.uz) && !unfilled(texts.en), title, false],
+    ];
+  };
+  const goTo = (target) => { target.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); (target.matches("input,select,textarea") ? target : target === drop ? file : target.querySelector("button,input"))?.focus({ preventScroll: true }); };
+  const checklist = el("ul.readylist"), bar = el("div.readybar", { role: "progressbar", "aria-label": "Tayyorlik" }, el("i")), readyText = el("b");
+  const preview = el("article.card.previewcard", { "aria-label": "Mehmon ko‘rinishi" });
+  const earn = el("div.earnbox", { role: "status" });
+  const publishBtn = el("button.primary", { type: "button" }, published ? "Saqlash" : "E’lon qilish");
+  const savedNote = el("span.small.muted", { role: "status" }, published ? "" : "Qoralama o‘zi saqlanadi");
+  function refresh() {
+    const list = checks(), need = list.filter((c) => c[3] && !c[1]), done = list.filter((c) => c[1]).length;
+    readyText.textContent = need.length ? `E’lon qilish uchun yana ${need.length} ta narsa kerak` : done === list.length ? (published ? "Sotuvda, hammasi to‘liq" : "Hammasi tayyor") : published ? "Sotuvda. Yana yaxshilash mumkin:" : "E’lon qilsa bo‘ladi";
+    bar.firstChild.style.width = `${Math.round((100 * done) / list.length)}%`;
+    bar.setAttribute("aria-valuenow", String(Math.round((100 * done) / list.length)));
+    checklist.replaceChildren(...list.map(([text, ok, target, must]) => el("li" + (ok ? ".ok" : must ? ".need" : ".nice"), {}, el("button.linkish", { type: "button", onclick: () => goTo(target) },
+      el("span.mark", { "aria-hidden": "true" }, ok ? "✓" : must ? "!" : "○"), text, el("span.vh", {}, ok ? " (bajarilgan)" : must ? " (shart)" : " (tavsiya)")))));
+    publishBtn.setAttribute("aria-disabled", String(need.length > 0 && !published));
+    textNote.hidden = !unfilled(texts.uz);
+    // The guest's card, in the language being edited.
+    const p = Number(price.value || 0), m = Number(duration.value || 0), c = Number(capacity.value || 0), nn = nightsBox.hidden ? 0 : Number(nights.value || 0);
+    preview.replaceChildren(el("div.art", {}, l.photos[0] ? el("img.photo", { src: `/photos/${l.photos[0]}`, alt: "" }) : visual(l)),
+      el("div.stack", { style: "gap:6px;padding:14px" }, el("span.small.muted", {}, `${cfg.categories[category.value]?.[lg] ?? cfg.categories[category.value]?.uz ?? ""} · ${[place.value, cfg.regions[region.value]].filter(Boolean).join(", ") || "joy ko‘rsatilmagan"}`),
+        el("h3", { dir: "auto", lang: lg }, title.value || "Sarlavha"), el("p.small", {}, [howLong(m), c ? `${c} ${unitWord()}gacha` : null, nn ? `${nn} kecha` : null].filter(Boolean).join(" · ")),
+        el("p", {}, el("b", {}, p ? som(p) : "Narx yo‘q"), p ? ` / ${unitWord()}` : "")));
+    const pct = home.plan.commission ?? 12;
+    earn.replaceChildren(p >= 1000 ? el("div.stack", { style: "gap:4px" }, el("span.small.muted", {}, `Har bir ${unitWord()}dan sizga qoladi`), el("b.big", {}, som(Math.round(p * (1 - pct / 100)))), el("span.small.muted", {}, `SilkRoad ulushi ${pct}% (${home.plan.plan === "free" ? "bepul tarif" : "tarifingiz"}). Mehmonxona QR orqali kelgan mehmondan mehmonxona ulushi ham olinadi.`)) : el("span.small.muted", {}, "Narxni kiriting: sizga qancha qolishini ko‘rsatamiz."));
+    hintPrice();
+  }
+  async function hintPrice() {
+    const all = (await askPeers()).filter((x) => x.category === category.value && x.id !== l.id && x.price_uzs > 0 && (x.unit ?? "person") === (category.value === "transfer" ? "vehicle" : "person"));
+    if (all.length < 3) return priceHint.replaceChildren();
+    const ps = all.map((x) => x.price_uzs).sort((a, b) => a - b), mid = ps[Math.floor(ps.length / 2)], p = Number(price.value || 0);
+    const same = all.filter((x) => x.region === region.value).length;
+    priceHint.replaceChildren(`Shu yo‘nalishdagi ${all.length} ta taklif${same ? ` (${same} tasi shu viloyatda)` : ""}: ${som(ps[0])} – ${som(ps.at(-1))}, o‘rtachasi ${som(mid)}.`,
+      p >= 1000 && p > mid * 1.6 ? el("span.warn", {}, " Narxingiz ancha yuqori: tavsifda nima uchun qimmatligini yozing.") : p >= 1000 && p < mid * 0.5 ? el("span", {}, " Narxingiz ancha past: o‘zingizni arzonga sotmayapsizmi?") : "");
+  }
 
   async function save() {
+    const at = edits;
     keep();
-    const p = { category: category.value, place: place.value, address: address.value, point, weekdays: [...days], closed: [...closed], pricing: rules.value(), ...sell.value(), times: times.value.split(/[,;\s]+/).filter(Boolean) };
+    const p = { category: category.value, place: place.value, address: address.value, point, weekdays: [...days], closed: [...closed], pricing: rules.value(), ...sell.value(), times: [...times].sort() };
     if (region.value) p.region = region.value;
     if (category.value === "tour") p.cert_no = cert.value;
     p.site_id = ["ticket", "tour"].includes(category.value) && site.value ? site.value : null;
     p.unit = category.value === "transfer" ? "vehicle" : "person";
     p.seats = category.value === "transfer" && seats.value ? Number(seats.value) : null;
     p.route = category.value === "transfer" ? { from: from.value.trim() || null, to: to.value.trim() || null, from_region: fromRegion.value || null, to_region: toRegion.value || null } : null;
-    for (const f of ["price_uzs", "duration_min", "capacity"]) { const v = form.elements[f].value; if (v !== "") p[f] = Number(v); }
+    for (const [f, input] of [["price_uzs", price], ["duration_min", duration], ["capacity", capacity]]) if (input.value !== "") p[f] = Number(input.value);
+    p.nights = nightsBox.hidden ? 0 : Number(nights.value || 0);
     let out = await api(`/api/host/listings/${l.id}`, p);
     for (const g of cfg.langs) {
       // Send only what the host rewrote, so untouched template text keeps following the numbers.
       const diff = Object.fromEntries(["title", "description"].filter((f) => texts[g][f] !== l.i18n[g][f]).map((f) => [f, texts[g][f]]));
       if (Object.keys(diff).length) out = await api(`/api/host/listings/${l.id}`, { text: { lang: g, ...diff } });
     }
-    dirty = false;
     if (out.engine === "claude" && ["price_uzs", "duration_min", "capacity"].some((f) => l[f] != null && out[f] !== l[f])) toast("Raqamlar o‘zgardi. Matnda eski raqam qolmaganini tekshiring");
+    // Template text that followed the new numbers replaces what is shown, unless the host is typing in it.
+    for (const g of cfg.langs) if (texts[g].title === l.i18n[g].title && texts[g].description === l.i18n[g].description) texts[g] = structuredClone(out.i18n[g]);
+    Object.assign(l, { i18n: out.i18n, price_uzs: out.price_uzs, duration_min: out.duration_min, capacity: out.capacity, missing: out.missing });
+    if (!textDirty && (title.value !== texts[lg].title || desc.value !== texts[lg].description)) showText(); // otherwise the cursor would jump
+    if (edits === at) { dirty = false; savedNote.textContent = `Saqlandi ${new Date().toTimeString().slice(0, 5)}`; } // changed meanwhile: the next save takes it
+    refresh();
     return out;
   }
-  const file = el("input", { type: "file", accept: "image/*", multiple: true, onchange: async () => {
-    const chosen = [...file.files].slice(0, cfg.maxPhotos - l.photos.length);
-    if (!chosen.length) return;
-    file.disabled = true;
-    try { await save(); for (const f of chosen) await api(`/api/host/listings/${l.id}/photo`, { data: await shrink(f) }); toast(`${chosen.length} ta rasm saqlandi`); } catch (e) { toast(e.message, true); }
-    await reload();
-    draw();
-  } });
-  const photo = (what, f) => act(async () => { await save(); await api(`/api/host/listings/${l.id}/photo-${what}`, { file: f }); await reload(); draw(); });
-  const photos = el("div.stack", { style: "gap:10px" }, l.photos.length ? el("div.photos", {}, l.photos.map((f, i) => el("figure", {}, el("img", { src: `/photos/${f}`, alt: `${i + 1}-rasm`, loading: "lazy" }), el("div.row", { style: "gap:6px" }, i === 0 ? el("span.badge.ok", {}, "Muqova") : el("button", { type: "button", onclick: photo("cover", f) }, "Muqova qilish"), el("button.danger", { type: "button", "aria-label": `${i + 1}-rasmni o‘chirish`, onclick: photo("remove", f) }, "O‘chirish"))))) : el("div.art", {}, visual(l)),
-    l.photos.length < cfg.maxPhotos ? el("label", {}, `Rasm qo‘shish (${l.photos.length}/${cfg.maxPhotos})`, file) : el("p.small.muted", {}, "Barcha rasm joylari band"));
+  // Saves run one after another, so an autosave never races a click.
+  const queued = () => (saving = saving.catch(() => {}).then(save));
+  const quietSave = () => { if (!form.isConnected || !dirty) return; savedNote.textContent = "Saqlanmoqda…"; queued().catch((e) => { savedNote.textContent = `Saqlanmadi: ${e.message}`; }); };
 
-  return el("div.stack", { style: "gap:20px" },
-    el("div.row.between", {}, el("a", { href: "#takliflar" }, "Takliflarimga qaytish"), el("div.row", {}, el("span.badge" + STATE[l.status][1], {}, STATE[l.status][0]), el("span.badge" + (l.engine === "claude" ? ".ok" : ".warn"), {}, l.engine === "claude" ? "Claude AI matni" : "Shablon matn"))),
-    need.size > 0 && el("div.note.warn", { role: "status" }, "E’lon qilish uchun: ", l.missing.map((m) => m.text).join(" ")),
-    el("div.two", {},
-      el("div.card", {}, el("h2", {}, "Ma’lumotlar"), form, transfer, meeting,
-        el("div.stack", { style: "gap:6px" }, el("span.small.muted", {}, "Ish kunlari"), el("div.chips", { role: "group", "aria-label": "Ish kunlari" }, DAYS.map((d, i) => el("button", { type: "button", "aria-pressed": String(days.has(i + 1)), onclick: (e) => { touch(); days.has(i + 1) ? days.delete(i + 1) : days.add(i + 1); e.currentTarget.setAttribute("aria-pressed", String(days.has(i + 1))); } }, d)))),
-        el("div.stack", { style: "gap:6px" }, el("span.small.muted", {}, "Dam olish kunlari (bron qabul qilinmaydi)"), el("div.compose", {}, dayOff, el("button", { type: "button", onclick: () => { if (!dayOff.value) return toast("Avval sanani tanlang", true); closed.add(dayOff.value); dayOff.value = ""; touch(); drawClosed(); } }, "Qo‘shish")), closedList),
-        rules.node, sell.node),
-      el("div.card", {}, el("h2", {}, "Mehmon nimani ko‘radi"), photos, chips, el("label", {}, "Sarlavha", title), el("label", {}, "Tavsif", desc))),
-    el("div.row", {},
-      el("button.primary", { onclick: act(async () => { const first = l.status !== "published"; await save(); await api(`/api/host/listings/${l.id}/publish`, {}); await reload(); location.hash = first ? `tayyor/${l.id}` : "takliflar"; toast(first ? "E’lon qilindi" : "Saqlandi"); }) }, l.status === "published" ? "Saqlash" : "E’lon qilish"),
-      l.status !== "published" && el("button", { onclick: act(async () => { await save(); await reload(); draw(); toast("Saqlandi"); }) }, "Qoralamani saqlash"),
-      l.status === "draft" && el("button.danger", { onclick: act(async () => { if (!(await ask("Qoralama butunlay o‘chirilsinmi?", "O‘chirish", "Qoldirish"))) return; await api(`/api/host/listings/${l.id}/delete`, {}); dirty = false; await reload(); location.hash = "takliflar"; }) }, "O‘chirish")));
+  publishBtn.onclick = act(async () => {
+    clearTimeout(autosave);
+    const need = checks().filter((c) => c[3] && !c[1]);
+    if (need.length && !published) { goTo(need[0][2]); toast(`Hali yetishmaydi: ${need.map((c) => c[0].toLowerCase()).join(", ")}`, true); return; }
+    await queued();
+    await api(`/api/host/listings/${l.id}/publish`, {});
+    await reload();
+    location.hash = published ? "takliflar" : `tayyor/${l.id}`;
+    toast(published ? "Saqlandi" : "E’lon qilindi");
+  });
+
+  const step = (n, name, sub, ...kids) => el("section.card.estep", { "aria-labelledby": `step-${n}` }, el("header", {}, el("span.stepno", { "aria-hidden": "true" }, String(n)), el("div", {}, el("h2", { id: `step-${n}` }, name), sub && el("p.small.muted", {}, sub))), ...kids);
+  form.append(
+    step(1, "Nima va qayerda", "Mehmon qidiruvda shu bo‘yicha topadi.",
+      el("div.fields", {}, field("e-cat", "Mashg‘ulot turi", category), field("e-region", "Viloyat", region), field("e-place", "Shahar, tuman yoki qishloq", place), certBox, siteBox), transfer),
+    step(2, "Narx va davomiylik", null,
+      el("div.fields", {}, priceBox, field("e-dur", "Davomiyligi, daqiqa", duration), capBox, nightsBox),
+      durChips, priceHint),
+    step(3, "Qachon", "Mehmon faqat shu kun va vaqtlarda bron qila oladi.",
+      el("div.stack", { style: "gap:6px" }, el("span.small", {}, "Ish kunlari"), dayChips),
+      el("div.stack", { style: "gap:6px" }, el("span.small", {}, "Boshlanish vaqtlari: bosib yoqing yoki o‘chiring"), timeChips, el("div.compose", {}, otherTime, el("button", { type: "button", onclick: () => { if (!otherTime.value) return toast("Avval vaqtni tanlang", true); times.add(otherTime.value.slice(0, 5)); otherTime.value = ""; touch(); drawTimes(); } }, "Vaqt qo‘shish"))),
+      el("div.stack", { style: "gap:6px" }, el("span.small", {}, "Dam olish kunlari (bron qabul qilinmaydi)"), el("div.compose", {}, dayOff, el("button", { type: "button", onclick: () => { if (!dayOff.value) return toast("Avval sanani tanlang", true); closed.add(dayOff.value); dayOff.value = ""; touch(); drawClosed(); } }, "Qo‘shish")), closedList)),
+    step(4, "Uchrashuv joyi", "Aniq manzil va nuqta faqat to‘lov qilgan, tasdiqlangan mehmonga ko‘rinadi.",
+      field("e-address", "Aniq manzil", address), el("div.row", {}, locate, point && el("button.ghost", { type: "button", onclick: (e) => { point = null; touch(); showPoint(); e.currentTarget.remove(); } }, "Nuqtani olib tashlash"), pointText)),
+    step(5, "Rasmlar", "Birinchi rasm muqova bo‘ladi. Yaxshi rasm bronlarni sezilarli oshiradi.", photos),
+    step(6, "Matn", "AI 10 tilga tarjima qilgan. Istalgan tilni tanlab tuzating: boshqa tillar o‘zgarmaydi.", langChips, textNote, field("e-title", "Sarlavha", title), field("e-desc", "Tavsif", desc), counts),
+    el("details.card.estep.more", {}, el("summary", {}, el("span.stepno", { "aria-hidden": "true" }, "7"), el("span", {}, el("b", {}, "Qo‘shimcha sozlamalar"), el("br"), el("span.small.muted", {}, "Moslashuvchan narx, qo‘shimcha xizmatlar, darhol tasdiqlash, oldindan to‘lov, sotuv hamkorlari"))), rules.node, sell.node));
+
+  const node = el("div.stack.offereditor", { style: "gap:18px" },
+    el("div.row.between", {}, el("a", { href: "#takliflar" }, "← Takliflarimga qaytish"), el("div.row", {}, el("span.badge" + STATE[l.status][1], {}, STATE[l.status][0]), el("span.badge" + (l.engine === "claude" ? ".ok" : ".warn"), {}, l.engine === "claude" ? "Claude AI matni" : "Shablon matn"),
+      l.status === "draft" && el("button.danger.ghost.mini", { type: "button", onclick: act(async () => { if (!(await ask("Qoralama butunlay o‘chirilsinmi?", "O‘chirish", "Qoldirish"))) return; clearTimeout(autosave); await api(`/api/host/listings/${l.id}/delete`, {}); dirty = false; await reload(); location.hash = "takliflar"; }) }, "Qoralamani o‘chirish"))),
+    el("div.editorgrid", {},
+      form,
+      el("aside.stack.editorside", { style: "gap:14px", "aria-label": "Tayyorlik va ko‘rinish" },
+        el("section.card.stack.readycard", { style: "gap:10px" }, el("h2.sm", {}, "Tayyorlik"), readyText, bar, checklist),
+        el("section.stack", { style: "gap:8px" }, el("h2.sm", {}, "Mehmon shunday ko‘radi"), preview, earn),
+        published && el("a.btn", { href: `/?l=${l.id}`, target: "_blank", rel: "noopener" }, "Sahifani ochish"))),
+    el("div.editbar", {}, publishBtn,
+      !published && el("button.savedraft", { type: "button", onclick: act(async () => { clearTimeout(autosave); await queued(); await reload(); toast("Saqlandi"); }) }, "Qoralamani saqlash"),
+      savedNote));
+  refresh();
+  return node;
 }
 
 function done(l) {
@@ -313,7 +471,7 @@ function bookingCard(b) {
     b.assigned_to && home.me?.role === "guide" && el("p.small.muted", {}, "Sizga biriktirilgan"),
     b.checked_in_at && el("div.note.ok", {}, "Mehmon chipta bilan keldi"),
     b.moved_at && b.status === "paid" && el("div.note.warn", {}, "Mehmon vaqtni o‘zgartirdi. Yangi vaqtni tasdiqlang"),
-    b.status === "paid" && b.decide_by && el("p.small.muted", {}, `Javob muddati: ${new Intl.DateTimeFormat("uz", { timeZone: "Asia/Tashkent", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(b.decide_by))}. Javob berilmasa, bron rad etiladi va pul mehmonga qaytadi.`),
+    b.status === "paid" && b.decide_by && el("p.small.muted", {}, `Javob muddati: ${dateFmt("uz", { timeZone: "Asia/Tashkent", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(b.decide_by))}. Javob berilmasa, bron rad etiladi va pul mehmonga qaytadi.`),
     b.status === "paid" && home.me?.role !== "guide" && el("div.row", {}, el("button.primary", { onclick: decide("accept") }, "Qabul qilish"),
       el("button", { onclick: act(async () => { if (await ask("Bron rad etilsinmi? Mehmonga xabar boradi va puli qaytariladi.", "Rad etish", "Yo‘q")) { home = await api(`/api/host/bookings/${b.id}/decline`, {}); draw(); } }) }, "Rad etish")),
     b.messages.length > 0 && el("div.chat", { role: "log" }, b.messages.map((m) => { const mine = m.sender === "host"; return el("div.msg" + (mine ? ".me" : ""), { dir: "auto" }, mine ? m.original : m.translated,
@@ -404,11 +562,11 @@ function requests() {
 /** A week at the top of search, always marked. Paid like a plan. */
 function boost(x) {
   if (x.status !== "published") return null;
-  const until = x.promoted_until && new Date(x.promoted_until) > new Date() ? new Intl.DateTimeFormat("uz", { day: "numeric", month: "long" }).format(new Date(x.promoted_until)) : null;
+  const until = x.promoted_until && new Date(x.promoted_until) > new Date() ? dateFmt("uz", { day: "numeric", month: "long" }).format(new Date(x.promoted_until)) : null;
   const pay = (method) => act(async () => { const r = await api(`/api/host/listings/${x.id}/boost`, { method }); if (r.url) location.href = r.url; else { await reload(); draw(); toast("Taklif 7 kun qidiruvda birinchi ko‘rinadi"); } });
   return el("details.boost", {}, el("summary", {}, until ? `Reklamada: ${until} gacha` : "Ko‘proq ko‘rsatish"),
     el("p.small.muted", {}, `${cfg.boost.days} kun qidiruv boshida, “Reklama” belgisi bilan: ${som(cfg.boost.price)}. Muddat qo‘shilib boradi.`),
-    el("div.row", {}, cfg.payMethods.map((m, i) => el("button" + (i ? "" : ".primary"), { onclick: pay(m) }, m === "test" ? "Sinov to‘lovi" : { octo: "Karta (Octo)", click: "Click", payme: "Payme" }[m]))));
+    el("div.row", {}, cfg.payMethods.map((m, i) => el("button" + (i ? "" : ".primary"), { onclick: pay(m) }, m === "test" ? "Sinov to‘lovi" : { octo: "Karta (Octo)", uzum: "Karta (Uzum)", click: "Click", payme: "Payme" }[m]))));
 }
 
 function listings() {
@@ -439,14 +597,14 @@ function draw() {
   if (role === "guide" && !["bronlar", "chiptalar", "chipta"].includes(where)) where = "bronlar";
   const l = home.listings.find((x) => x.id === lid);
   const ctx = { cfg, home, reload, speak };
-  const body = where === "yordamchi" ? assistant(ctx) : where === "yangi" ? composer() : where === "xabarlar" ? inbox() : where === "sorovlar" ? requests() : where === "kalendar" ? calendar(ctx) : where === "chipta" || where === "chiptalar" ? tickets(ctx, lid) : where === "tahlil" ? analytics(ctx) : where === "bozor" ? market(ctx) : where === "tarif" ? plans(ctx) : where === "reklama" ? adsTab(ctx) : where === "jamoa" && role === "owner" ? teamTab() : where === "kanallar" ? channelsTab() : where === "taklif" && l ? editor(l) : where === "tayyor" && l ? done(l) : where === "takliflar" || (lid && where !== "chipta") ? listings() : where === "hisob" ? account({ home, cfg, planName: PLAN_NAME[home.plan.plan], onKey: (k) => { freshKey = k; draw(); }, signOut, redraw: draw }) : bookings();
+  const body = where === "royxat" ? staysTab(ctx) : where === "akademiya" ? academyTab() : where === "yordamchi" ? assistant(ctx) : where === "yangi" ? composer() : where === "xabarlar" ? inbox() : where === "sorovlar" ? requests() : where === "kalendar" ? calendar(ctx) : where === "chipta" || where === "chiptalar" ? tickets(ctx, lid) : where === "tahlil" ? analytics(ctx) : where === "bozor" ? market(ctx) : where === "tarif" ? plans(ctx) : where === "reklama" ? adsTab(ctx) : where === "jamoa" && role === "owner" ? teamTab() : where === "kanallar" ? channelsTab() : where === "taklif" && l ? editor(l) : where === "tayyor" && l ? done(l) : where === "takliflar" || (lid && where !== "chipta") ? listings() : where === "hisob" ? account({ home, cfg, planName: PLAN_NAME[home.plan.plan], onKey: (k) => { freshKey = k; draw(); }, signOut, redraw: draw }) : bookings();
   const cur = { taklif: "takliflar", tayyor: "takliflar", chipta: "chiptalar" }[where] ?? where;
-  const GROUPS = [["AI yordamchi", [["yordamchi", "AI yordamchi"]]], ["Smart bron", [["bronlar", "Bronlar"], ["xabarlar", "Xabarlar"], ["sorovlar", "Guruh so‘rovlari"], ["takliflar", "Takliflarim"], ["kalendar", "Kalendar"], ["chiptalar", "Chiptalar"]]], ["Tahlil", [["tahlil", "Daromad"], ["bozor", "Bozor tahlili"]]], ["Reklama", [["reklama", "Reklama"]]], ["Hisob", [["tarif", "Tarif"], ["hisob", "Sozlamalar"]]]];
+  const GROUPS = [["AI yordamchi", [["yordamchi", "AI yordamchi"]]], ["Smart bron", [["bronlar", "Bronlar"], ["xabarlar", "Xabarlar"], ["sorovlar", "Guruh so‘rovlari"], ["takliflar", "Takliflarim"], ["kalendar", "Kalendar"], ["chiptalar", "Chiptalar"], ["royxat", "Ro‘yxat (E-mehmon)"]]], ["Tahlil", [["tahlil", "Daromad"], ["bozor", "Bozor tahlili"]]], ["Reklama", [["reklama", "Reklama"]]], ["Hisob", [["tarif", "Tarif"], ["akademiya", "Akademiya"], ["hisob", "Sozlamalar"]]]];
   if (role === "owner") { GROUPS.find(([n]) => n === "Hisob")[1].splice(1, 0, ["jamoa", "Jamoa"]); GROUPS.find(([n]) => n === "Tahlil")[1].push(["kanallar", "Sotuv kanallari"]); }
   else if (role === "manager") { GROUPS.find(([n]) => n === "Hisob")[1].splice(0, 1); GROUPS.find(([n]) => n === "Tahlil")[1].push(["kanallar", "Sotuv kanallari"]); }
   else GROUPS.splice(0, GROUPS.length, ["Tashriflarim", [["bronlar", "Tashriflarim"], ["chiptalar", "Chiptalar"]]]);
   const group = GROUPS.find(([, t]) => t.some(([id]) => id === cur)) ?? GROUPS[1];
-  const ICON = { jamoa: "people", kanallar: "share", reklama: "megaphone", yordamchi: "spark", xabarlar: "bell", sorovlar: "people", bronlar: "calendar", takliflar: "home", kalendar: "clock", chiptalar: "ticket", tahlil: "chart", bozor: "globe", tarif: "check", hisob: "gear" };
+  const ICON = { jamoa: "people", kanallar: "share", reklama: "megaphone", yordamchi: "spark", xabarlar: "bell", sorovlar: "people", bronlar: "calendar", takliflar: "home", kalendar: "clock", chiptalar: "ticket", royxat: "passport", tahlil: "chart", bozor: "globe", tarif: "wallet", akademiya: "spark", hisob: "gear" };
   const unread = Number(home.sums.questions) + Number(home.sums.chats ?? 0) + home.bookings.filter((b) => ["paid", "confirmed"].includes(b.status) && b.messages.at(-1)?.sender === "guest").length;
   const badge = (n) => n > 0 && el("span.count", { "aria-label": `${n} ta yangi` }, String(n));
   const count = (id) => (id === "bronlar" ? badge(home.sums.waiting) : id === "xabarlar" ? badge(unread) : false);
@@ -500,6 +658,13 @@ async function start() {
       toast(say);
       speak(say);
       if (["xabarlar", "sorovlar"].includes(tab()) && document.activeElement?.tagName !== "TEXTAREA") draw();
+      return;
+    }
+    if (ev.type === "stay") { // passport details for registering a foreign guest
+      const say = "Mehmon ro‘yxat uchun pasport ma’lumotlarini yubordi. «Ro‘yxat» bo‘limini oching.";
+      toast(say);
+      speak(say);
+      if (tab() === "royxat" && !document.querySelector("dialog[open]")) draw();
       return;
     }
     const b = home.bookings.find((x) => x.id === ev.id);

@@ -1,4 +1,4 @@
-import { PAY_NAME, act, api, ask, copy, el, plate, store, subscribe, toast, uzs, visual } from "/common.js";
+import { PAY_KIND, PAY_NAME, act, api, ask, copy, el, plate, store, subscribe, toast, uzs, visual, dateFmt } from "/common.js";
 import { art, icon } from "/art.js";
 import { explore } from "/explore.js";
 import { extrasCost, unitPrice } from "/price.js";
@@ -12,6 +12,7 @@ import { tripAssistant } from "/tripai.js";
 import { helpPage, legalPage } from "/legal.js";
 import { demoBanner, enablePush, installButton, pushSupported, themePicker } from "/pwa.js";
 import { codeSignIn } from "/signin.js";
+import { stayCard } from "/stay.js";
 
 const app = document.getElementById("app");
 const query = () => new URLSearchParams(location.search);
@@ -37,7 +38,7 @@ const money = (n) => uzs(n, lang, fx());
 const whyNot = (e) => (cfg.ui[`e_${e.code}`] ?? cfg.ui.e_other)[lang];
 const run = (fn) => act(fn, whyNot);
 const regionName = (r) => cfg.regionNames[r][lang];
-const fmt = (o) => { try { return new Intl.DateTimeFormat(lang, { timeZone: "UTC", ...o }); } catch { return new Intl.DateTimeFormat("en", { timeZone: "UTC", ...o }); } };
+const fmt = (o) => { try { return dateFmt(lang, { timeZone: "UTC", ...o }); } catch { return dateFmt("en", { timeZone: "UTC", ...o }); } };
 const asDate = (d) => new Date(`${d}T00:00:00Z`);
 const longDate = (d) => fmt({ weekday: "long", day: "numeric", month: "long" }).format(asDate(d));
 const today = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10); // Tashkent
@@ -51,9 +52,13 @@ function dayName(d) {
 const inDays = (d) => { const n = Math.round((asDate(d) - asDate(today())) / 864e5); try { return new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(n, "day"); } catch { return longDate(d); } };
 const placeOf = (l) => (l.place && l.place !== cfg.regions[l.region] ? `${l.place}, ${regionName(l.region)}` : regionName(l.region));
 const star = () => el("span.star", { "aria-hidden": "true" }, "★");
+/** Travellers from abroad see the methods that take their card first; at home, the familiar apps come first. */
+const payOrder = (methods) => [...methods].sort((a, b) => (PAY_KIND[a] === PAY_KIND[b] ? 0 : (PAY_KIND[a] === (lang === "uz" ? "local" : "intl") ? -1 : PAY_KIND[b] === (lang === "uz" ? "local" : "intl") ? 1 : 0)));
+const payLabel = (m) => (PAY_NAME[m] ? [icon("wallet", 20), el("span.paylabel", {}, el("b", {}, PAY_NAME[m]), PAY_KIND[m] && el("small", {}, t(PAY_KIND[m] === "intl" ? "payIntl" : "payLocal")))] : t("pay"));
 const rating = (l) => l.reviews > 0 && el("span.rating", { "aria-label": `${l.rating} / 5, ${t("reviews")}: ${l.reviews}` }, star(), ` ${l.rating} (${l.reviews})`);
-const verified = (l) => l.verified && el("span.verified", {}, icon("shield", 18), t("verified"));
-const clockTime = (iso) => new Intl.DateTimeFormat(lang, { timeZone: "Asia/Tashkent", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const verified = (l) => [l.quality ? el("span.verified.quality", { title: t("hostQualityTip") }, icon("spark", 18), t("hostQuality")) : l.verified && el("span.verified", {}, icon("shield", 18), t("verified")),
+  !l.quality && l.trained && el("span.verified.trained", { title: t("hostTrainedTip") }, icon("check", 18), t("hostTrained"))];
+const clockTime = (iso) => dateFmt(lang, { timeZone: "Asia/Tashkent", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 // A hotel QR code sets the referrer for this browser tab only.
@@ -109,10 +114,10 @@ function nextLine(l) {
 }
 function card(l, level = "h3", extra = {}) {
   const pic = el("div.art", {}, visual(l), l.demo && el("span.badge", {}, t("sample")), l.promoted && el("span.badge.ad", {}, t("promoted"))), spot = el("div.spot"), foot = el("div.foot");
-  const fill = (x) => { spot.replaceChildren(...[nextLine(x)].filter(Boolean)); foot.replaceChildren(...[priceOf(x.next ?? { unit: x.price_uzs, before: x.price_uzs }, "span.price", x.unit), rating(x)].filter(Boolean)); };
+  const rate = el("span.rate"), fill = (x) => { spot.replaceChildren(...[nextLine(x)].filter(Boolean)); foot.replaceChildren(priceOf(x.next ?? { unit: x.price_uzs, before: x.price_uzs }, "span.price", x.unit)); rate.replaceChildren(...[rating(x)].filter(Boolean)); };
   fill(l);
   const n = el("article.tile-l", {}, link({ l: l.id, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)) }, "a", { before: () => { pic.style.viewTransitionName = "pic"; } }, pic,
-    el("div.stack", { style: "gap:5px" }, el(level, {}, l.i18n[lang].title), el("div.meta", {}, el("span", {}, regionName(l.region)), el("span", {}, `${l.duration_min} ${t("minutes")}`), el("span", {}, `${l.capacity} ${t("upTo")}`), verified(l)), spot, foot)), heart(l));
+    el("div.body", {}, el("div.titlerow", {}, el(level, {}, l.i18n[lang].title), rate), el("div.meta", {}, el("span", {}, icon("pin", 15), regionName(l.region)), el("span", {}, icon("clock", 15), `${l.duration_min} ${t("minutes")}`), l.nights > 0 && el("span", {}, icon("moon", 15), `${t("nights")}: ${l.nights}`)), el("div.trust", {}, verified(l)), spot, foot)), heart(l));
   /** New places or a new price, without losing the reader's place. */
   n.refresh = (x) => { fill(x); spot.firstChild?.classList.add("changed"); };
   return n;
@@ -270,7 +275,7 @@ async function detail(id, lid) {
   const fav = heart(l);
   fav.style.position = "static";
   const similar = el("section.stack", { style: "gap:18px" });
-  const sites = el("span.row");
+  const sites = el("div.nearby");
   const bar = days.length && el("div.buybar", {}, buy, el("button.primary", { onclick: () => { form.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "start" }); } }, t("book")));
   if (embedded) { // the booking box alone, with the offer's name and a way to the full page
     app.replaceChildren(el("div.wrap.embedbox", {}, el("div.row.between", {}, el("h1.h2", {}, l.i18n[lang].title), el("a.small", { href: `/?l=${l.id}&lang=${lang}`, target: "_blank", rel: "noopener" }, t("poweredBy"))), form, wait));
@@ -279,8 +284,9 @@ async function detail(id, lid) {
   page(el("div.row.between", {}, back(), el("div.row", {}, share, fav)), gallery(l), el("div.two", {},
     el("div.stack", { style: "gap:26px" },
       el("div.stack", { style: "gap:14px" }, el("h1", {}, l.i18n[lang].title),
-        el("ul.specs", {}, [["pin", placeOf(l)], ["clock", `${l.duration_min} ${t("minutes")}`], ["people", `${l.capacity} ${t("upTo")}`]].map(([i, v]) => el("li", {}, icon(i, 20), v)), l.reviews > 0 && el("li", {}, rating(l)), l.instant && el("li.deal", {}, icon("check", 20), t("instantBadge")))),
-      el("div.who", {}, avatar(l.host, l.host_avatar), el("div", {}, el("button.ghost.mini.writehost", { type: "button", onclick: () => leadDialog(tripCtx(), { host_id: l.host_id, name: l.host }, null, l.id) }, icon("bell", 16), t("contactProvider")), l.host_languages?.length > 0 && el("p.small.muted", {}, `${t("speaks")}: ${l.host_languages.map((g) => cfg.langNames[g]).join(", ")}`), el("b", {}, link({ host: l.host_id }, "a", {}, l.host)), el("div.muted.small", {}, cfg.providerTypes[l.host_type][lang], l.hosted > 0 && ` · ${l.hosted} ${t("hosted")}`), verified(l))),
+        el("ul.specs", {}, [["pin", placeOf(l)], ["clock", `${l.duration_min} ${t("minutes")}`], ["people", `${l.capacity} ${t("upTo")}`], ...(l.nights > 0 ? [["moon", `${t("stayIncl")} · ${t("nights")}: ${l.nights}`]] : [])].map(([i, v]) => el("li", {}, icon(i, 20), v)), l.reviews > 0 && el("li", {}, rating(l)), l.instant && el("li.deal", {}, icon("check", 20), t("instantBadge")))),
+      el("section.hostrow", { "aria-label": l.host }, avatar(l.host, l.host_avatar), el("div.stack", { style: "gap:4px" }, el("b", {}, link({ host: l.host_id }, "a", {}, l.host)), el("span.muted.small", {}, cfg.providerTypes[l.host_type][lang], l.hosted > 0 && ` · ${l.hosted} ${t("hosted")}`), el("div.trust", {}, verified(l)), l.host_languages?.length > 0 && el("span.small.muted", {}, `${t("speaks")}: ${l.host_languages.map((g) => cfg.langNames[g]).join(", ")}`)),
+        el("button.writehost", { type: "button", onclick: () => leadDialog(tripCtx(), { host_id: l.host_id, name: l.host }, null, l.id) }, icon("bell", 18), t("contactProvider"))),
       el("p", { style: "font-size:1.08rem;max-width:62ch" }, l.i18n[lang].description),
       l.suits?.length > 0 && el("section.suits", { "aria-labelledby": "suits-h" }, el("h2.h3", { id: "suits-h" }, t("suitsTitle")), el("ul.chips.static", {}, l.suits.map((x) => el("li", {}, icon("check", 18), t(`s_${x}`)))), el("p.small.muted", {}, t("suitsNote"))),
       el("div.row", {}, listenButton(() => `${l.i18n[lang].title}. ${l.i18n[lang].description}`, lang, t), sites),
@@ -393,7 +399,7 @@ async function giftCardPage(id, token) {
   if (v.status === "unpaid") v = await api(`/api/vouchers/${encodeURIComponent(token)}/refresh`, {}).catch(() => v); // back from the payment page
   if (id !== renderId) return;
   if (v.status === "unpaid") return page(back(), el("div.card", { style: "max-width:560px" }, el("h1.h2", {}, t("giftTitle")), el("dl.sum", {}, el("dt.all", {}, t("total")), el("dd.all", {}, money(v.amount_uzs))),
-    el("fieldset.pay", {}, el("legend", {}, t("payWith")), cfg.payMethods.map((method, n) => el("button" + (n ? "" : ".primary") + ".wide", { type: "button", onclick: run(async () => { const r = await api(`/api/vouchers/${encodeURIComponent(token)}/pay`, { method }); if (r.url) location.href = r.url; else render(); }) }, PAY_NAME[method] ? [icon("wallet", 20), PAY_NAME[method]] : t("pay"))))));
+    el("fieldset.pay", {}, el("legend", {}, t("payWith")), payOrder(cfg.payMethods).map((method, n) => el("button" + (n ? "" : ".primary") + ".wide", { type: "button", onclick: run(async () => { const r = await api(`/api/vouchers/${encodeURIComponent(token)}/pay`, { method }); if (r.url) location.href = r.url; else render(); }) }, PAY_NAME[method] ? [icon("wallet", 20), PAY_NAME[method]] : t("pay"))))));
   const url = `${location.origin}/?gift=${v.code}&lang=${lang}`;
   page(el("div.noprint", {}, back()), el("section.giftcard", {}, art(`gift-${v.code}`, "embroidery"), el("div.stack", { style: "gap:10px" }, el("p.small", {}, "SilkRoad Experience OS"), el("h1", {}, t(v.source === "reward" ? "creditTitle" : "giftTitle")), v.source === "reward" && el("p.small", {}, t("creditHow")),
     v.recipient && el("p", {}, `${t("giftFor")}: `, el("b", {}, v.recipient)), v.message && el("p.wish", { dir: "auto" }, v.message),
@@ -528,7 +534,7 @@ async function receiptPage(id, token) {
   const b = await api(`/api/bookings/${encodeURIComponent(token)}`), p = b.payment;
   if (id !== renderId) return;
   if (!p?.paid_at) return go({ b: token });
-  const when = (iso) => new Intl.DateTimeFormat(lang, { timeZone: "Asia/Tashkent", dateStyle: "long", timeStyle: "short" }).format(new Date(iso)), real = (n) => uzs(n, lang, null);
+  const when = (iso) => dateFmt(lang, { timeZone: "Asia/Tashkent", dateStyle: "long", timeStyle: "short" }).format(new Date(iso)), real = (n) => uzs(n, lang, null);
   page(el("div.noprint", {}, link({ b: token }, "a.back", {}, b.i18n[lang].title)), el("section.card.ticket.sheet", {}, el("p.muted", {}, "SilkRoad Experience OS"), el("h1", {}, t("receipt")), el("h2", {}, b.i18n[lang].title),
     el("dl.facts", {}, [[t("date"), `${longDate(b.date)}, ${b.time}`], [t("guests"), String(b.guests)], [t("name"), b.guest_name], [t("where"), placeOf(b)], [t("payBy"), p.provider === "test" ? t("pay") : PAY_NAME[p.provider] ?? p.provider], [t("paidOn"), when(p.paid_at)], [t("receiptNo"), p.id]].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", { dir: "auto" }, v)))),
     el("dl.sum.wide", {}, [[t("toHost"), b.host_uzs], ...(b.hotel ? [[b.hotel, b.hotel_uzs]] : []), ["SilkRoad", b.platform_uzs]].map(([k, v]) => [el("dt", {}, k), el("dd", {}, real(v))]), el("dt.all", {}, t("total")), el("dd.all", {}, real(p.amount_uzs))),
@@ -579,8 +585,10 @@ async function bookingView(id, token) {
     let b = await api(`/api/bookings/${encodeURIComponent(token)}`);
     // Back from the payment page: the server asks Octo, the address bar is never trusted.
     if (!last && b.status === "pending" && b.payment?.provider === "octo") b = await api(`/api/bookings/${encodeURIComponent(token)}/refresh`, {}).catch(() => b);
+    // An overnight stay: the passport details the provider needs to register foreign guests.
+    const stay = b.nights > 0 && ["pending", "paid", "confirmed"].includes(b.status) ? await api(`/api/bookings/${encodeURIComponent(token)}/stay`).catch(() => null) : null;
     if (id !== renderId) return;
-    const sig = JSON.stringify(b);
+    const sig = JSON.stringify([b, stay]);
     if (sig === last && !force) return;
     // A poll must not wipe a half-finished date change or review.
     if (last && !force && app.querySelector(".movebox")) return;
@@ -605,10 +613,10 @@ async function bookingView(id, token) {
         b.credit_uzs > 0 && el("p.deal.small.row", {}, icon("spark", 18), `+${money(b.credit_uzs)} · ${t("creditWillEarn")}`),
         (b.status === "pending" || b.can_revive) && b.due_uzs === 0 && el("button.primary.wide", { onclick: run(async () => { await api(`/api/bookings/${b.token}/pay`, { method: "voucher" }); await load(true); }) }, icon("wallet", 20), t("payGift")),
         (b.status === "pending" || b.can_revive) && b.deposit_uzs > 0 && cfg.payMethods.length > 0 && partPicker(b),
-        (b.status === "pending" || b.can_revive) && b.due_uzs > 0 && cfg.payMethods.length > 0 && el("fieldset.pay", {}, el("legend", {}, t("payWith")), cfg.payMethods.map((method, n) => el("button" + (n ? "" : ".primary") + ".wide", { type: "button", onclick: run(async () => {
+        (b.status === "pending" || b.can_revive) && b.due_uzs > 0 && cfg.payMethods.length > 0 && el("fieldset.pay", {}, el("legend", {}, t("payWith")), payOrder(cfg.payMethods).map((method, n) => el("button" + (n ? "" : ".primary") + ".wide", { type: "button", onclick: run(async () => {
           const r = await api(`/api/bookings/${b.token}/pay`, { method, ...(b.deposit_uzs && payPart === "deposit" && { part: "deposit" }) });
           if (r.url) location.href = r.url; else await load(true);
-        }) }, PAY_NAME[method] ? [icon("wallet", 20), PAY_NAME[method]] : t("pay"))), cfg.payMethods.some((m) => PAY_NAME[m]) && el("p.small.muted.row", {}, icon("shield", 18), t("paySafe")), el("p.note.warn.small", { role: "note" }, t(b.deposit_uzs > 0 ? "payHereDeposit" : "payHere"))),
+        }) }, payLabel(method))), cfg.payMethods.some((m) => PAY_NAME[m]) && el("p.small.muted.row", {}, icon("shield", 18), t("paySafe")), el("p.note.warn.small", { role: "note" }, t(b.deposit_uzs > 0 ? "payHereDeposit" : "payHere"))),
         el("div.row", {},
           chatOpen && el("a.btn", { href: `/api/bookings/${b.token}/calendar.ics` }, icon("calendar", 20), t("calendar")),
           b.payment?.paid_at && link({ b: b.token, receipt: 1 }, "a.btn", {}, icon("wallet", 20), t("receipt")),
@@ -618,6 +626,7 @@ async function bookingView(id, token) {
         el("p.small.muted", {}, t("keepLink"))),
       el("div.stack", { style: "gap:24px" },
         b.ticket ? ticketCard(b) : b.status === "paid" && el("div.card", {}, el("h2", {}, t("ticket")), el("p.muted", {}, t("ticketWait"))),
+        stay && stayCard({ t, lang, b, stay, longDate, reload: () => load(true) }),
         cfg.telegramBot && ["pending", "paid", "confirmed"].includes(b.status) && el("div.card", {}, b.telegram ? el("p.deal.row", {}, icon("check", 20), t("tgDone")) : el("button", { onclick: run(async () => { const r = await api(`/api/bookings/${b.token}/telegram`, {}); window.open(r.url, "_blank", "noopener"); }) }, icon("bell", 20), t("tgButton"))),
         ["paid", "confirmed"].includes(b.status) && b.has_email && referCard(b),
         notifyCard(b),
@@ -638,6 +647,7 @@ async function bookingView(id, token) {
   };
   await load(true);
   if (id !== renderId) return;
+  if (location.hash === "#stay") app.querySelector("#stay")?.scrollIntoView({ block: "start" }); // from the reminder e-mail
   keep(subscribe(`/api/bookings/${encodeURIComponent(token)}/live`, (ev) => { if (ev.t !== "hello") load(false).catch(() => {}); }));
   poll = setInterval(() => { if (!document.hidden) load(false).catch(() => {}); }, 15000); // in case the stream is blocked
 }
@@ -732,14 +742,14 @@ function chrome(q) {
   const here = q.has("my") || q.has("b") || q.has("trip") || q.has("chat") ? "my" : q.has("saved") ? "saved" : q.has("plan") ? "trip" : q.has("meros") || q.has("joy") ? "heritage" : q.has("gidlar") ? "guides" : "explore";
   const items = [["explore", "search", {}], ["heritage", "pin", { joy: 1 }], ["trip", "route", { plan: 1 }], ["saved", "heart", { saved: 1 }], ["my", "ticket", { my: 1 }]];
   const label = { explore: "explore", heritage: "places", guides: "guidesNav", trip: "trip", saved: "saved", my: "myBookings" };
-  const build = (size, wide) => [...(wide ? [...items.slice(0, 2), ["guides", "people", { gidlar: 1 }], ...items.slice(2)] : items).map(([k, i, p]) => link(p, "a", { "aria-current": k === here ? "page" : null, title: t(label[k]) }, icon(i, size), t(label[k]))), el("a", { href: "/mezbon" }, icon("home", size), t("forHosts"))];
+  const build = (size, wide) => [...(wide ? [...items.slice(0, 2), ["guides", "people", { gidlar: 1 }], ...items.slice(2)] : items).map(([k, i, p]) => link(p, "a", { "aria-current": k === here ? "page" : null, title: t(label[k]) }, icon(i, size), el("span.lbl", {}, t(label[k])))), wide && el("a", { href: "/mezbon" }, icon("home", size), el("span.lbl", {}, t("forHosts")))].filter(Boolean); // five tabs at most on a phone; hosts find their way in the footer and the sign-in sheet
   document.getElementById("nav").replaceChildren(...build(19, true));
   document.getElementById("account").replaceChildren(accountButton());
   document.getElementById("bottom").replaceChildren(...build(23));
   document.getElementById("skip").textContent = t("skip");
   document.getElementById("foot").textContent = cfg.testPayments ? `${t("tagline")} ${t("testNote")}` : t("tagline");
   const cur = Object.keys(rates).length > 0 && el("select", { "aria-label": t("currency"), title: t("rateNote"), onchange: () => { store.set("fx", cur.value); render(); } }, ["UZS", ...Object.keys(rates)].map((c) => el("option", { value: c, selected: c === (fx()?.code ?? "UZS") }, c)));
-  document.getElementById("prefs").replaceChildren(...[cur].filter(Boolean), installButton(t("install")), themePicker({ theme: t("theme"), auto: t("auto"), light: t("light"), dark: t("dark") }), el("a.back", { href: `/impact?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("impact")), el("a.back", { href: "/?gift=1" }, t("giftNav")), el("a.back", { href: "/panel" }, t("demandLink")), ...[["help", "helpLink"], ["guarantee", "guaranteeLink"], ["terms", "termsLink"], ["privacy", "privacyLink"]].map(([k, w]) => link({ sahifa: k }, "a.back", {}, t(w))));
+  document.getElementById("prefs").replaceChildren(...[cur].filter(Boolean), installButton(t("install")), themePicker({ theme: t("theme"), auto: t("auto"), light: t("light"), dark: t("dark") }), el("a.back", { href: `/impact?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("impact")), el("a.back", { href: "/?gift=1" }, t("giftNav")), el("a.back", { href: "/mezbon" }, t("forHosts")), el("a.back", { href: "/panel" }, t("demandLink")), ...[["help", "helpLink"], ["guarantee", "guaranteeLink"], ["terms", "termsLink"], ["privacy", "privacyLink"]].map(([k, w]) => link({ sahifa: k }, "a.back", {}, t(w))));
 }
 
 const tripCtx = () => ({ lightbox, store, embedded, app, query, swap, card, dayName, keep, offlineNote, calm, t, cfg, lang, run, why: whyNot, money, longDate, regionName, placeOf, link, page, back, go, hotel, contactFields, addDays, today, copy, alive: (id) => id === renderId, every: (fn, ms) => { poll = setInterval(() => { if (!document.hidden) fn().catch(() => {}); }, ms); } });

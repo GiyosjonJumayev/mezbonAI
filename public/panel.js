@@ -1,4 +1,4 @@
-import { api, counter, el, GEO, som, subscribe, toast } from "/common.js";
+import { api, counter, el, GEO, som, subscribe, toast, dateFmt } from "/common.js";
 import { themePicker } from "/pwa.js";
 
 document.getElementById("prefs").append(themePicker({ theme: "Mavzu", auto: "Avtomatik", light: "Yorug‘", dark: "Qorong‘i" }));
@@ -77,7 +77,7 @@ async function report(region) {
     el("div.tiles", {}, [["Qidiruvlar", String(r.searches)], ["Javobsiz qolgan", `${r.unmet} (${pctOf(r.unmet, r.searches)})`], ["Sotuvdagi takliflar", `${r.supply.listings} · ${r.supply.hosts} mezbon`], ["Bronlar", `${r.bookings} · ${r.guests} mehmon`], ["Mezbonlar daromadi", r.host_income_uzs == null ? "kam ma’lumot" : som(r.host_income_uzs)]].map(([k, v]) => tile(k, v))),
     el("div.two", {}, el("section", {}, el("h3", {}, "Nima qidirildi"), r.categories.length ? el("div.scroll", { tabindex: 0 }, el("table", {}, el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Mashg‘ulot"), el("th.n", { scope: "col" }, "Qidiruv"), el("th.n", { scope: "col" }, "Javobsiz"))), el("tbody", {}, r.categories.map((c) => el("tr", {}, el("td", {}, c.category), el("td.n", {}, String(c.n)), el("td.n", {}, String(c.unmet))))))) : el("p.muted", {}, "Ma’lumot yo‘q.")),
       el("section", {}, el("h3", {}, "Qaysi tillarda va qachonga"), el("p", {}, r.languages.map((x) => `${LANG[x.lang] ?? x.lang}: ${x.n}`).join(", ") || "—"), el("p", {}, r.months.map((x) => `${x.month}: ${x.n}`).join(", ") || "Sana bilan qidiruv yo‘q."))),
-    el("p.small.muted", {}, `Faqat haqiqiy qidiruvlar. Daromad kamida 3 mezbon ishlagan hududda ko‘rsatiladi. Tuzilgan: ${new Date(r.generated_at).toLocaleString("uz")}.`)));
+    el("p.small.muted", {}, `Faqat haqiqiy qidiruvlar. Daromad kamida 3 mezbon ishlagan hududda ko‘rsatiladi. Tuzilgan: ${dateFmt("uz", { dateStyle: "long", timeStyle: "short" }).format(new Date(r.generated_at))}.`)));
   d.onclose = () => d.remove();
   document.body.append(d);
   d.showModal();

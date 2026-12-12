@@ -1,6 +1,6 @@
 // The administrator's console: an overview, statistics by activity, region and provider, money, the verification queue,
 // activities ("yo‘nalishlar") and day-to-day operations. Numbers refresh by themselves while the page is open.
-import { act, api, ask, el, som, store, subscribe, toast } from "/common.js";
+import { act, api, ask, el, som, store, subscribe, toast, dateFmt } from "/common.js";
 import { icon } from "/art.js";
 import { themePicker } from "/pwa.js";
 import { placesDesk } from "/placesdesk.js";
@@ -149,7 +149,7 @@ function csv(name, head, rows) {
 }
 
 // ---- state -----------------------------------------------------------------------------------------------
-const TABS = [["overview", "Umumiy", "chart"], ["activity", "Faollik", "people"], ["stats", "Statistika", "search"], ["revenue", "Tushum", "wallet"], ["hosts", "Mezbonlar", "shield"], ["categories", "Yo‘nalishlar", "route"], ["profiles", "Profillar", "people"], ["ads", "Reklama", "megaphone"], ["places", "Joylar", "pin"], ["heritage", "Meros", "dome"], ["support", "Yordam", "bell"], ["ops", "Amallar", "flag"]];
+const TABS = [["overview", "Umumiy", "chart"], ["activity", "Faollik", "people"], ["stats", "Statistika", "search"], ["revenue", "Tushum", "wallet"], ["hosts", "Mezbonlar", "shield"], ["categories", "Yo‘nalishlar", "route"], ["profiles", "Profillar", "people"], ["ads", "Reklama", "megaphone"], ["places", "Joylar", "pin"], ["stays", "Ro‘yxat", "passport"], ["heritage", "Meros", "dome"], ["support", "Yordam", "bell"], ["ops", "Amallar", "flag"]];
 const state = { tab: (location.hash.slice(1) in Object.fromEntries(TABS)) ? location.hash.slice(1) : read("tab", "overview"), period: read("period", "day"), category: "", region: "", sample: read("sample", "") === "1", queue: "waiting" };
 let cfg, body, liveBox, stamp, badges = {};
 const q = () => new URLSearchParams({ period: state.period, ...(state.category && { category: state.category }), ...(state.region && { region: state.region }), ...(state.sample && { sample: "1" }) });
@@ -240,6 +240,22 @@ const nowTable = (a) => el("div.scroll", { tabindex: 0, role: "region", "aria-la
   el("tbody", {}, AUD.map(([k, , name, note]) => el("tr", {}, el("th", { scope: "row" }, el("b", {}, name), el("div.small.muted", {}, note)),
     el("td.n", {}, whole(a.now[k].today)), el("td.n", {}, whole(a.now[k].week)), el("td.n", {}, whole(a.now[k].month)), el("td.n", {}, pct(a.now[k].month ? a.now[k].today / a.now[k].month : null)))))));
 
+/** Foreign guests staying overnight and their registration (E-mehmon): counts only, for the regional report. */
+async function staysAdmin(box) {
+  const r = await api("/api/admin/stays?days=90");
+  const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : "—");
+  let names;
+  try { names = new Intl.DisplayNames(["uz", "ru", "en"], { type: "region" }); } catch { names = { of: (c) => c }; }
+  const head = ["Hudud", "Bronlar", "Mehmonlar", "Mehmon-kechalar", "Ro‘yxatga olingan"], rows = r.regions.map((x) => [regName(x.region), x.stays, x.guests, x.nights, x.registered]);
+  box.replaceChildren(
+    el("p.small.muted", {}, `Mezbon uyida tunab qolinadigan bronlar, ${r.from.split("-").reverse().join(".")} dan va keyingi 60 kun. Faqat sonlar: ism va pasport bu yerda ko‘rinmaydi; pasport ma’lumotlari shifrlangan va mehmon ketganidan ${r.keepDays} kun keyin o‘chiriladi. Ro‘yxatga olish mehmon kelgan paytda (PF-255); ${r.grace} soatdan keyin kechikkan deb sanaladi.`),
+    el("div.kpis", {}, [["Tunab qolinadigan bronlar", whole(r.stays)], ["Mehmon-kechalar", whole(r.guest_nights)], ["Xorijlik mehmonlar", whole(r.foreigners)], ["Ma’lumot oldindan yuborilgan", pct(r.given, r.stays)],
+      ["O‘z vaqtida ro‘yxatga olingan", pct(r.on_time, r.arrived)], ["Hozir muddati o‘tgan", whole(r.late_now)]].map(([k, v]) => kpi(k, v))),
+    el("div.grid2", {},
+      panel("Fuqaroliklar", "Xorijlik mehmonlar kelgan davlatlar, bronlar soni bo‘yicha", r.countries.length ? hbars(r.countries.map((c) => ({ name: `${names.of(c.code) ?? c.code} (${c.code})`, value: c.n }))) : el("p.muted", {}, "Hozircha ma’lumot yo‘q")),
+      panel("Hududlar", "Tunab qolish va ro‘yxatga olish", rows.length ? hbars(r.regions.map((x) => ({ name: regName(x.region), value: x.guests }))) : el("p.muted", {}, "Hozircha ma’lumot yo‘q"),
+        rows.length > 0 && el("div.row", {}, el("button.mini", { type: "button", onclick: () => csv("royxat-hududlar", head, rows) }, "CSV yuklash")), rows.length > 0 && tableView(head, rows))));
+}
 async function activityTab(box) {
   const a = await api(`/api/admin/activity?period=${state.period}${state.sample ? "&sample=1" : ""}`), s = a.series, col = (k) => s.map((r) => r[k]), t = a.total;
   const [now, word] = CURRENT[a.period], cur = s.at(-1) ?? {}, prev = s.at(-2) ?? {};
@@ -326,7 +342,7 @@ async function queue() {
     const box = el("input", { type: "checkbox", "aria-label": `${h.name} ni tanlash`, onchange: (e) => { e.target.checked ? chosen.add(h.id) : chosen.delete(h.id); update(); } });
     const risk = [h.reports > 0 && el("span.badge.bad", {}, `⚠ ${h.reports} ta shikoyat`), h.flagged > 0 && el("span.badge.bad", {}, `⚠ ${h.flagged} ta shubhali xabar`)].filter(Boolean);
     return [box, el("div.qrow", {}, box,
-      el("div", {}, el("div.row", {}, el("b", {}, h.name), el("span.small.muted", {}, `${cfg.providerTypes[h.type]?.uz ?? h.type} · ${new Date(h.created_at).toLocaleDateString("uz-UZ")}`),
+      el("div", {}, el("div.row", {}, el("b", {}, h.name), el("span.small.muted", {}, `${cfg.providerTypes[h.type]?.uz ?? h.type} · ${dateFmt("uz", { dateStyle: "long" }).format(new Date(h.created_at))}`),
         h.verified_at && el("span.badge.ok", {}, h.verified_by === "auto" ? "Avtomatik tasdiqlangan" : "Tasdiqlangan"), h.verified_by === "denied" && el("span.badge", {}, "Rad etilgan"), h.suspended_at && el("span.badge.bad", {}, "To‘xtatilgan")),
         el("div.signals", {}, SIGNAL(h), risk), (h.regions || h.certificates) && el("div.small.muted", {}, [h.regions && h.regions.split(",").map(regName).join(", "), h.certificates && `sertifikat: ${h.certificates}`].filter(Boolean).join(" · "))),
       el("div.acts", {}, !h.verified_at && el("button.mini.primary", { type: "button", onclick: decide([h.id], true) }, "Tasdiqlash"), el("button.mini.text.danger", { type: "button", onclick: decide([h.id], false) }, h.verified_at ? "Belgini olish" : "Rad etish")))];
@@ -375,7 +391,7 @@ async function categoriesTab(box) {
 }
 
 // ---- shell -------------------------------------------------------------------------------------------------
-const DRAW = { overview, activity: activityTab, stats: statistics, revenue, hosts: hostsTab, categories: categoriesTab, profiles: (box) => panelled(box, "Profillar: ko‘rish, bog‘lanish va bronlar", profileNumbers), ads: (box) => panelled(box, "Reklamalar va litsenziyalar", adList), places: (box) => panelled(box, "Joylar: rasmlar, matnlar va tashriflar", (inner) => placesDesk(inner, cfg)), heritage: (box) => panelled(box, "Meros: 3D, AR va AI gid", heritageNumbers), support: (box) => panelled(box, "Yordam markaziga murojaatlar", supportList), ops: operations };
+const DRAW = { overview, activity: activityTab, stays: staysAdmin, stats: statistics, revenue, hosts: hostsTab, categories: categoriesTab, profiles: (box) => panelled(box, "Profillar: ko‘rish, bog‘lanish va bronlar", profileNumbers), ads: (box) => panelled(box, "Reklamalar va litsenziyalar", adList), places: (box) => panelled(box, "Joylar: rasmlar, matnlar va tashriflar", (inner) => placesDesk(inner, cfg)), heritage: (box) => panelled(box, "Meros: 3D, AR va AI gid", heritageNumbers), support: (box) => panelled(box, "Yordam markaziga murojaatlar", supportList), ops: operations };
 /** A section of the admin page drawn by one of the admin.js parts. */
 async function panelled(box, title, fill) { const inner = el("div"); await fill(inner); box.replaceChildren(el("section.card", {}, el("h2", {}, title), inner)); }
 let busy = null;

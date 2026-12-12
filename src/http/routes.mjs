@@ -26,10 +26,11 @@ function sniffImage(b) {
   return null;
 }
 
-export function createRoutes({ investors, wallet, tours, maps, sights, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, agencies, promos, config, db, push, mail, rates, photos }) {
+export function createRoutes({ committee, investors, wallet, tours, maps, sights, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, agencies, promos, config, db, push, mail, rates, photos }) {
   mkdirSync(photos, { recursive: true });
   const limitAi = limiter(20, 60e3), limitSignup = limiter(10, 10 * 60e3), limitLogin = limiter(20, 10 * 60e3), limitTicket = limiter(60, 60e3), limitAdmin = limiter(5, 15 * 60e3), limitReport = limiter(5, 3600e3), limitLetter = limiter(6, 3600e3), limitStage = limiter(10, 3600e3), limitPay = limiter(20, 60e3), limitMail = limiter(5, 10 * 60e3), limitAddress = limiter(3, 3600e3), limitBook = limiter(20, 10 * 60e3), limitTrip = limiter(5, 10 * 60e3);
   const limitCode = limiter(10, 3600e3), limitPromo = limiter(15, 10 * 60e3), newSearch = counter(1, 10 * 60e3), limitGuide = limiter(40, 3600e3), limitTour = limiter(10, 3600e3), limitGeo = limiter(20, 60e3), limitReveal = limiter(30, 3600e3), limitChat = limiter(30, 60e3), limitPlan = limiter(30, 3600e3), limitTranslate = limiter(60, 10 * 60e3), limitLead = limiter(240, 60e3), seenOnce = counter(1, 30 * 60e3); // one visitor repeating a search is one signal of demand
+  const limitStay = limiter(40, 10 * 60e3); // passport details and lesson tests: a few corrections, not a guessing game
   const limitTyping = limiter(30, 60e3); // "writing…" is sent at most every few seconds by a page
   const newView = counter(1, 30 * 60e3);
   const placeVisit = counter(1, 24 * 3600e3); // one visitor per place per day
@@ -152,6 +153,8 @@ export function createRoutes({ investors, wallet, tours, maps, sights, core, pay
     "GET /api/investors": () => investors.investorSummary(),
     // The secret travels in the body, never in an address a server or browser history would keep.
     "POST /api/investors/live": ({ body, ip }) => { limitLogin(ip); return investors.investorLive(body.key, body.days); },
+    // The Tourism Committee's read-only link; the secret travels in the body.
+    "POST /api/committee/report": ({ body, ip }) => { limitLogin(ip); return committee.observerReport(body.key, { days: body.days, region: body.region }); },
     "POST /api/partners/preview": ({ body }) => partners.previewLetter(body),
     "POST /api/partners": ({ body, ip }) => { limitLetter(ip); return partners.signLetter(body); },
     "GET /api/partners/:id": ({ id }) => partners.letter(id),
@@ -171,6 +174,8 @@ export function createRoutes({ investors, wallet, tours, maps, sights, core, pay
   const guest = {
     "POST /api/bookings": ({ body, ip }) => { limitBook(ip); const { trip_id, ...b } = body; return core.book(b); }, // `via` is never taken from a visitor
     "GET /api/bookings/:id": ({ id }) => core.guestBooking(id),
+    "GET /api/bookings/:id/stay": ({ id }) => core.guestStay(id),
+    "POST /api/bookings/:id/stay": ({ id, body, ip }) => { limitStay(ip); return core.saveStay(id, body); },
     // ---- the agency portal: its own session cookie, opened with the key an administrator gave the agency ----
     "POST /api/agency/sign-in": async ({ body, ip, agencyCookie }) => { limitLogin(ip); const s = await agencies.agencySignIn(body.key); agencyCookie.set(s.token, s.maxAge); return { agency: s.agency }; },
     "POST /api/agency/sign-out": async ({ agencyCookie }) => { await agencies.agencySignOut(agencyCookie.token); agencyCookie.set("", 0); return { ok: true }; },
@@ -310,6 +315,11 @@ export function createRoutes({ investors, wallet, tours, maps, sights, core, pay
     "POST /api/host/listings/:id/slot": ({ key, id, body }) => core.setSlot(key, id, body),
     "GET /api/host/tickets/:id": ({ key, id, ip }) => { limitTicket(ip); return core.ticket(key, id); },
     "POST /api/host/tickets/:id/check-in": ({ key, id }) => core.checkIn(key, id),
+    "GET /api/host/academy": ({ key }) => core.academy(key),
+    "POST /api/host/academy/:id": ({ key, id, body, ip }) => { limitStay(ip); return core.takeLesson(key, id, body); },
+    "GET /api/host/stays": ({ key }) => core.hostStays(key),
+    "GET /api/host/stays/:id": ({ key, id }) => core.hostStay(key, id),
+    "POST /api/host/stays/:id": ({ key, id, body }) => core.markStay(key, id, body),
     "GET /api/host/analytics": ({ key, q }) => core.analytics(key, Number(q.get("days")) || 30),
     "GET /api/host/intelligence": ({ key }) => core.intelligence(key),
     "GET /api/host/assistant": ({ key }) => core.assistantBrief(key),
@@ -433,6 +443,10 @@ export function createRoutes({ investors, wallet, tours, maps, sights, core, pay
     },
     "POST /api/admin/places/:id/photo-remove": async ({ id, body }) => { const r = await core.removePlacePhoto(id, String(body.photo ?? "")); await dropPhoto(r.removed); return r.place; },
     "POST /api/admin/places/:id/photo-cover": ({ id, body }) => core.coverPlacePhoto(id, String(body.photo ?? "")),
+    "GET /api/admin/committee": ({ q }) => committee.committeeReport({ days: Number(q.get("days")) || 90, region: q.get("region") || null }),
+    "GET /api/admin/observer-links": () => committee.observerLinks(),
+    "POST /api/admin/observer-links": ({ body }) => committee.createObserverLink(body),
+    "POST /api/admin/observer-links/:id/revoke": ({ id }) => committee.revokeObserverLink(id),
     "GET /api/admin/investor-links": () => investors.investorLinks(),
     "POST /api/admin/investor-links": ({ body }) => investors.createInvestorLink(body),
     "POST /api/admin/investor-links/:id/revoke": ({ id }) => investors.revokeInvestorLink(id),
@@ -440,6 +454,7 @@ export function createRoutes({ investors, wallet, tours, maps, sights, core, pay
     "GET /api/admin/hosts": ({ q }) => admin.hosts(q.get("q") ?? ""),
     // The dashboard: numbers by period, activity, region and provider; money; the verification queue; activities.
     "GET /api/admin/stats": ({ q }) => stats.dashboard({ period: q.get("period") ?? "day", category: q.get("category") || null, region: q.get("region") || null, host: q.get("host") || null, sample: q.get("sample") === "1" }),
+    "GET /api/admin/stays": ({ q }) => core.stayReport(Number(q.get("days")) || 90),
     "GET /api/admin/activity": ({ q }) => stats.activity({ period: q.get("period") ?? "day", sample: q.get("sample") === "1" }),
     "GET /api/admin/revenue": ({ q }) => stats.revenue({ period: q.get("period") ?? "month", sample: q.get("sample") === "1" }),
     "GET /api/admin/verify": ({ q }) => desk.verifyQueue(q.get("state") ?? "waiting"),

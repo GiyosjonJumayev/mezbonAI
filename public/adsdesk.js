@@ -1,6 +1,6 @@
 // The provider's side of advertising and place: the advertisement, its price and free trial, its numbers,
 // the address with a point on the map, and the details of a guide or a tour company.
-import { PAY_NAME, act, api, ask, el, som, toast } from "/common.js";
+import { PAY_NAME, act, api, ask, el, som, toast, dateFmt } from "/common.js";
 import { icon } from "/art.js";
 import { slippyMap } from "/map.js";
 
@@ -8,7 +8,7 @@ const CENTER = { toshkent: [41.311, 69.28], samarqand: [39.654, 66.975], buxoro:
 const WORDS = { map: "Xarita", zoomIn: "Yaqinlashtirish", zoomOut: "Uzoqlashtirish", mapOff: "Xarita hozir yuklanmadi. Manzilni yozib saqlashingiz mumkin.", directions: "Yo‘nalish" };
 const PERIOD = { week: "1 hafta", month: "1 oy", quarter: "3 oy", year: "1 yil" };
 const STATUS = { none: ["Reklama yo‘q", ""], draft: ["Qoralama: hali ko‘rinmaydi", "warn"], live: ["Ko‘rinmoqda", "ok"], paused: ["To‘xtatib qo‘yilgan", "warn"], expired: ["Muddati tugagan", "bad"], stopped: ["Ma’mur to‘xtatgan", "bad"] };
-const until = (iso) => new Date(iso).toLocaleDateString("uz-UZ", { day: "numeric", month: "long", year: "numeric" });
+const until = (iso) => dateFmt("uz", { day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
 const daysLeft = (iso) => Math.max(0, Math.ceil((new Date(iso) - Date.now()) / 864e5));
 const card = (title, ...kids) => el("section.card", {}, el("h2", {}, title), ...kids);
 /** Toggle chips that return the chosen keys. */

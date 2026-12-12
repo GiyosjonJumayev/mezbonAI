@@ -71,6 +71,8 @@ Please report a vulnerability privately through GitHub: **Security → Report a 
 | "Good for" claims | Only five fixed words can be saved; the page says they come from the host. |
 | Questions to support | Rate limited per address and per e-mail. Card numbers and contacts are removed from the text; a pasted booking link keeps only its token. Requests are seen only by administrators and the support address. |
 | Old personal data | Guest names and messages are removed `RETENTION_DAYS` (365) after a visit. Amounts stay for accounting. |
+| Regional report links | The Tourism Committee's read-only links (`/qomita`) are stored as SHA-256 hashes, expire, can be withdrawn and count each opening; the secret is sent in a request body, never in a URL the server logs. A regional link cannot widen itself to the country. The report holds counts only, and a region's or month's business income only when at least three businesses earned. Opening a link is rate limited per address. |
+| Passport details of foreign guests | Sent only for overnight stays, with the traveller's consent. Sealed with AES-256-GCM and bound to the booking (a sealed record moved to another booking does not open). Only the provider of that booking can open them; a guide sees only assigned visits; the administrator sees counts, never details. Every opening is in the audit log. Wiped 30 days after departure or when the booking is off. Changing them is limited per address. Set `STAY_KEY` (64 hex characters, `openssl rand -hex 32`) in production; without it a random key is kept in the database, which protects a copied table but not a copy of the whole database. |
 
 ## Running it safely
 
@@ -78,6 +80,7 @@ Please report a vulnerability privately through GitHub: **Security → Report a 
 - Give `MIGRATE_URL` (the owner account) only to the machine that runs migrations. The compose file keeps both on one server for simplicity.
 - Back up daily, keep copies elsewhere, and run `npm run backup -- --verify` regularly.
 - Use `TRUST_PROXY=1` only behind your own reverse proxy.
+- Set `STAY_KEY` and keep it with the backups but apart from them: without it the sealed passport details in a backup cannot be read. Changing it makes details already sent unreadable (they are short-lived anyway).
 
 ## Known limits
 
