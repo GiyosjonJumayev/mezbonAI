@@ -12,9 +12,10 @@ import { reviewDesk } from "/reviewdesk.js";
 import { ROLE, assignRow, channelsTab, teamTab } from "/teamdesk.js";
 import { staysTab } from "/hoststays.js";
 import { academyTab } from "/academy.js";
+import { studio } from "/promo.js";
 
 const app = document.getElementById("app");
-let cfg;
+let cfg, videoDesk; // the studio keeps its photos and videos across redraws
 try { cfg = await api("/api/config"); } catch (e) { app.replaceChildren(el("div.wrap", {}, el("div.note.bad", { role: "alert" }, e.message))); throw e; }
 demoBanner(cfg, "Namoyish sayti: ma’lumotlar namuna, pul yechilmaydi.");
 document.getElementById("mode").textContent = cfg.ai ? "Matn va tarjima: Claude AI" : "Demo rejim: matn shablondan olinadi, erkin yozishma tarjima qilinmaydi";
@@ -597,14 +598,14 @@ function draw() {
   if (role === "guide" && !["bronlar", "chiptalar", "chipta"].includes(where)) where = "bronlar";
   const l = home.listings.find((x) => x.id === lid);
   const ctx = { cfg, home, reload, speak };
-  const body = where === "royxat" ? staysTab(ctx) : where === "akademiya" ? academyTab() : where === "yordamchi" ? assistant(ctx) : where === "yangi" ? composer() : where === "xabarlar" ? inbox() : where === "sorovlar" ? requests() : where === "kalendar" ? calendar(ctx) : where === "chipta" || where === "chiptalar" ? tickets(ctx, lid) : where === "tahlil" ? analytics(ctx) : where === "bozor" ? market(ctx) : where === "tarif" ? plans(ctx) : where === "reklama" ? adsTab(ctx) : where === "jamoa" && role === "owner" ? teamTab() : where === "kanallar" ? channelsTab() : where === "taklif" && l ? editor(l) : where === "tayyor" && l ? done(l) : where === "takliflar" || (lid && where !== "chipta") ? listings() : where === "hisob" ? account({ home, cfg, planName: PLAN_NAME[home.plan.plan], onKey: (k) => { freshKey = k; draw(); }, signOut, redraw: draw }) : bookings();
+  const body = where === "video" ? (videoDesk ??= studio({ cfg, ui: "uz", listings: home.listings, hostName: home.name })) : where === "royxat" ? staysTab(ctx) : where === "akademiya" ? academyTab() : where === "yordamchi" ? assistant(ctx) : where === "yangi" ? composer() : where === "xabarlar" ? inbox() : where === "sorovlar" ? requests() : where === "kalendar" ? calendar(ctx) : where === "chipta" || where === "chiptalar" ? tickets(ctx, lid) : where === "tahlil" ? analytics(ctx) : where === "bozor" ? market(ctx) : where === "tarif" ? plans(ctx) : where === "reklama" ? adsTab(ctx) : where === "jamoa" && role === "owner" ? teamTab() : where === "kanallar" ? channelsTab() : where === "taklif" && l ? editor(l) : where === "tayyor" && l ? done(l) : where === "takliflar" || (lid && where !== "chipta") ? listings() : where === "hisob" ? account({ home, cfg, planName: PLAN_NAME[home.plan.plan], onKey: (k) => { freshKey = k; draw(); }, signOut, redraw: draw }) : bookings();
   const cur = { taklif: "takliflar", tayyor: "takliflar", chipta: "chiptalar" }[where] ?? where;
-  const GROUPS = [["AI yordamchi", [["yordamchi", "AI yordamchi"]]], ["Smart bron", [["bronlar", "Bronlar"], ["xabarlar", "Xabarlar"], ["sorovlar", "Guruh so‘rovlari"], ["takliflar", "Takliflarim"], ["kalendar", "Kalendar"], ["chiptalar", "Chiptalar"], ["royxat", "Ro‘yxat (E-mehmon)"]]], ["Tahlil", [["tahlil", "Daromad"], ["bozor", "Bozor tahlili"]]], ["Reklama", [["reklama", "Reklama"]]], ["Hisob", [["tarif", "Tarif"], ["akademiya", "Akademiya"], ["hisob", "Sozlamalar"]]]];
+  const GROUPS = [["AI yordamchi", [["yordamchi", "AI yordamchi"]]], ["Smart bron", [["bronlar", "Bronlar"], ["xabarlar", "Xabarlar"], ["sorovlar", "Guruh so‘rovlari"], ["takliflar", "Takliflarim"], ["kalendar", "Kalendar"], ["chiptalar", "Chiptalar"], ["royxat", "Ro‘yxat (E-mehmon)"]]], ["Tahlil", [["tahlil", "Daromad"], ["bozor", "Bozor tahlili"]]], ["Reklama", [["reklama", "Reklama"], ["video", "Video studiya"]]], ["Hisob", [["tarif", "Tarif"], ["akademiya", "Akademiya"], ["hisob", "Sozlamalar"]]]];
   if (role === "owner") { GROUPS.find(([n]) => n === "Hisob")[1].splice(1, 0, ["jamoa", "Jamoa"]); GROUPS.find(([n]) => n === "Tahlil")[1].push(["kanallar", "Sotuv kanallari"]); }
   else if (role === "manager") { GROUPS.find(([n]) => n === "Hisob")[1].splice(0, 1); GROUPS.find(([n]) => n === "Tahlil")[1].push(["kanallar", "Sotuv kanallari"]); }
   else GROUPS.splice(0, GROUPS.length, ["Tashriflarim", [["bronlar", "Tashriflarim"], ["chiptalar", "Chiptalar"]]]);
   const group = GROUPS.find(([, t]) => t.some(([id]) => id === cur)) ?? GROUPS[1];
-  const ICON = { jamoa: "people", kanallar: "share", reklama: "megaphone", yordamchi: "spark", xabarlar: "bell", sorovlar: "people", bronlar: "calendar", takliflar: "home", kalendar: "clock", chiptalar: "ticket", royxat: "passport", tahlil: "chart", bozor: "globe", tarif: "wallet", akademiya: "spark", hisob: "gear" };
+  const ICON = { jamoa: "people", kanallar: "share", reklama: "megaphone", video: "play", yordamchi: "spark", xabarlar: "bell", sorovlar: "people", bronlar: "calendar", takliflar: "home", kalendar: "clock", chiptalar: "ticket", royxat: "passport", tahlil: "chart", bozor: "globe", tarif: "wallet", akademiya: "spark", hisob: "gear" };
   const unread = Number(home.sums.questions) + Number(home.sums.chats ?? 0) + home.bookings.filter((b) => ["paid", "confirmed"].includes(b.status) && b.messages.at(-1)?.sender === "guest").length;
   const badge = (n) => n > 0 && el("span.count", { "aria-label": `${n} ta yangi` }, String(n));
   const count = (id) => (id === "bronlar" ? badge(home.sums.waiting) : id === "xabarlar" ? badge(unread) : false);

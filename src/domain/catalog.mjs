@@ -14,6 +14,7 @@ const OPEN = "l.status='published' AND h.suspended_at IS NULL";
 /** Shown to everyone. A listing can also be open by its link only. */
 export const ON_SALE = `${OPEN} AND NOT l.unlisted`;
 const LISTING = `SELECT l.*, h.name host_name, h.avatar host_avatar, h.languages host_languages, h.demo host_demo, h.type host_type, h.plan host_plan, h.plan_until host_plan_until, h.verified_at host_verified, ${TRAINED} host_trained, ${QUALITY_SQL} host_quality,
+  (SELECT jsonb_object_agg(pv.lang, jsonb_build_object('file', pv.file, 'w', pv.w, 'h', pv.h, 'seconds', pv.seconds)) FROM promo_videos pv WHERE pv.listing_id=l.id) videos,
   (SELECT AVG(rating) FROM reviews WHERE listing_id=l.id AND hidden_at IS NULL) rating, (SELECT COUNT(*) FROM reviews WHERE listing_id=l.id AND hidden_at IS NULL) review_count,
   (SELECT COALESCE(SUM(guests),0) FROM bookings WHERE listing_id=l.id AND checked_in_at IS NOT NULL) hosted
   FROM listings l JOIN hosts h ON h.id = l.host_id`;
@@ -31,7 +32,7 @@ export const publicListing = (r) => ({
   rating: r.rating == null ? null : Math.round(r.rating * 10) / 10, reviews: r.review_count,
   // About 1 km: the exact meeting point is for a guest who booked.
   area: r.lat == null ? null : [Math.round(r.lat * 100) / 100, Math.round(r.lng * 100) / 100],
-  site_id: r.site_id ?? null, unit: r.unit ?? "person", seats: r.seats ?? null, route: r.route ?? null, deposit_pct: r.deposit_pct ?? null, suits: r.suits ?? [], nights: r.nights ?? 0,
+  site_id: r.site_id ?? null, unit: r.unit ?? "person", seats: r.seats ?? null, route: r.route ?? null, deposit_pct: r.deposit_pct ?? null, suits: r.suits ?? [], nights: r.nights ?? 0, videos: r.videos ?? null,
 });
 export const hostListing = (r) => ({ ...publicListing(r), status: r.status, cert_no: r.cert_no, address: r.address, lat: r.lat, lng: r.lng, transcript: r.transcript, engine: r.engine, edited: r.edited, closed: r.closed, resell: r.resell, promoted_until: r.promoted_until, missing: [...missing(r), ...listingGaps(r.i18n)] });
 

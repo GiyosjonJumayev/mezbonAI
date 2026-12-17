@@ -21,6 +21,18 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
 
+## New in 33.0: a video studio for promo videos in ten languages
+
+Hotels, guesthouses, tour operators and hosts in Samarkand, Bukhara, Khiva and other cities add 3 to 7 photos and get short promo videos for foreign markets: one video per language, as Reels, Shorts and TikTok (9:16), square (1:1) or YouTube (16:9), in 720p or 1080p. It is open to anyone at `/video` (with sample photos of Samarkand, Bukhara and Khiva) and to providers under "Video studiya" in the cabinet.
+
+| | |
+|---|---|
+| **Words for each market** | Claude writes the opening line, a line for each photo, a call to action, a post caption and hashtags separately for each language, as a local copywriter would, from the provider's own facts and what the photos show. It is told never to invent prices, ratings, awards or history. Without an AI key, checked ready-made phrases are used. Every word can be edited before the video is made. |
+| **Made in the browser** | The video is drawn on a canvas and encoded with WebCodecs (H.264 and AAC) into an MP4 that starts playing at once; where WebCodecs is missing it is recorded in real time. The photos never leave the device; only small previews go to the AI. Four 18-second videos take about 40 seconds on a laptop. |
+| **An Uzbek look and sound** | Each scene opens through a peshtoq, the pointed portal of Samarkand, Bukhara and Khiva, framed in suzani, ikat or glazed-tile patterns. The music (dutar, doira and a drone) is composed by the code itself, the same every time, so there is no licence to clear. |
+| **On the offer page** | A provider can put a finished video on a live offer, one per language. A traveller sees it in their language, or in English when there is none. A video with a phone number or other contact can only be downloaded, because offers on the platform carry no contacts. |
+| **Limits** | Free texts on the public page: 3 an hour per visitor and 150 a day in total; providers 30 a day. Videos up to 30 MB. |
+
 ## New in 32.0: a host academy and a quality mark
 
 Six short lessons in the cabinet (welcoming guests, food hygiene, workshop safety, different needs, fair prices, foreign guests and personal data), each with a three-question test graded on the server. Passing all six shows travellers "Trained host" in their language. The SilkRoad quality mark also needs verification and at least three guest ratings averaging 4.5, and is worked out each time, so it is lost when ratings fall. It is the platform's own mark, not a state certificate, and the cabinet says so.

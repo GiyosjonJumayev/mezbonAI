@@ -170,7 +170,7 @@ async function letterList(box) {
 }
 
 // ---- provider profiles ------------------------------------------------------------------------------
-const TYPE_UZ = { artisan: "Hunarmand", guesthouse: "Mehmon uyi", operator: "Turizm biznesi", provider: "Tajriba tashkilotchisi", guide: "Gid", agency: "Tur firma" };
+const TYPE_UZ = { artisan: "Hunarmand", guesthouse: "Mehmon uyi", hotel: "Mehmonxona", operator: "Turizm biznesi", provider: "Tajriba tashkilotchisi", guide: "Gid", agency: "Tur firma" };
 const AD_UZ = { live: "faol", paused: "to‘xtatilgan", expired: "tugagan", stopped: "ma’mur to‘xtatgan", draft: "qoralama" };
 let profileDays = 30, profileType = "";
 export async function profileNumbers(box) {

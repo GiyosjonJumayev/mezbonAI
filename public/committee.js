@@ -6,7 +6,7 @@ import { themePicker } from "/pwa.js";
 document.getElementById("prefs").append(themePicker({ theme: "Mavzu", auto: "Avtomatik", light: "Yorug‘", dark: "Qorong‘i" }));
 const app = document.getElementById("app");
 const LANG = { uz: "O‘zbekcha", en: "Inglizcha", ru: "Ruscha", zh: "Xitoycha", ko: "Koreyscha", ja: "Yaponcha", tr: "Turkcha", ar: "Arabcha", de: "Nemischa", fr: "Fransuzcha" };
-const TYPE = { artisan: "Hunarmand", guesthouse: "Oilaviy mehmon uyi", operator: "Turizm biznesi", provider: "Tajriba tashkilotchisi", guide: "Gid", agency: "Tur firma" };
+const TYPE = { artisan: "Hunarmand", guesthouse: "Oilaviy mehmon uyi", hotel: "Mehmonxona", operator: "Turizm biznesi", provider: "Tajriba tashkilotchisi", guide: "Gid", agency: "Tur firma" };
 const PERIODS = [[30, "30 kun"], [90, "90 kun"], [365, "1 yil"]];
 const nf = new Intl.NumberFormat("uz-UZ"), num = (n) => nf.format(n ?? 0);
 const pct = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`);

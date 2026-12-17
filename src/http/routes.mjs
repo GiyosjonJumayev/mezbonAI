@@ -17,6 +17,7 @@ import { SITES } from "../lib/heritage.mjs";
 import { clean } from "./media.mjs";
 import { CATEGORIES, LANGS, LANG_NAMES, PHRASES, PROVIDER_TYPES, REGIONS, REGION_NAMES, UI } from "../lib/i18n.mjs";
 import { fail } from "../lib/util.mjs";
+import { CITIES, COUNTRY } from "../lib/promo.mjs";
 import { counter, limiter } from "./guard.mjs";
 
 function sniffImage(b) {
@@ -26,11 +27,13 @@ function sniffImage(b) {
   return null;
 }
 
-export function createRoutes({ committee, investors, wallet, tours, maps, sights, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, agencies, promos, config, db, push, mail, rates, photos }) {
+export function createRoutes({ media, committee, investors, wallet, tours, maps, sights, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, agencies, promos, config, db, push, mail, rates, photos }) {
   mkdirSync(photos, { recursive: true });
   const limitAi = limiter(20, 60e3), limitSignup = limiter(10, 10 * 60e3), limitLogin = limiter(20, 10 * 60e3), limitTicket = limiter(60, 60e3), limitAdmin = limiter(5, 15 * 60e3), limitReport = limiter(5, 3600e3), limitLetter = limiter(6, 3600e3), limitStage = limiter(10, 3600e3), limitPay = limiter(20, 60e3), limitMail = limiter(5, 10 * 60e3), limitAddress = limiter(3, 3600e3), limitBook = limiter(20, 10 * 60e3), limitTrip = limiter(5, 10 * 60e3);
   const limitCode = limiter(10, 3600e3), limitPromo = limiter(15, 10 * 60e3), newSearch = counter(1, 10 * 60e3), limitGuide = limiter(40, 3600e3), limitTour = limiter(10, 3600e3), limitGeo = limiter(20, 60e3), limitReveal = limiter(30, 3600e3), limitChat = limiter(30, 60e3), limitPlan = limiter(30, 3600e3), limitTranslate = limiter(60, 10 * 60e3), limitLead = limiter(240, 60e3), seenOnce = counter(1, 30 * 60e3); // one visitor repeating a search is one signal of demand
   const limitStay = limiter(40, 10 * 60e3); // passport details and lesson tests: a few corrections, not a guessing game
+  // Promo texts: the public demo writes with AI a few times an hour per visitor and within a daily budget, then with ready phrases.
+  const promoVisitor = counter(3, 3600e3), promoBudget = counter(150, 24 * 3600e3), promoHost = counter(30, 24 * 3600e3), limitVideo = limiter(30, 10 * 60e3);
   const limitTyping = limiter(30, 60e3); // "writing…" is sent at most every few seconds by a page
   const newView = counter(1, 30 * 60e3);
   const placeVisit = counter(1, 24 * 3600e3); // one visitor per place per day
@@ -315,6 +318,10 @@ export function createRoutes({ committee, investors, wallet, tours, maps, sights
     "POST /api/host/listings/:id/slot": ({ key, id, body }) => core.setSlot(key, id, body),
     "GET /api/host/tickets/:id": ({ key, id, ip }) => { limitTicket(ip); return core.ticket(key, id); },
     "POST /api/host/tickets/:id/check-in": ({ key, id }) => core.checkIn(key, id),
+    "GET /api/promo": () => ({ cities: CITIES, country: COUNTRY }),
+    "POST /api/promo/texts": ({ body, ip }) => { limitVideo(ip); return core.promoDemo(body, promoVisitor(ip) && promoBudget("all")); },
+    "POST /api/host/promo/texts": async ({ key, body, ip }) => { limitAi(ip); const h = await core.authHost(key); return core.promoWrite(key, body, promoHost(h.id)); },
+    "POST /api/host/listings/:id/video-remove": async ({ key, id, body }) => { const f = await core.promoRemove(key, id, body.lang); if (f) await media.remove([f]); return { ok: true }; },
     "GET /api/host/academy": ({ key }) => core.academy(key),
     "POST /api/host/academy/:id": ({ key, id, body, ip }) => { limitStay(ip); return core.takeLesson(key, id, body); },
     "GET /api/host/stays": ({ key }) => core.hostStays(key),

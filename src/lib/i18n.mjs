@@ -46,6 +46,7 @@ export const CATEGORIES = {
 export const PROVIDER_TYPES = {
   artisan: T("Hunarmand", "Artisan", "Ремесленник", "手工艺人", "장인", "職人", "Zanaatkâr", "حِرَفي", "Kunsthandwerk", "Artisan"),
   guesthouse: T("Oilaviy mehmon uyi", "Family guesthouse", "Семейный гостевой дом", "家庭旅馆", "가족 게스트하우스", "家族経営の宿", "Aile pansiyonu", "بيت ضيافة عائلي", "Familienpension", "Maison d’hôtes"),
+  hotel: T("Mehmonxona", "Hotel", "Отель", "酒店", "호텔", "ホテル", "Otel", "فندق", "Hotel", "Hôtel"),
   operator: T("Turizm biznesi", "Tourism business", "Турбизнес", "旅游企业", "관광 사업자", "観光事業者", "Turizm işletmesi", "شركة سياحية", "Tourismusbetrieb", "Entreprise de tourisme"),
   provider: T("Tajriba tashkilotchisi", "Experience provider", "Организатор впечатлений", "体验提供者", "체험 운영자", "体験プロバイダー", "Deneyim sağlayıcı", "مقدم تجارب", "Erlebnisanbieter", "Organisateur d’expériences"),
   guide: T("Gid", "Guide", "Гид", "导游", "가이드", "ガイド", "Rehber", "مرشد سياحي", "Reiseführer", "Guide"),
@@ -716,5 +717,7 @@ export const UI = {
   filters: T("Filtrlar", "Filters", "Фильтры", "筛选", "필터", "絞り込み", "Filtreler", "عوامل التصفية", "Filter", "Filtres"),
   payIntl: T("Chet el va O‘zbekiston kartalari", "Foreign and Uzbek bank cards", "Иностранные и узбекские карты", "境外及乌兹别克斯坦银行卡", "해외 및 우즈베키스탄 카드", "海外・ウズベキスタンのカード", "Yabancı ve Özbek kartları", "البطاقات الأجنبية والأوزبكية", "Ausländische und usbekische Karten", "Cartes étrangères et ouzbèkes"),
   payLocal: T("Faqat O‘zbekiston kartalari (Uzcard, Humo)", "Uzbek cards only (Uzcard, Humo)", "Только карты Узбекистана (Uzcard, Humo)", "仅限乌兹别克斯坦银行卡（Uzcard、Humo）", "우즈베키스탄 카드만 (Uzcard, Humo)", "ウズベキスタンのカードのみ（Uzcard、Humo）", "Yalnızca Özbek kartları (Uzcard, Humo)", "البطاقات الأوزبكية فقط (Uzcard وHumo)", "Nur usbekische Karten (Uzcard, Humo)", "Cartes ouzbèkes uniquement (Uzcard, Humo)"),
+  offerVideo: T("Video", "Video", "Видео", "视频", "동영상", "動画", "Video", "فيديو", "Video", "Vidéo"),
+  studioLink: T("Video studiya", "Video studio", "Видеостудия", "视频工作室", "비디오 스튜디오", "動画スタジオ", "Video stüdyosu", "استوديو الفيديو", "Videostudio", "Studio vidéo"),
   sample: T("Namuna", "Sample", "Пример", "示例", "예시", "サンプル", "Örnek", "عينة", "Beispiel", "Exemple"),
 };

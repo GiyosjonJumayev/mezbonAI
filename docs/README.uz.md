@@ -20,6 +20,15 @@ Oddiy marketplace emas. Bu mahalliy turizm bizneslarini raqamlashtiradigan, ular
    - Daromad, konversiya, eng band vaqtlar, kelmaganlar, CSV.
    - Narx taqqosi, javobsiz talab, turistlar qidirgan sanalar va tillar.
 
+## 33.0 da yangi: o‘nta tilda promo video uchun video studiya
+
+Samarqand, Buxoro, Xiva va boshqa shaharlardagi mehmonxona, mehmon uyi, tur operator va mezbonlar 3–7 ta surat qo‘shib, xorijiy bozorlar uchun qisqa promo videolar oladi: har bir tilga alohida video, Reels, Shorts va TikTok (9:16), kvadrat (1:1) yoki YouTube (16:9) shaklida, 720p yoki 1080p. Hamma uchun `/video` sahifasida (Samarqand, Buxoro va Xiva namuna suratlari bilan) va mezbon kabinetida “Video studiya” bo‘limida ochiq.
+
+- **Har bir bozor uchun o‘z matni.** Claude har bir til uchun alohida ochilish jumlasi, har bir suratga bitta qator, chaqiriq, post matni va heshteglarni yozadi: faqat mezbon yozgan faktlar va suratlarda ko‘ringan narsa asosida. Narx, reyting, mukofot yoki tarixni to‘qib chiqarish taqiqlangan. AI kaliti bo‘lmasa, tekshirilgan tayyor iboralar ishlatiladi. Video yaratilishidan oldin har bir so‘zni tuzatish mumkin.
+- **Brauzerda yaratiladi.** Video canvas’da chiziladi va WebCodecs (H.264 va AAC) bilan darhol ochiladigan MP4 ga yoziladi; WebCodecs bo‘lmasa real vaqtda yozib olinadi. Suratlar qurilmadan chiqmaydi, AI ga faqat kichik nusxalar boradi. To‘rtta 18 soniyalik video noutbukda taxminan 40 soniyada tayyor bo‘ladi.
+- **O‘zbekcha ko‘rinish va ovoz.** Har bir sahna peshtoq orqali ochiladi, suzani, atlas yoki koshin naqshlari bilan. Musiqani (dutor, doira va burdon) dastur o‘zi yaratadi, har safar bir xil: litsenziya kerak emas.
+- **Taklif sahifasida.** Mezbon tayyor videoni e’lon qilingan taklifiga qo‘yadi, har bir tilga bittadan. Sayyoh videoni o‘z tilida, bo‘lmasa inglizchasini ko‘radi. Telefon yoki boshqa aloqa yozilgan videoni faqat yuklab olish mumkin: platformadagi takliflarda aloqa ko‘rsatilmaydi.
+
 ## 32.0 da yangi: mezbonlar akademiyasi va sifat belgisi
 
 Kabinetda oltita qisqa dars: mehmonni kutish, gigiena, xavfsizlik, turli ehtiyojlar, halol narx, xorijlik mehmon va shaxsiy ma’lumot. Har birida server tekshiradigan uch savollik test. Hammasidan o‘tgan mezbonda «O‘qigan mezbon» belgisi chiqadi. SilkRoad sifat belgisi uchun tekshiruv va kamida uchta bahodan o‘rtacha 4,5 ham kerak; baho tushsa, belgi yo‘qoladi. Bu platforma belgisi, davlat sertifikati emas.

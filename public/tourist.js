@@ -124,6 +124,13 @@ function card(l, level = "h3", extra = {}) {
 }
 
 // ---- listing --------------------------------------------------------------------------------
+/** The offer's promo video in the traveller's language, else English, Uzbek or any. */
+function offerVideo(l) {
+  const v = l.videos && (l.videos[lang] ?? l.videos.en ?? l.videos.uz ?? Object.values(l.videos)[0]);
+  if (!v) return null;
+  return el("figure.offervideo", { dataset: { shape: v.h > v.w * 1.2 ? "tall" : v.w > v.h * 1.2 ? "wide" : "square" } },
+    el("video", { src: `/media/${v.file}`, controls: true, playsInline: true, muted: true, preload: "metadata", style: `aspect-ratio:${v.w}/${v.h}`, "aria-label": `${t("offerVideo")}: ${l.i18n[lang].title}` }));
+}
 function gallery(l) {
   const src = l.photos.length ? l.photos.map((p, i) => () => el("img.photo", { src: `/photos/${p}`, alt: i ? "" : l.i18n[lang].title, loading: i ? "lazy" : null })) : [0, 1, 2, 3, 4].map((i) => () => art(l.id + (i || ""), l.category));
   const shown = src.slice(0, 6).map((make, i) => el("button.art.pic", { type: "button", "aria-label": `${l.i18n[lang].title}: ${i + 1} / ${src.length}${l.demo && !i ? `, ${t("sample")}` : ""}`, onclick: () => lightbox(src, i, l.i18n[lang].title) }, make()));
@@ -281,7 +288,7 @@ async function detail(id, lid) {
     app.replaceChildren(el("div.wrap.embedbox", {}, el("div.row.between", {}, el("h1.h2", {}, l.i18n[lang].title), el("a.small", { href: `/?l=${l.id}&lang=${lang}`, target: "_blank", rel: "noopener" }, t("poweredBy"))), form, wait));
     return;
   }
-  page(el("div.row.between", {}, back(), el("div.row", {}, share, fav)), gallery(l), el("div.two", {},
+  page(el("div.row.between", {}, back(), el("div.row", {}, share, fav)), gallery(l), offerVideo(l), el("div.two", {},
     el("div.stack", { style: "gap:26px" },
       el("div.stack", { style: "gap:14px" }, el("h1", {}, l.i18n[lang].title),
         el("ul.specs", {}, [["pin", placeOf(l)], ["clock", `${l.duration_min} ${t("minutes")}`], ["people", `${l.capacity} ${t("upTo")}`], ...(l.nights > 0 ? [["moon", `${t("stayIncl")} · ${t("nights")}: ${l.nights}`]] : [])].map(([i, v]) => el("li", {}, icon(i, 20), v)), l.reviews > 0 && el("li", {}, rating(l)), l.instant && el("li.deal", {}, icon("check", 20), t("instantBadge")))),
@@ -749,7 +756,7 @@ function chrome(q) {
   document.getElementById("skip").textContent = t("skip");
   document.getElementById("foot").textContent = cfg.testPayments ? `${t("tagline")} ${t("testNote")}` : t("tagline");
   const cur = Object.keys(rates).length > 0 && el("select", { "aria-label": t("currency"), title: t("rateNote"), onchange: () => { store.set("fx", cur.value); render(); } }, ["UZS", ...Object.keys(rates)].map((c) => el("option", { value: c, selected: c === (fx()?.code ?? "UZS") }, c)));
-  document.getElementById("prefs").replaceChildren(...[cur].filter(Boolean), installButton(t("install")), themePicker({ theme: t("theme"), auto: t("auto"), light: t("light"), dark: t("dark") }), el("a.back", { href: `/impact?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("impact")), el("a.back", { href: "/?gift=1" }, t("giftNav")), el("a.back", { href: "/mezbon" }, t("forHosts")), el("a.back", { href: "/panel" }, t("demandLink")), ...[["help", "helpLink"], ["guarantee", "guaranteeLink"], ["terms", "termsLink"], ["privacy", "privacyLink"]].map(([k, w]) => link({ sahifa: k }, "a.back", {}, t(w))));
+  document.getElementById("prefs").replaceChildren(...[cur].filter(Boolean), installButton(t("install")), themePicker({ theme: t("theme"), auto: t("auto"), light: t("light"), dark: t("dark") }), el("a.back", { href: `/impact?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("impact")), el("a.back", { href: "/?gift=1" }, t("giftNav")), el("a.back", { href: "/mezbon" }, t("forHosts")), el("a.back", { href: `/video?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("studioLink")), el("a.back", { href: "/panel" }, t("demandLink")), ...[["help", "helpLink"], ["guarantee", "guaranteeLink"], ["terms", "termsLink"], ["privacy", "privacyLink"]].map(([k, w]) => link({ sahifa: k }, "a.back", {}, t(w))));
 }
 
 const tripCtx = () => ({ lightbox, store, embedded, app, query, swap, card, dayName, keep, offlineNote, calm, t, cfg, lang, run, why: whyNot, money, longDate, regionName, placeOf, link, page, back, go, hotel, contactFields, addDays, today, copy, alive: (id) => id === renderId, every: (fn, ms) => { poll = setInterval(() => { if (!document.hidden) fn().catch(() => {}); }, ms); } });
