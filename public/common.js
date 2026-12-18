@@ -191,7 +191,9 @@ export function plate(seed, category) {
 export const GEO = { qoraqalpogiston: [1, 1], xorazm: [2, 2], navoiy: [3, 2], buxoro: [3, 3], samarqand: [4, 3], jizzax: [5, 3], sirdaryo: [6, 3], toshkent: [6, 2], namangan: [7, 2], andijon: [8, 2], fargona: [7, 3], qashqadaryo: [4, 4], surxondaryo: [5, 4] };
 
 /** The provider's cover photo, or generated artwork for the craft. */
-export const visual = (l, alt = "") => (l.photo ? el("img.photo", { src: `/photos/${l.photo}`, alt, loading: "lazy" }) : art(l.id ?? l.listing_id, l.category));
+/** Where an offer's photo is: an upload, or a sample photo from the server's own Commons collection ("@id"). */
+export const photoSrc = (f, size = "l") => (String(f).startsWith("@") ? `/sights/${f.slice(1)}-${size}.img` : `/photos/${f}`);
+export const visual = (l, alt = "") => (l.photo ? el("img.photo", { src: photoSrc(l.photo, "s"), alt, loading: "lazy", decoding: "async" }) : art(l.id ?? l.listing_id, l.category));
 export const tint = () => null;
 
 /** Brand names, so they need no translation. Test payments have their own wording. */

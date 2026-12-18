@@ -1,4 +1,4 @@
-import { act, api, ask, copy, counter, el, listen, plate, som, store, tint, toast, visual, dateFmt } from "/common.js";
+import { act, api, ask, copy, counter, el, listen, photoSrc, plate, som, store, tint, toast, visual, dateFmt } from "/common.js";
 import { account, enter, keyCard } from "/account.js";
 import { authScreen, secureCard } from "/auth.js";
 import { assistant, forget } from "/assistant.js";
@@ -239,7 +239,7 @@ function editor(l) {
   const drop = el("label.dropzone", { for: "e-photos", ondragover: (e) => { e.preventDefault(); drop.classList.add("over"); }, ondragleave: () => drop.classList.remove("over"), ondrop: (e) => { e.preventDefault(); drop.classList.remove("over"); upload([...e.dataTransfer.files]); } },
     icon("share", 22), el("b", {}, "Rasm qo‘shish"), el("span.small.muted", {}, `Bu yerga tashlang yoki bosib tanlang · ${l.photos.length}/${cfg.maxPhotos}`));
   const photos = el("div.stack", { style: "gap:10px" },
-    l.photos.length > 0 && el("div.photos", {}, l.photos.map((f, i) => el("figure", {}, el("img", { src: `/photos/${f}`, alt: `${i + 1}-rasm`, loading: "lazy" }),
+    l.photos.length > 0 && el("div.photos", {}, l.photos.map((f, i) => el("figure", {}, el("img", { src: photoSrc(f, "s"), alt: `${i + 1}-rasm`, loading: "lazy" }),
       el("div.row", { style: "gap:6px" }, i === 0 ? el("span.badge.ok", {}, "Muqova") : el("button.mini", { type: "button", onclick: photo("cover", f) }, "Muqova qilish"), el("button.mini.danger", { type: "button", "aria-label": `${i + 1}-rasmni o‘chirish`, onclick: photo("remove", f) }, "O‘chirish"))))),
     l.photos.length < cfg.maxPhotos ? [drop, file] : el("p.small.muted", {}, "Barcha rasm joylari band"),
     el("ul.tips.small.muted", {}, el("li", {}, "Kamida 3 ta: ish jarayoni, tayyor buyum yoki taom, joyning o‘zi."), el("li", {}, "Kunduzgi yorug‘likda, telefonni yotiq ushlab oling."), el("li", {}, "Rasmda telefon raqami yoki yozuv bo‘lmasin.")));
@@ -291,7 +291,7 @@ function editor(l) {
     textNote.hidden = !unfilled(texts.uz);
     // The guest's card, in the language being edited.
     const p = Number(price.value || 0), m = Number(duration.value || 0), c = Number(capacity.value || 0), nn = nightsBox.hidden ? 0 : Number(nights.value || 0);
-    preview.replaceChildren(el("div.art", {}, l.photos[0] ? el("img.photo", { src: `/photos/${l.photos[0]}`, alt: "" }) : visual(l)),
+    preview.replaceChildren(el("div.art", {}, l.photos[0] ? el("img.photo", { src: photoSrc(l.photos[0], "s"), alt: "" }) : visual(l)),
       el("div.stack", { style: "gap:6px;padding:14px" }, el("span.small.muted", {}, `${cfg.categories[category.value]?.[lg] ?? cfg.categories[category.value]?.uz ?? ""} · ${[place.value, cfg.regions[region.value]].filter(Boolean).join(", ") || "joy ko‘rsatilmagan"}`),
         el("h3", { dir: "auto", lang: lg }, title.value || "Sarlavha"), el("p.small", {}, [howLong(m), c ? `${c} ${unitWord()}gacha` : null, nn ? `${nn} kecha` : null].filter(Boolean).join(" · ")),
         el("p", {}, el("b", {}, p ? som(p) : "Narx yo‘q"), p ? ` / ${unitWord()}` : "")));

@@ -4,6 +4,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PLACES } from "../lib/places.mjs";
+import { STOCK } from "../lib/stock.mjs";
 import { fail } from "../lib/util.mjs";
 
 export const SIGHT_SIZES = { s: 500, l: 1280 };
@@ -13,7 +14,7 @@ const kindOf = (buf) => (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff ?
 export function createSights({ config, fetchFn = fetch }) {
   const dir = path.join(config.dataDir, "sights"), api = config.photoApi ?? "https://en.wikipedia.org/w/api.php";
   const agent = `SilkRoadExperienceOS/1.0 (+${config.publicUrl ?? "https://localhost"})`;
-  const files = new Map(PLACES.filter((p) => p.photo).map((p) => [p.id, p.photo]));
+  const files = new Map([...PLACES.filter((p) => p.photo).map((p) => [p.id, p.photo]), ...Object.entries(STOCK)]);
   const pending = new Map();
   let minute = 0, fetched = 0;
   /** All visitors together may make the server fetch only so many new photos a minute: Wikimedia is shared. */

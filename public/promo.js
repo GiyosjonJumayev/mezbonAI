@@ -1,7 +1,7 @@
 // The video studio: a provider's own photos become short promo videos, one for each foreign market. Everything visual
 // happens in this browser: the photos are never uploaded, only small previews go to the AI when it writes the words,
 // and a finished video goes to the server only when the provider puts it on an offer.
-import { api, copy, el, toast } from "/common.js";
+import { api, copy, el, photoSrc, toast } from "/common.js";
 import { icon } from "/art.js";
 import { MUSIC, compose } from "/promomusic.js";
 import { FORMATS, STYLES, paint, pattern, plan, ready, sizeOf } from "/promoscene.js";
@@ -156,7 +156,7 @@ export function studio({ cfg, ui = "uz", listings = null, hostName = "", sample 
       st.name = (l.i18n?.en?.title ?? l.i18n?.uz?.title ?? st.name).slice(0, 60); st.kind = KIND_OF[l.category] ?? (["guesthouse", "hotel"].includes(l.host_type) ? "stay" : "craft");
       const where = `${l.place ?? ""} ${l.i18n?.en?.title ?? ""} ${l.i18n?.uz?.title ?? ""}`.toLowerCase();
       st.city = Object.entries(geo.cities).find(([, v]) => Object.values(v).some((n) => n && where.includes(n.toLowerCase())))?.[0] ?? REGION_CITY[l.region] ?? st.city; st.facts = (l.i18n?.[ui]?.description ?? l.i18n?.uz?.description ?? "").split(/(?<=[.!?])\s+/).slice(0, 4).join("\n");
-      if (!st.photos.length && l.photos?.length) { const got = await Promise.all(l.photos.slice(0, MAX_PHOTOS).map((f) => load(`/photos/${f}`).catch(() => null))); st.photos = got.filter(Boolean); }
+      if (!st.photos.length && l.photos?.length) { const got = await Promise.all(l.photos.slice(0, MAX_PHOTOS).map((f) => load(photoSrc(f)).catch(() => null))); st.photos = got.filter(Boolean); }
       try { const q = new Image(); q.src = `/api/qr.svg?text=${encodeURIComponent(`${location.origin}/?l=${l.id}`)}`; await q.decode(); qr = q; } catch { qr = null; }
       st.texts = {};
     }

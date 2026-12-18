@@ -17,7 +17,7 @@ import { SITES } from "../lib/heritage.mjs";
 import { clean } from "./media.mjs";
 import { CATEGORIES, LANGS, LANG_NAMES, PHRASES, PROVIDER_TYPES, REGIONS, REGION_NAMES, UI } from "../lib/i18n.mjs";
 import { fail } from "../lib/util.mjs";
-import { CITIES, COUNTRY } from "../lib/promo.mjs";
+import { CITIES, COUNTRY, MAX_LINES, MEMORY, PROMO_KINDS, cityName, templatePromo } from "../lib/promo.mjs";
 import { counter, limiter } from "./guard.mjs";
 
 function sniffImage(b) {
@@ -128,6 +128,7 @@ export function createRoutes({ media, committee, investors, wallet, tours, maps,
     "GET /api/guest/chats": async ({ guest }) => core.guestChats((await core.guestBy(guest.token)).email),
     "GET /api/geo": ({ q, ip }) => { limitGeo(ip); return maps.search(q.get("q"), q.get("lang") ?? "uz"); },
     "GET /api/places": ({ q }) => core.placesList(q.get("lang"), { region: q.get("region") || null, kind: q.get("kind") || null }),
+    "GET /api/sights/:id/credit": async ({ id }) => (sights.has(id) ? Promise.race([sights.credit(id), new Promise((ok) => setTimeout(ok, 4000, null))]) : null),
     "GET /api/places/:id": async ({ id, q }) => { const p = await core.placeDetail(id, q.get("lang")); return { ...p, credit: !p.photos.some((x) => x.commons) ? null : await Promise.race([sights.credit(id), new Promise((ok) => setTimeout(ok, 4000, null))]) }; },
     // One visitor per place per day is counted; the address is kept in memory only for that day.
     "POST /api/places/:id/seen": ({ id, ip }) => (placeVisit(`${ip}|${id}`) ? core.placeSeen(id) : { ok: true }),
@@ -319,6 +320,12 @@ export function createRoutes({ media, committee, investors, wallet, tours, maps,
     "GET /api/host/tickets/:id": ({ key, id, ip }) => { limitTicket(ip); return core.ticket(key, id); },
     "POST /api/host/tickets/:id/check-in": ({ key, id }) => core.checkIn(key, id),
     "GET /api/promo": () => ({ cities: CITIES, country: COUNTRY }),
+    /** Ready-made words for a video played on the page, in every language: no AI, nothing claimed. */
+    "GET /api/promo/words": ({ q }) => {
+      const kind = q.get("kind"), city = String(q.get("city") ?? "").slice(0, 40), lines = Number(q.get("lines"));
+      if (![...PROMO_KINDS, MEMORY].includes(kind) || !city || !Number.isInteger(lines) || lines < 0 || lines > MAX_LINES) throw fail(400, "Noto‘g‘ri so‘rov", "bad");
+      return { texts: templatePromo({ kind, city, name: "", lines, langs: LANGS }), city: Object.fromEntries(LANGS.map((l) => [l, cityName(city, l)])), country: COUNTRY };
+    },
     "POST /api/promo/texts": ({ body, ip }) => { limitVideo(ip); return core.promoDemo(body, promoVisitor(ip) && promoBudget("all")); },
     "POST /api/host/promo/texts": async ({ key, body, ip }) => { limitAi(ip); const h = await core.authHost(key); return core.promoWrite(key, body, promoHost(h.id)); },
     "POST /api/host/listings/:id/video-remove": async ({ key, id, body }) => { const f = await core.promoRemove(key, id, body.lang); if (f) await media.remove([f]); return { ok: true }; },

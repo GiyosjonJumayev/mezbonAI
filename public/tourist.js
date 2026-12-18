@@ -1,4 +1,4 @@
-import { PAY_KIND, PAY_NAME, act, api, ask, copy, el, plate, store, subscribe, toast, uzs, visual, dateFmt } from "/common.js";
+import { PAY_KIND, PAY_NAME, act, api, ask, copy, el, photoSrc, plate, store, subscribe, toast, uzs, visual, dateFmt } from "/common.js";
 import { art, icon } from "/art.js";
 import { explore } from "/explore.js";
 import { extrasCost, unitPrice } from "/price.js";
@@ -13,6 +13,8 @@ import { helpPage, legalPage } from "/legal.js";
 import { demoBanner, enablePush, installButton, pushSupported, themePicker } from "/pwa.js";
 import { codeSignIn } from "/signin.js";
 import { stayCard } from "/stay.js";
+import { KIND_OF, STYLE_OF, promoPlayer } from "/promoplayer.js";
+import { memoryMaker } from "/memory.js";
 
 const app = document.getElementById("app");
 const query = () => new URLSearchParams(location.search);
@@ -113,11 +115,20 @@ function nextLine(l) {
   return el("span.soon" + (l.next.free <= 3 ? ".few" : ""), {}, el("i"), `${dayName(l.next.date)}, ${l.next.time} · ${l.next.free} ${t("left")}`);
 }
 function card(l, level = "h3", extra = {}) {
-  const pic = el("div.art", {}, visual(l), l.demo && el("span.badge", {}, t("sample")), l.promoted && el("span.badge.ad", {}, t("promoted"))), spot = el("div.spot"), foot = el("div.foot");
+  // Up to five photos to swipe through, as on the big booking sites; arrows for a mouse, dots to show where one is.
+  const shots = l.photos.slice(0, 5), track = shots.length > 1 && el("div.track", { onscroll: () => mark() }, shots.map((p, i) => el("img.photo", { src: photoSrc(p, "s"), alt: i ? "" : l.i18n[lang].title, loading: "lazy", decoding: "async" })));
+  const dots = track && el("div.dots", { "aria-hidden": "true" }, shots.map(() => el("i")));
+  const at = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) * (document.dir === "rtl" ? -1 : 1);
+  const mark = () => { const k = at(); [...dots.children].forEach((d, i) => d.toggleAttribute("data-on", i === k)); prev.hidden = k <= 0; next.hidden = k >= shots.length - 1; };
+  const go = (d) => track.scrollBy({ left: d * track.clientWidth * (document.dir === "rtl" ? -1 : 1), behavior: calm.matches ? "auto" : "smooth" });
+  const prev = track && el("button.picnav.prev", { type: "button", "aria-label": t("prevPhoto"), hidden: true, tabIndex: -1, onclick: () => go(-1) }, icon("prev", 18));
+  const next = track && el("button.picnav.next", { type: "button", "aria-label": t("nextPhoto"), tabIndex: -1, onclick: () => go(1) }, icon("next", 18));
+  if (dots) dots.firstChild.toggleAttribute("data-on", true);
+  const pic = el("div.art", {}, track || visual(l), dots, l.demo && el("span.badge", {}, t("sample")), l.promoted && el("span.badge.ad", {}, t("promoted"))), spot = el("div.spot"), foot = el("div.foot");
   const rate = el("span.rate"), fill = (x) => { spot.replaceChildren(...[nextLine(x)].filter(Boolean)); foot.replaceChildren(priceOf(x.next ?? { unit: x.price_uzs, before: x.price_uzs }, "span.price", x.unit)); rate.replaceChildren(...[rating(x)].filter(Boolean)); };
   fill(l);
   const n = el("article.tile-l", {}, link({ l: l.id, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)) }, "a", { before: () => { pic.style.viewTransitionName = "pic"; } }, pic,
-    el("div.body", {}, el("div.titlerow", {}, el(level, {}, l.i18n[lang].title), rate), el("div.meta", {}, el("span", {}, icon("pin", 15), regionName(l.region)), el("span", {}, icon("clock", 15), `${l.duration_min} ${t("minutes")}`), l.nights > 0 && el("span", {}, icon("moon", 15), `${t("nights")}: ${l.nights}`)), el("div.trust", {}, verified(l)), spot, foot)), heart(l));
+    el("div.body", {}, el("div.titlerow", {}, el(level, {}, l.i18n[lang].title), rate), el("div.meta", {}, el("span", {}, icon("pin", 15), regionName(l.region)), el("span", {}, icon("clock", 15), `${l.duration_min} ${t("minutes")}`), l.nights > 0 && el("span", {}, icon("moon", 15), `${t("nights")}: ${l.nights}`)), el("div.trust", {}, verified(l)), spot, foot)), prev, next, heart(l));
   /** New places or a new price, without losing the reader's place. */
   n.refresh = (x) => { fill(x); spot.firstChild?.classList.add("changed"); };
   return n;
@@ -127,16 +138,26 @@ function card(l, level = "h3", extra = {}) {
 /** The offer's promo video in the traveller's language, else English, Uzbek or any. */
 function offerVideo(l) {
   const v = l.videos && (l.videos[lang] ?? l.videos.en ?? l.videos.uz ?? Object.values(l.videos)[0]);
-  if (!v) return null;
+  // A sample offer without a video of its own plays one made from its photos, in any of the ten languages.
+  if (!v) return l.demo && l.photos.length >= 3 ? el("div.offervideo.live", {}, promoPlayer({ photos: l.photos.map((p) => photoSrc(p)), name: (g) => (l.i18n[g] ?? l.i18n.en).title, kind: KIND_OF[l.category] ?? (l.nights > 0 ? "stay" : "craft"),
+    place: l.place, region: l.region, style: STYLE_OF[l.category], credits: l.photos.filter((p) => p.startsWith("@")).map((p) => p.slice(1)), lang, langs: cfg.langs, langNames: cfg.langNames, t })) : null;
   return el("figure.offervideo", { dataset: { shape: v.h > v.w * 1.2 ? "tall" : v.w > v.h * 1.2 ? "wide" : "square" } },
     el("video", { src: `/media/${v.file}`, controls: true, playsInline: true, muted: true, preload: "metadata", style: `aspect-ratio:${v.w}/${v.h}`, "aria-label": `${t("offerVideo")}: ${l.i18n[lang].title}` }));
 }
 function gallery(l) {
-  const src = l.photos.length ? l.photos.map((p, i) => () => el("img.photo", { src: `/photos/${p}`, alt: i ? "" : l.i18n[lang].title, loading: i ? "lazy" : null })) : [0, 1, 2, 3, 4].map((i) => () => art(l.id + (i || ""), l.category));
+  const src = l.photos.length ? l.photos.map((p, i) => () => el("img.photo", { src: photoSrc(p), alt: i ? "" : l.i18n[lang].title, loading: i ? "lazy" : null })) : [0, 1, 2, 3, 4].map((i) => () => art(l.id + (i || ""), l.category));
   const shown = src.slice(0, 6).map((make, i) => el("button.art.pic", { type: "button", "aria-label": `${l.i18n[lang].title}: ${i + 1} / ${src.length}${l.demo && !i ? `, ${t("sample")}` : ""}`, onclick: () => lightbox(src, i, l.i18n[lang].title) }, make()));
   shown[0].style.viewTransitionName = "pic";
   if (l.demo) shown[0].append(el("span.badge", {}, t("sample")));
-  return el("div.gallery", { dataset: { n: shown.length } }, shown);
+  const box = el("div.gallery", { dataset: { n: shown.length } }, shown), stock = l.photos.filter((p) => p.startsWith("@"));
+  if (!stock.length) return box;
+  // Sample photos from Wikimedia Commons: their authors and licences, as the licences ask.
+  const credit = el("p.placecredit");
+  Promise.all(stock.map((p) => api(`/api/sights/${p.slice(1)}/credit`).catch(() => null))).then((cs) => {
+    const ok = [...new Map(cs.filter((c) => c?.author).map((c) => [`${c.author}|${c.licence}`, c])).values()]; // one name once
+    if (ok.length) credit.append(`${t("photoBy")}: `, ...ok.flatMap((c, i) => [i ? "; " : "", c.page ? el("a", { href: c.page, target: "_blank", rel: "noopener noreferrer" }, c.author) : c.author, c.licence ? ` (${c.licence})` : ""]), " · Wikimedia Commons");
+  });
+  return el("div.stack", { style: "gap:6px" }, box, credit);
 }
 /** Photos on the whole screen: swipe, arrow keys or buttons. */
 function lightbox(src, at, title) {
@@ -151,6 +172,25 @@ function lightbox(src, at, title) {
   d.showModal();
   strip.children[at].scrollIntoView({ inline: "center", block: "nearest" });
   say();
+}
+
+// ---- the traveller's own trip video ---------------------------------------------------------------
+const offerFor = (l) => ({ id: l.id, title: (g) => (l.i18n[g] ?? l.i18n.en).title, category: l.category, region: l.region, place: l.place, photos: l.photos ?? [] });
+/** On a booking page, in a dialog: the page refreshes itself, the dialog keeps the photos. */
+async function memoryDialog(lid) {
+  const l = await api(`/api/listings/${encodeURIComponent(lid)}?lang=${lang}`), maker = memoryMaker({ t, cfg, lang, offer: offerFor(l) });
+  const d = el("dialog.promodialog.memdialog", { "aria-label": t("memTitle"), onclose: () => { maker.close(); d.remove(); } },
+    el("div.row.between", {}, el("h2.h3", {}, t("memTitle")), el("button.icon", { type: "button", "aria-label": t("close"), onclick: () => d.close() }, "×")), maker);
+  document.body.append(d); d.showModal();
+}
+/** The same, as a page of its own: ?xotira=<offer>. */
+async function memoryPage(id, lid) {
+  const l = await api(`/api/listings/${encodeURIComponent(lid)}?lang=${lang}`);
+  if (id !== renderId) return;
+  document.title = `${t("memTitle")} | SilkRoad`;
+  const maker = memoryMaker({ t, cfg, lang, offer: offerFor(l) });
+  page(el("div", {}, link({ l: l.id }, "a.back", {}, l.i18n[lang].title)), el("section.stack", { style: "gap:14px" }, el("h1", {}, t("memTitle")), maker));
+  keep(() => maker.close());
 }
 
 async function detail(id, lid) {
@@ -300,6 +340,7 @@ async function detail(id, lid) {
       el("ul.promise", {}, [["check", "freeCancel"], ["chart", "trustPrice"], ["globe", "trustTalk"]].map(([i, k]) => el("li", {}, icon(i, 26), t(k)))),
       l.area && placeCard(tripCtx(), { point: l.area, approx: true, region: l.region }, l.i18n[lang].title),
       l.reviews > 0 && reviewsSection(tripCtx(), l),
+      el("div.row", {}, link({ xotira: l.id }, "a.btn", {}, icon("camera", 20), t("memOpen"))),
       el("div", {}, el("button.ghost.mini.text", { type: "button", onclick: () => reportForm(l) }, icon("flag", 18), t("report")))),
     el("div.stack.sticky", {}, form, wait)), similar);
   if (bar) {
@@ -638,6 +679,8 @@ async function bookingView(id, token) {
         ["paid", "confirmed"].includes(b.status) && b.has_email && referCard(b),
         notifyCard(b),
         b.can_review && reviewForm(tripCtx(), b, () => load(true)),
+        (["paid", "confirmed"].includes(b.status) || b.can_review || b.my_rating) && el("section.card.memcard", {}, el("h2", {}, icon("camera", 22), " ", t("memTitle")), el("p.muted", {}, t("memSub")),
+          el("button.primary", { type: "button", onclick: run(() => memoryDialog(b.listing_id)) }, icon("play", 20), t("memOpen"))),
         b.my_rating && el("div.card", {}, el("p", {}, el("span.star", {}, "★".repeat(b.my_rating)), " ", t("thanks"))),
         ["paid", "confirmed"].includes(b.status) && meetCard(b),
         ["paid", "confirmed"].includes(b.status) && b.meet?.lat != null && placeCard(tripCtx(), { point: [b.meet.lat, b.meet.lng], approx: false, address: b.meet.address, region: b.region }, t("meet")),
@@ -793,6 +836,7 @@ async function render() {
     else if (q.get("sahifa") === "help") await helpPage(tripCtx(), id);
     else if (q.get("sahifa")) await legalPage(tripCtx(), id, q.get("sahifa"));
     else if (q.get("chat")) await chatPage(tripCtx(), id, q.get("chat"));
+    else if (q.get("xotira")) await memoryPage(id, q.get("xotira"));
     else if (q.get("l")) await detail(id, q.get("l"));
     else if (q.has("my")) await mine(id);
     else if (q.has("saved")) await saved(id);

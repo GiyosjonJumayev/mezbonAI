@@ -2,18 +2,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { LANGS } from "../src/lib/i18n.mjs";
-import { CITIES, PROMO_KINDS, hashtags, templatePromo } from "../src/lib/promo.mjs";
+import { CITIES, MEMORY, PROMO_KINDS, hashtags, templatePromo } from "../src/lib/promo.mjs";
 import { serve, setup, status } from "./helpers.mjs";
 
 const ask = (o) => ({ kind: "stay", name: "Hotel Registon", city: "samarqand", lines: 4, langs: LANGS, ...o });
 
 test("ready-made words: every kind, city and language is complete, names the city and claims nothing", () => {
   for (const c of Object.values(CITIES)) assert.ok(LANGS.every((l) => c[l]));
-  for (const kind of PROMO_KINDS) for (const [l, x] of Object.entries(templatePromo({ kind, city: "xiva", name: "N", lines: 4, langs: LANGS }))) {
+  for (const kind of [...PROMO_KINDS, MEMORY]) for (const [l, x] of Object.entries(templatePromo({ kind, city: "xiva", name: "N", lines: 4, langs: LANGS }))) {
     assert.ok(x.hook.includes(CITIES.xiva[l]) && !x.hook.includes("{"), `${kind} ${l}: ${x.hook}`);
     assert.ok(x.hook.length <= 34 && x.lines.length === 4 && x.lines.every((s) => s && s.length <= 42) && x.cta && x.hashtags.length >= 3, `${kind} ${l}`);
     assert.ok(!/best|№|#1|\d/i.test([x.hook, ...x.lines].join(" ")), "no superlatives or numbers");
   }
+  assert.equal(templatePromo({ kind: MEMORY, city: "buxoro", name: "", lines: 1, langs: ["en"] }).en.cta, "Find it on SilkRoad", "a guest's video leads back here");
   assert.deepEqual(hashtags("qoqon", "uz").slice(0, 2), ["#Qoqon", "#Ozbekiston"], "tags survive apostrophes");
   assert.deepEqual(templatePromo({ kind: "food", city: "Urgut", name: "", lines: 6, langs: ["de"] }).de.lines.slice(4), ["", ""], "more photos than phrases: no repeats");
 });
@@ -46,4 +47,11 @@ test("a video goes on one's own live offer, one per language; replacing and remo
   assert.equal((await s.get(`/api/listings/${l.id}`)).videos, null);
   const demo = await s.post("/api/promo/texts", ask({ langs: ["ja"] }), { Origin: s.base });
   assert.deepEqual([demo.status, (await demo.json()).texts.ja.hook], [200, "サマルカンドのわが家"]);
+  // The words of a video played on a page: every language at once, a town that is not on the list kept as it is.
+  const w = await s.get("/api/promo/words?kind=craft&city=xiva&lines=2");
+  assert.deepEqual(Object.keys(w.texts).sort(), [...LANGS].sort());
+  assert.deepEqual([w.city.ko, w.texts.de.lines.length, w.country.fr], ["히바", 2, "Ouzbékistan"]);
+  assert.equal((await s.get("/api/promo/words?kind=food&city=Nurota&lines=1")).city.zh, "Nurota");
+  assert.equal((await s.get("/api/promo/words?kind=memory&city=samarqand&lines=3")).texts.ko.hook, "사마르칸트에서의 하루");
+  for (const q of ["kind=x&city=xiva&lines=1", "kind=tour&city=&lines=1", "kind=tour&city=xiva&lines=9"]) assert.equal((await fetch(`${s.base}/api/promo/words?${q}`)).status, 400);
 });

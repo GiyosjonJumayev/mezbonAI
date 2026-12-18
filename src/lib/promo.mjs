@@ -21,13 +21,23 @@ export const CITIES = {
   termiz: T("Termiz", "Termez", "Термез", "铁尔梅兹", "테르메즈", "テルメズ", "Termez", "ترمذ", "Termes", "Termez"),
 };
 const CTA = T("Hoziroq bron qiling", "Book your visit", "Забронируйте визит", "立即预订", "지금 예약하세요", "今すぐ予約", "Hemen rezervasyon yapın", "احجزوا زيارتكم", "Jetzt buchen", "Réservez votre visite");
+/** A traveller's own video of a visit: the same neutral words, said by the guest. */
+export const MEMORY = "memory";
+const MEMORY_CTA = T("SilkRoad’da toping", "Find it on SilkRoad", "Ищите на SilkRoad", "在 SilkRoad 上找到它", "SilkRoad에서 찾아보세요", "SilkRoadで見つけよう", "SilkRoad'da bulun", "تجدونها على SilkRoad", "Auf SilkRoad finden", "À retrouver sur SilkRoad");
 const HOOK = {
+  memory: T("{city}dagi kunim", "My day in {city}", "Мой день: {city}", "我在{city}的一天", "{city}에서의 하루", "{city}で過ごした一日", "{city} günlüğüm", "يومي في {city}", "Mein Tag in {city}", "Ma journée à {city}"),
   stay: T("{city}dagi uyingiz", "Your home in {city}", "Ваш дом — {city}", "您在{city}的家", "{city}의 내 집", "{city}のわが家", "{city}: eviniz gibi", "بيتك في {city}", "Ihr Zuhause in {city}", "Votre maison à {city}"),
   tour: T("{city}ni his eting", "Walk into {city}", "{city}: шаг в историю", "走进{city}", "{city} 속으로", "{city}を歩く", "{city} sizi çağırıyor", "{city} تناديكم", "Hinein in {city}", "Entrez dans {city}"),
   craft: T("{city}: o‘z qo‘lingiz bilan", "Make it by hand in {city}", "{city}: сделайте своими руками", "在{city}亲手制作", "{city}에서 직접 만들기", "{city}で手づくり体験", "{city}: kendi ellerinizle", "اصنعوها بأيديكم في {city}", "Selbst gemacht in {city}", "Fait de vos mains à {city}"),
   food: T("{city} ta’mi", "The taste of {city}", "{city} на вкус", "{city}的味道", "{city}의 맛", "{city}の味", "{city} lezzeti", "مذاق {city}", "Der Geschmack von {city}", "Le goût de {city}"),
 };
 const LINES = {
+  memory: [
+    T("Oiladek kutib olishdi", "Welcomed like family", "Встретили как родных", "像家人一样被欢迎", "가족처럼 맞아 주었어요", "家族のように迎えてくれた", "Aileden biri gibi karşılandım", "استقبلونا كأننا من العائلة", "Wie Familie empfangen", "Accueillis comme en famille"),
+    T("Yangi narsa o‘rgandim", "Learned something new", "Столько нового", "学到了新东西", "새로운 것을 배웠어요", "新しいことを学んだ", "Yeni bir şey öğrendim", "تعلّمت شيئًا جديدًا", "Etwas Neues gelernt", "Appris quelque chose de nouveau"),
+    T("Esda qoladigan lahzalar", "Moments to remember", "Моменты, которые запомнятся", "难忘的瞬间", "잊지 못할 순간들", "忘れられない瞬間", "Unutulmaz anlar", "لحظات لا تُنسى", "Momente zum Erinnern", "Des moments inoubliables"),
+    T("Yana qaytaman", "I will come back", "Я ещё вернусь", "我还会再来", "꼭 다시 올게요", "また来たい", "Yine geleceğim", "سأعود مجددًا", "Ich komme wieder", "Je reviendrai"),
+  ],
   stay: [
     T("Eshigimiz siz uchun ochiq", "Our door is open", "Наши двери открыты", "我们敞开大门欢迎您", "문을 열고 기다립니다", "扉を開けてお待ちしています", "Kapımız size açık", "بابنا مفتوح لكم", "Unsere Tür steht offen", "Notre porte est ouverte"),
     T("Yo‘ldan keyin dam oling", "Rest after the road", "Отдохните с дороги", "旅途之后，好好休息", "긴 여정 뒤의 휴식", "旅の疲れを癒やして", "Yolun ardından dinlenin", "استريحوا بعد الطريق", "Ausruhen nach der Reise", "Reposez-vous après la route"),
@@ -61,6 +71,6 @@ export const hashtags = (city, lang) => [...new Set([tag(cityName(city, lang)), 
 export function templatePromo({ kind, city, name, lines, langs }) {
   return Object.fromEntries(langs.map((l) => {
     const hook = HOOK[kind][l].replace("{city}", cityName(city, l)), said = LINES[kind].slice(0, lines).map((x) => x[l]);
-    return [l, { hook, lines: Array.from({ length: lines }, (_, i) => said[i] ?? ""), cta: CTA[l], caption: [hook, name, said.slice(0, 2).join(". "), CTA[l]].filter(Boolean).join("\n"), hashtags: hashtags(city, l) }];
+    return [l, { hook, lines: Array.from({ length: lines }, (_, i) => said[i] ?? ""), cta: (kind === MEMORY ? MEMORY_CTA : CTA)[l], caption: [hook, name, said.slice(0, 2).join(". "), (kind === MEMORY ? MEMORY_CTA : CTA)[l]].filter(Boolean).join("\n"), hashtags: hashtags(city, l) }];
   }));
 }

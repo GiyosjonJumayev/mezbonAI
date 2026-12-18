@@ -126,6 +126,7 @@ export function art(seed, category) {
 
 /** Small line icons, one per category plus interface glyphs. 24 px grid, drawn with currentColor. */
 const ICONS = {
+  sound: "M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11", mute: "M4 9h4l5-4v14l-5-4H4zM17 9.500l5 5M22 9.500l-5 5",
   eye: "M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12zM12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0", mail: "M3 5h18v14H3zM3 6l9 7 9-7",
   passport: "M6 3h12v18H6zM12 10m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M9 16.500h6", moon: "M20 14.500A8 8 0 1 1 9.500 4a6.500 6.500 0 0 0 10.500 10.500z",
   pottery: "M6 7h12M8 7c-4 5-3 12 2 14h4c5-2 6-9 2-14M9 3h6v4H9z", ikat: "M12 3l6 9-6 9-6-9zM12 8l3 4-3 4-3-4z", embroidery: "M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v6M12 15v6M3 12h6M15 12h6M6 6l4 4M14 14l4 4M18 6l-4 4M10 14l-4 4",

@@ -1,5 +1,5 @@
 // A month of sample activity for demonstrations. Every provider in it is marked as a sample.
-import { seed } from "./seed.mjs";
+import { dressSamples, seed } from "./seed.mjs";
 import { addDays, DAY, today } from "./lib/util.mjs";
 
 /** Fills an empty database; returns null when there is data already. */
@@ -25,6 +25,7 @@ export async function fillDemo({ db, core, payments, admin, resellers }) {
     ["Toshkent sayohat", "provider", ["Toshkentda milliy taomlar pishiramiz, uch soat, 190 ming so‘m, 10 kishi"]],
     ["Kulol Aziz", "artisan", ["Rishtonda kulolman, ikki soat, 170 ming so'm, 6 kishi"]], ["Kulol Baxrom", "artisan", ["Rishtonda kulolman, ikki soat, 200 ming so'm, 6 kishi"]], ["Kulol Dilshod", "artisan", ["Rishtonda kulolman, ikki soat, 230 ming so'm, 6 kishi"]],
   ]) more.push(await offer(...x));
+  await dressSamples(db);
   for (const h of [rustam, more[0], more[1]]) await admin.verifyHost(h.id, true);
   await core.setContact(rustam.key, { phone: "+998 90 000 00 00" });
   for (const l of rustam.listings) await core.updateListing(rustam.key, l.id, { address: "Namuna ko‘chasi 1, Rishton", point: { lat: 40.3567, lng: 71.2834 } });

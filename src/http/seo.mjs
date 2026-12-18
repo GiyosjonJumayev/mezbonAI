@@ -17,7 +17,7 @@ export function createSeo({ core, config }) {
     if (lid) {
       const l = await core.listing(lid).catch(() => null);
       if (!l) return null;
-      const t = l.i18n[lang] ?? l.i18n.en, url = `${base}/?l=${l.id}`, image = l.photo ? `${base}/photos/${l.photo}` : `${base}/icon512.png`;
+      const t = l.i18n[lang] ?? l.i18n.en, url = `${base}/?l=${l.id}`, image = !l.photo ? `${base}/icon512.png` : l.photo.startsWith("@") ? `${base}/sights/${l.photo.slice(1)}-l.img` : `${base}/photos/${l.photo}`;
       return {
         lang, title: `${t.title} | SilkRoad`, description: cut(t.description, 200), image, url: `${url}&lang=${lang}`, type: "product", index: !l.demo,
         alternates: LANGS.map((g) => [g, `${url}&lang=${g}`]),

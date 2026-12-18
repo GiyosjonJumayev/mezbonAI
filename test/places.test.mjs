@@ -7,6 +7,7 @@ import { PLACES, PLACE_KINDS } from "../src/lib/places.mjs";
 import { SITES } from "../src/lib/heritage.mjs";
 import { REGIONS } from "../src/lib/i18n.mjs";
 import { freshDb, serve, testConfig } from "./helpers.mjs";
+import { STOCK } from "../src/lib/stock.mjs";
 
 test("every place is complete, in Uzbekistan, and written in Uzbek, English and Russian", () => {
   assert.ok(PLACES.length >= 280);
@@ -82,7 +83,7 @@ test("a photo is fetched once from Wikimedia, kept, and credited to its author",
   await sights.image(b, "registon", "s");
   const asks = seen.filter((u) => u.includes("api.php"));
   assert.equal(seen.length - asks.length, 1, "the photo is kept on disk after the first time");
-  assert.equal(asks.length, Math.ceil(PLACES.filter((p) => p.photo).length / 50), "photo credits are asked fifty at a time");
+  assert.equal(asks.length, Math.ceil((PLACES.filter((p) => p.photo).length + Object.keys(STOCK).length) / 50), "photo credits are asked fifty at a time, sample photos included");
   assert.deepEqual(await sights.credit("registon"), { page: "https://commons.wikimedia.org/wiki/File:R.jpg", author: "Ann & Bo", licence: "CC BY-SA 4.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0" });
   await assert.rejects(sights.image(res(), "aydaroramgoh", "s"), (e) => e.status === 404, "a place without a photo");
   const bad = createSights({ config: testConfig(), fetchFn: async (url) => (String(url).includes("api.php") ? fetchFn(url) : new Response("<html>")) });
