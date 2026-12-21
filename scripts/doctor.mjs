@@ -38,7 +38,7 @@ if (up) {
 }
 
 console.log("To‘lovlar");
-if (!config.octo && !config.payme && !config.click) skip("ulanmagan. Qadamlar: docs/LAUNCH.md");
+if (!config.octo && !config.uzum && !config.payme && !config.click) skip("ulanmagan. Qadamlar: docs/TOLOVLAR.md");
 const rpc = async (auth, body) => (await (await get("/pay/payme", { method: "POST", headers: { "Content-Type": "application/json", Authorization: auth }, body: JSON.stringify(body) })).json()).error?.code;
 if (config.payme && up) {
   const basic = (k) => "Basic " + Buffer.from(`${config.payme.login}:${k}`).toString("base64"), ask = { id: 1, method: "CheckPerformTransaction", params: { amount: 100, account: { order_id: "doctor" } } };
@@ -59,8 +59,15 @@ if (config.octo) await check("Octo: xizmat javob beradi (kalitni Octo tekshiradi
   console.log(`    Octo javobi: ${r.error} ${String(r.errMessage ?? r.errorMessage ?? "").slice(0, 120)}. “Topilmadi” bo‘lsa kalit to‘g‘ri, “avtorizatsiya” bo‘lsa noto‘g‘ri.`);
   return true;
 });
-config.fiscal || (!config.octo && !config.payme) || skip("fiskal ma’lumot yo‘q: shartnomangiz talab qilsa, FISCAL_* ni kiriting");
-if (config.testPayments) (config.octo || config.payme || config.click ? no : skip)("sinov to‘lovi yoqilgan");
+if (config.uzum) {
+  await check("Uzum: kalitlar to‘g‘ri (mavjud bo‘lmagan to‘lov so‘raladi)", async () => {
+    const r = await (await fetch(`${config.uzum.api}/api/v1/payment/getOrderStatus`, { method: "POST", headers: { "Content-Type": "application/json", "X-Terminal-Id": config.uzum.terminal, "X-API-Key": config.uzum.key }, body: JSON.stringify({ orderId: "00000000-0000-4000-8000-000000000000" }), signal: AbortSignal.timeout(15_000) })).json();
+    return r.errorCode === 3005 || (String(r.errorCode).startsWith("1") ? `kalit noto‘g‘ri (${r.errorCode})` : `javob ${r.errorCode} ${String(r.message ?? "").slice(0, 80)}`);
+  });
+  if (up) await check("Uzum: xabar manzili /pay/uzum javob beradi", async () => { const r = await get("/pay/uzum", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); return r.status === 200 || `HTTP ${r.status}`; });
+}
+config.fiscal || (!config.octo && !config.uzum && !config.payme) || skip("fiskal ma’lumot yo‘q: shartnomangiz talab qilsa, FISCAL_* ni kiriting");
+if (config.testPayments) (config.octo || config.uzum || config.payme || config.click ? no : skip)("sinov to‘lovi yoqilgan");
 
 console.log("Xabarlar");
 if (config.mail) await check("pochta serveri kirishga ruxsat berdi", () => nodemailer.createTransport(config.mail.url, { connectionTimeout: 15_000 }).verify()); else skip("SMTP_URL yo‘q: email va bronni topish o‘chiq");

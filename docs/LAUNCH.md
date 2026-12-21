@@ -31,10 +31,11 @@ Kamida bittasi yetarli. Kalit yozilgach, sinov to‘lovi o‘zi o‘chadi.
 | | Nima kerak | `.env` | Ularning kabinetiga yoziladigan manzil |
 |---|---|---|---|
 | **Octo**: Visa, Mastercard, Uzcard, Humo | Shartnoma, do‘kon raqami, maxfiy kalit | `OCTO_SHOP_ID`, `OCTO_SECRET`; avval `OCTO_TEST=1` | kerak emas, har to‘lov bilan yuboriladi |
+| **Uzum Checkout**: Visa, Mastercard, Uzcard, Humo | Shartnoma, terminal va API kaliti | `UZUM_TERMINAL_ID`, `UZUM_API_KEY`, `UZUM_API_URL` (Uzum beradi) | `https://domen/pay/uzum` ni Uzum’ga bering |
 | **Click**: Uzcard, Humo | Shartnoma, xizmat raqami | `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `CLICK_MERCHANT_USER_ID`, `CLICK_SECRET` | Prepare va Complete: `https://domen/pay/click` |
 | **Payme**: Uzcard, Humo | Shartnoma, kassa | `PAYME_MERCHANT_ID`, `PAYME_KEY`; avval `PAYME_TEST=1` | `https://domen/pay/payme`, hisob maydoni `order_id` |
 
-Xorijiy mehmonlar uchun Octo kerak: Click va Payme mahalliy kartalar uchun.
+Xorijiy mehmonlar uchun Octo yoki Uzum kerak: Click va Payme mahalliy kartalar uchun. Batafsil qadamlar: [TOLOVLAR.md](TOLOVLAR.md).
 
 Har bir kompaniya o‘z qabul sinovini o‘tkazadi. Keyin o‘zingiz kichik summada bitta to‘lov qiling, uni bekor qiling va pul qaytganini tekshiring.
 

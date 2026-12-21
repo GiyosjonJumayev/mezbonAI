@@ -1,16 +1,16 @@
 // Administration: the operations tab of the console (refunds, reports, payouts, codes, partners, audit) and the sign-in door.
 // The session is an HttpOnly cookie that ends after eight hours. dashboard.js is the page's entry point.
-import { PAY_NAME, act, api, ask, copy, el, som, toast } from "/common.js";
+import { PAY_NAME, act, api, ask, copy, el, som, toast, dateFmt } from "/common.js";
 import { icon } from "/art.js";
 import { themePicker } from "/pwa.js";
 import { secretField } from "/signin.js";
 
 const app = document.getElementById("app"), prefs = document.getElementById("prefs");
 const page = (...kids) => app.replaceChildren(el("div.wrap", {}, ...kids));
-const when = (iso) => new Intl.DateTimeFormat("uz", { timeZone: "Asia/Tashkent", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const when = (iso) => dateFmt("uz", { timeZone: "Asia/Tashkent", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const theme = themePicker({ theme: "Mavzu", auto: "Avtomatik", light: "Yorug‘", dark: "Qorong‘i" });
 const KIND = { plan: "Tarif", trip: "Sayohat", boost: "Reklama" };
-const PROVIDER = { ...PAY_NAME, octo: "Octo", click: "Click", test: "Sinov", credit: "Hisobdan", reseller: "Sotuv hamkori" };
+const PROVIDER = { ...PAY_NAME, octo: "Octo", uzum: "Uzum", click: "Click", test: "Sinov", credit: "Hisobdan", reseller: "Sotuv hamkori" };
 const PAY_STATUS = { created: ["Kutilmoqda", ".warn"], paid: ["To‘langan", ".ok"], cancelled: ["Bekor", ""], failed: ["Xato", ".bad"], refund_due: ["Qaytarish kerak", ".bad"], refunded: ["Qaytarilgan", ""] };
 const REASON = { scam: "Firibgarlik: platformadan tashqarida to‘lov", unsafe: "Xavfli yoki noqonuniy", false: "Noto‘g‘ri ma’lumot", offensive: "Haqoratli", other: "Boshqa" };
 const FLAG = { card: "karta", account: "hisob raqami", phone: "telefon", email: "email", link: "havola", handle: "@nik", offsite: "tashqarida to‘lov", report: "shikoyat" };
@@ -84,7 +84,7 @@ function payout(h) {
 export async function operations(root) {
   const a = await api("/api/admin");
   sample ??= !a.methods.some((m) => m !== "test"); // a demonstration starts with its sample data
-  const c = a.counts, box = el("div"), ilinks = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), letters = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), sellers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), codes = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), payouts = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), numbers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")),  search = el("input", { type: "search", value: q, placeholder: "Ism yoki ID", "aria-label": "Mezbon qidirish" });
+  const c = a.counts, box = el("div"), ilinks = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), olinks = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), letters = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), sellers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), codes = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), payouts = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")), numbers = el("div", {}, el("p.muted", { role: "status" }, "Yuklanmoqda…")),  search = el("input", { type: "search", value: q, placeholder: "Ism yoki ID", "aria-label": "Mezbon qidirish" });
   const pay = (p) => el("span.badge" + (PAY_STATUS[p.status]?.[1] ?? ""), {}, PAY_STATUS[p.status]?.[0] ?? p.status);
   root.replaceChildren(el("div.stack.ops", {},
     el("div.tiles", {}, [["Mezbonlar", c.hosts], ["Sotuvdagi takliflar", c.listings], ["Javob kutayotgan bronlar", c.waiting], ["Tasdiqlangan bronlar", c.confirmed], ["Qabul qilingan pul", som(c.received)]].map(([k, v]) => el("div.card.tile", {}, el("b", {}, String(v)), el("span.muted", {}, k)))),
@@ -100,11 +100,12 @@ export async function operations(root) {
     card("Sotuv hamkorlari (OCTO API)", sellers),
     card("Niyat xatlari", letters),
     card("Investor ko‘rsatkichlari", numbers),
+    card("Turizm qo‘mitasi va hududlar uchun havolalar", olinks),
     card("Investor havolalari", ilinks),
     card("Mezbonlar", el("form.compose", { role: "search", onsubmit: (e) => { e.preventDefault(); q = search.value.trim(); hosts(box).catch((x) => toast(explain(x), true)); } }, search, el("button", { type: "submit" }, icon("search", 20), "Qidirish")), box),
     card("So‘nggi to‘lovlar", a.payments.length ? table("To‘lovlar", ["Vaqt", "Turi", "Usul", "Summa", "Holati", "Izoh"], a.payments.map((p) => [when(p.created_at), KIND[p.kind] ?? "Bron", PROVIDER[p.provider], som(p.amount_uzs), pay(p), p.note ?? ""])) : el("p.muted", {}, "Hali to‘lov yo‘q.")),
     card("Amallar jurnali", a.audit.length ? table("Jurnal", ["Vaqt", "Kim", "Amal", "Obyekt"], a.audit.map((x) => [when(x.at), x.actor === "system" ? "tizim" : x.actor === "admin" ? "ma’mur" : x.actor, ACTION[x.action] ?? x.action, x.target])) : el("p.muted", {}, "Hali yozuv yo‘q."))));
-  await Promise.all([hosts(box), investor(numbers), investorLinks(ilinks), letterList(letters), sellerList(sellers), promoList(codes), payoutList(payouts)]);
+  await Promise.all([hosts(box), investor(numbers), investorLinks(ilinks), observerLinks(olinks), letterList(letters), sellerList(sellers), promoList(codes), payoutList(payouts)]);
 }
 
 // ---- payouts ----------------------------------------------------------------------------------------
@@ -169,7 +170,7 @@ async function letterList(box) {
 }
 
 // ---- provider profiles ------------------------------------------------------------------------------
-const TYPE_UZ = { artisan: "Hunarmand", guesthouse: "Mehmon uyi", operator: "Turizm biznesi", provider: "Tajriba tashkilotchisi", guide: "Gid", agency: "Tur firma" };
+const TYPE_UZ = { artisan: "Hunarmand", guesthouse: "Mehmon uyi", hotel: "Mehmonxona", operator: "Turizm biznesi", provider: "Tajriba tashkilotchisi", guide: "Gid", agency: "Tur firma" };
 const AD_UZ = { live: "faol", paused: "to‘xtatilgan", expired: "tugagan", stopped: "ma’mur to‘xtatgan", draft: "qoralama" };
 let profileDays = 30, profileType = "";
 export async function profileNumbers(box) {
@@ -196,7 +197,7 @@ export async function adList(box) {
   box.replaceChildren(list.length ? table("Reklamalar", ["Provayder", "Matn", "Holati", "30 kunda", "Litsenziya", "Amallar"], list.map((a) => [
     el("div", {}, el("a", { href: `/?host=${a.host_id}`, target: "_blank", rel: "noopener" }, a.name), el("div.small.muted", {}, TYPE_UZ[a.type] ?? a.type), a.demo && el("span.badge", {}, "namuna")),
     el("div", { style: "max-width:42ch" }, el("b", {}, a.headline), el("div.small", {}, a.text)),
-    el("div", {}, AD_UZ[a.status] ?? a.status, a.until && el("div.small.muted", {}, `${new Date(a.until).toLocaleDateString("uz-UZ")} gacha`), a.stop_reason && el("div.small.bad", {}, a.stop_reason)),
+    el("div", {}, AD_UZ[a.status] ?? a.status, a.until && el("div.small.muted", {}, `${dateFmt("uz", { dateStyle: "long" }).format(new Date(a.until))} gacha`), a.stop_reason && el("div.small.bad", {}, a.stop_reason)),
     `${a.shown} ko‘rsatish, ${a.leads} xabar`,
     a.licence_no ? el("div", {}, a.licence_no, el("button.mini", { onclick: run(async () => { await post(`hosts/${a.host_id}/licence`, { ok: !a.licence_checked_at }); again(); }) }, a.licence_checked_at ? "Belgini olish" : "Tekshirildi")) : "—",
     a.stopped_at ? el("button.mini", { onclick: run(async () => { await post(`ads/${a.id}/stop`, { reason: "" }); toast("Reklama qayta ochildi"); again(); }) }, "Qayta ochish")
@@ -233,6 +234,25 @@ export async function heritageNumbers(box) {
 
 // ---- private links for investors ------------------------------------------------------------------
 /** A link that shows one investor the live numbers until it expires; it is shown once, then only its use is listed. */
+/** Read-only links to the regional tourism report (/qomita) for the Tourism Committee or one regional department. */
+async function observerLinks(box) {
+  const [list, cfg] = await Promise.all([api("/api/admin/observer-links"), api("/api/config")]), again = () => observerLinks(box).catch((x) => toast(x.message, true));
+  const label = el("input", { maxlength: 80, required: true, "aria-label": "Kimga (tashkilot)", placeholder: "Kimga: masalan, Turizm qo‘mitasi" });
+  const region = el("select", { "aria-label": "Hudud" }, el("option", { value: "" }, "Butun respublika"), Object.entries(cfg.regions).map(([k, n]) => el("option", { value: k }, n)));
+  const days = el("select", { "aria-label": "Muddati" }, [[30, "30 kun"], [90, "90 kun"], [365, "1 yil"]].map(([v, t]) => el("option", { value: v, selected: v === 90 }, t)));
+  const made = el("div");
+  const state = (l) => (l.revoked_at ? "bekor qilingan" : new Date(l.expires_at) < new Date() ? "muddati o‘tgan" : `${when(l.expires_at)} gacha`);
+  box.replaceChildren(el("div.stack", { style: "gap:14px" },
+    el("p.small.muted", {}, "Havola egasi ma’mur kirishisiz hududiy turizm hisobotini ko‘radi: tashriflar, mehmonlar, tillar, yo‘nalishlar, biznes daromadi (kamida 3 biznes bo‘lsa), talab bo‘shliqlari va E-mehmon intizomi. Hududga bog‘langan havola faqat o‘sha hududni ko‘rsatadi. ", el("a", { href: "/qomita" }, "Hisobotni o‘zingiz ko‘rish")),
+    el("form.row", { onsubmit: act(async (e) => { e.preventDefault(); const l = await api("/api/admin/observer-links", { label: label.value, region: region.value || null, days: Number(days.value) }); label.value = "";
+      await again(); made.replaceChildren(el("div.note.ok.stack", { role: "status", style: "gap:8px" }, el("b", {}, `${l.label} uchun havola (${l.days} kun). Hozir nusxa oling: boshqa ko‘rsatilmaydi.`), el("code", { style: "overflow-wrap:anywhere" }, l.url),
+        el("button.mini", { type: "button", onclick: () => copy(l.url).then(() => toast("Nusxa olindi")) }, "Nusxa olish"))); }) }, label, region, days, el("button.primary", { type: "submit" }, "Havola yaratish")),
+    made,
+    list.length ? table("Hisobot havolalari", ["Kimga", "Hudud", "Yaratilgan", "Holati", "Ochilgan", "Oxirgi marta", el("span.vh", {}, "Amallar")], list.map((l) => [l.label, l.region ? cfg.regions[l.region] : "Respublika", when(l.created_at), state(l), String(l.views), l.last_seen_at ? when(l.last_seen_at) : "—",
+      !l.revoked_at && new Date(l.expires_at) > new Date() ? el("button.mini.text.danger", { type: "button", onclick: act(async () => { if (!(await ask(`${l.label}: havola bekor qilinsinmi? U darhol ishlamay qoladi.`, "Ha, bekor qilish", "Yo‘q"))) return; await api(`/api/admin/observer-links/${l.id}/revoke`, {}); toast("Havola bekor qilindi"); await again(); }) }, "Bekor qilish") : ""]))
+      : el("p.muted", {}, "Hali havola yaratilmagan.")));
+}
+
 async function investorLinks(box) {
   const list = await api("/api/admin/investor-links"), again = () => investorLinks(box).catch((x) => toast(x.message, true));
   const label = el("input", { maxlength: 80, required: true, "aria-label": "Kimga (fond yoki ism)", placeholder: "Kimga: fond yoki ism" });

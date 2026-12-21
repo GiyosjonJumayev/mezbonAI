@@ -134,6 +134,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
           b.id, b.token, l.id, date, time, guests, name, lang(p.lang), channel, channel === "hotel" ? hotel.code : null,
           s.total, s.platform, s.hotel, s.host, new Date(Date.now() + (via.hold ?? HOLD_MIN) * 60e3).toISOString(), p.trip_id ?? null, email, phone, s.partner, via.reseller?.id ?? null, via.uuid ?? null, JSON.stringify(extras.items), extras.total, promo?.code ?? null, promo?.discount ?? 0, Boolean(via.quote), gift?.id ?? null, gift?.amount ?? 0);
         if (Object.keys(details).length) await db.run("UPDATE bookings SET details=? WHERE id=?", JSON.stringify(details), b.id);
+        if (fresh.nights) await db.run("UPDATE bookings SET nights=? WHERE id=?", fresh.nights, b.id); // the stay as it was sold
         if (p.whatsapp === true && phone) await db.run("UPDATE bookings SET whatsapp=true WHERE id=?", b.id);
         changed({ id: b.id, listing_id: l.id });
       });
@@ -145,7 +146,7 @@ export function createBookings({ db, events, accounts, catalog, availability, pl
       const b = await guestOwn(token);
       return {
         token: b.token, trip: b.trip_token, listing_id: b.listing_id, i18n: b.i18n, place: b.place, region: b.region, category: b.category, photo: b.photo, duration_min: b.duration_min,
-        date: b.date, time: b.time, guests: b.guests, guest_name: b.guest_name, lang: b.lang, channel: b.channel, hotel: b.hotel_name,
+        date: b.date, time: b.time, nights: b.nights ?? 0, guests: b.guests, guest_name: b.guest_name, lang: b.lang, channel: b.channel, hotel: b.hotel_name,
         status: isExpired(b) ? "expired" : b.status, expires_at: b.status === "pending" ? b.expires_at : null, decide_by: b.status === "paid" ? b.decide_by : null,
         total_uzs: b.total_uzs, platform_uzs: b.platform_uzs, hotel_uzs: b.hotel_uzs, host_uzs: b.host_uzs, partner_uzs: b.partner_uzs, reseller: b.reseller_name, discount_uzs: b.discount_uzs, promo: b.promo_code, instant: b.instant, quoted: b.quoted, voucher_uzs: b.voucher_uzs, due_uzs: b.total_uzs - b.voucher_uzs, telegram: Boolean(b.guest_chat), extras: b.extras, extras_uzs: b.extras_uzs,
         deposit_uzs: b.status === "pending" ? depositOf(b) : null, onsite_uzs: b.onsite_uzs, whatsapp: b.whatsapp, credit_uzs: b.guest_email && b.channel !== "partner" && !b.credit_at && ["pending", "paid", "confirmed"].includes(b.status) ? creditFor(b) : 0,

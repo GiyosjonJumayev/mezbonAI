@@ -1,11 +1,11 @@
 // The provider's conversations: a list and the open conversation side by side (one at a time on a phone).
 // The provider reads and writes in one chosen language; each traveller gets every message in their own.
-import { act, api, el, toast } from "/common.js";
+import { act, api, el, toast, dateFmt } from "/common.js";
 import { icon } from "/art.js";
 import { bubbles, composer } from "/chat.js";
 
 const WORDS = { offerFromHost: "Bron taklifi", bookThis: "Bron qilish", offerFull: "Endi joy yetarli emas", offerPast: "Bu vaqt o‘tib ketgan", offerGone: "Taklif endi yo‘q", priceNow: "Hozirgi narx", peopleN: "{n} kishi", sendOffer: "Bron taklifini yuborish", savedReplies: "Tayyor javoblar", photo: "Rasm", video: "Video", location: "Joylashuv", attach: "Rasm yoki video", shareLocation: "Joylashuvni yuborish", sendLocation: "Yuborish", useMyLocation: "Hozirgi joyim", pickOnMap: "Xaritada bosib aniq joyni belgilang", placeNote: "Izoh (ixtiyoriy), masalan: kirish darvozasi", removeFile: "Olib tashlash", tooBig: "Fayl juda katta: video 40 MB va 3 daqiqagacha", badFile: "Bu faylni ochib bo‘lmadi", noLocation: "Joylashuv aniqlanmadi", close: "Yopish", map: { map: "Xarita", zoomIn: "Yaqinlashtirish", zoomOut: "Uzoqlashtirish", mapOff: "Xarita hozir yuklanmadi", directions: "Yo‘nalish" }, showOriginal: "Asl matn", showTranslation: "Tarjima", translateTo: "Boshqa tilga", translatedFrom: "{lang} tilidan tarjima", seen: "Ko‘rildi", noTranslation: "Tarjima hozir mavjud emas: asl matn ko‘rsatildi.", hidden: "Telefon, havola yoki karta raqami yashirildi.", writeMessage: "Javob yozing…", send: "Yuborish", sendHint: "Enter — yuborish, Shift+Enter — yangi qator", quickPhrases: "Tayyor javoblar", listen: "Eshitish" };
-const when = (iso) => { const d = new Date(iso), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString("uz-UZ", { day: "numeric", month: "short" }); };
+const when = (iso) => { const d = new Date(iso), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" }) : dateFmt("uz", { day: "numeric", month: "short" }).format(d); };
 
 const STATUS = { paid: "To‘langan, javobingizni kutmoqda", confirmed: "Tasdiqlangan", cancelled: "Bekor qilingan", declined: "Rad etilgan" };
 

@@ -8,24 +8,26 @@ import { checkOrigin, clientIp, cookie, cookies, limiter, readBody, readJson, se
 import { createOctoApi } from "./octo.mjs";
 import { createRoutes } from "./routes.mjs";
 import { createSeo } from "./seo.mjs";
+import { createCities } from "./cities.mjs";
 import { createStatic } from "./static.mjs";
 import { createTours } from "./tours.mjs";
 import { createMaps } from "./maps.mjs";
 import { createSights } from "./sights.mjs";
 import { createActivity } from "./activity.mjs";
 import { LIMITS, createMedia } from "./media.mjs";
+import { PROMO_VIDEO_MAX } from "../domain/promo.mjs";
 import { allowed } from "../domain/team.mjs";
 
 const device = (ua = "") => [/Edg/.test(ua) ? "Edge" : /Firefox/.test(ua) ? "Firefox" : /Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Brauzer", /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : ""].filter(Boolean).join(", ");
 
 /** Public pages whose opening counts a visitor (the traveller app, the investor and impact pages). */
-const PUBLIC_PAGES = new Set(["/", "/impact", "/investorlar", "/investors"]);
+const PUBLIC_PAGES = new Set(["/", "/impact", "/investorlar", "/investors", "/video"]);
 
 export function createHttp(app) {
   const { core, payments, config, live } = app;
   const photos = path.join(config.dataDir, "photos");
   const tours = createTours(), maps = createMaps({ config, fetchFn: app.fetchFn }), sights = createSights({ config, fetchFn: app.fetchFn }), activity = createActivity({ db: app.db }), media = createMedia(config);
-  const octo = createOctoApi(app), routes = createRoutes({ ...app, photos, tours, maps, sights }), seo = createSeo(app), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
+  const octo = createOctoApi(app), routes = createRoutes({ ...app, photos, tours, maps, sights, media }), cities = createCities({ ...app, sights }), seo = createSeo({ ...app, cities }), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
   const streams = new Map(); // host id → Set of open event streams
   const limitWrite = limiter(90, 60e3), limitTiles = limiter(900, 60e3), limitUpload = limiter(60, 3600e3), limitPayCallback = limiter(1200, 60e3), limitRead = limiter(600, 60e3);
   const SESSION = config.https ? "__Host-sr" : "sr", ADMIN = config.https ? "__Host-sra" : "sra", GUEST = config.https ? "__Host-srg" : "srg", AGENCY = config.https ? "__Host-srp" : "srp";
@@ -49,6 +51,11 @@ export function createHttp(app) {
         const raw = (await readBody(req, 20e3)).toString();
         if (pathname === "/pay/payme") return json(200, await payments.payme(req.headers.authorization, raw, ip));
         if (pathname === "/pay/click") return json(200, await payments.click(raw));
+        if (pathname === "/pay/uzum") {
+          let body;
+          try { body = JSON.parse(raw); } catch { throw fail(400, "JSON noto‘g‘ri"); }
+          return json(200, await payments.uzumNotify(body));
+        }
         if (pathname === "/pay/octo") {
           let body;
           try { body = JSON.parse(raw); } catch { throw fail(400, "JSON noto‘g‘ri"); }
@@ -95,6 +102,19 @@ export function createHttp(app) {
         const buf = await readBody(req, LIMITS[kind] + 1024), name = await media.save(buf, kind);
         try { return json(200, await core.chatUpload(who, name, kind, buf.length)); }
         catch (e) { await media.remove([name]); throw e; }
+      }
+      // A promo video for an offer, as raw bytes: who may put it there is checked before the bytes are read.
+      const promo = req.method === "POST" && /^\/api\/host\/listings\/([A-Za-z0-9_-]{1,64})\/video$/.exec(pathname);
+      if (promo) {
+        limitUpload(ip);
+        const q = Object.fromEntries(url.searchParams), lang = String(q.lang ?? "");
+        if ((await core.hostRole(key)) === "guide") throw fail(403, "Ruxsat yo‘q", "role");
+        await core.promoCheck(key, promo[1], lang);
+        const name = await media.save(await readBody(req, PROMO_VIDEO_MAX), "video");
+        let old;
+        try { old = await core.promoPut(key, promo[1], { lang, file: name, w: Number(q.w), h: Number(q.h), seconds: Math.round(Number(q.seconds)) }); } catch (e) { await media.remove([name]); throw e; }
+        if (old) await media.remove([old]);
+        return json(200, { ok: true, file: name });
       }
       const tile = req.method === "GET" && /^\/tiles\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/.exec(pathname);
       if (tile) { limitTiles(ip); return await maps.tile(res, +tile[1], +tile[2], +tile[3]); }
@@ -155,7 +175,7 @@ export function createHttp(app) {
           let body = {};
           if (req.method === "POST") {
             limitWrite(ip);
-            body = await readJson(req, /\/photo$|\/review$|^\/api\/host\/(avatar|photos)$/.test(pathname) ? 4e6 : 20e3);
+            body = await readJson(req, /\/photo$|\/review$|\/promo\/texts$|^\/api\/host\/(avatar|photos)$/.test(pathname) ? 4e6 : 20e3);
           } else limitRead(ip);
           return json(200, await r.fn({ id: m[1], q: url.searchParams, body, key, ip, label: device(req.headers["user-agent"]), session, adminSession, guest: { token: jar[GUEST], set: (v, age) => setCookie(cookie(GUEST, v, age, config.https)) }, agencyCookie: { token: jar[AGENCY], set: (v, age) => setCookie(cookie(AGENCY, v, age, config.https)) } }));
         }
@@ -167,6 +187,14 @@ export function createHttp(app) {
         const xml = pathname === "/sitemap.xml";
         res.writeHead(200, { "Content-Type": xml ? "application/xml; charset=utf-8" : "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
         return res.end(xml ? await seo.sitemap() : seo.robots());
+      }
+      const city = cities.match(pathname);
+      if (city) {
+        limitRead(ip);
+        const html = Buffer.from(await cities.page(city));
+        activity.track({ page: true, ip, ua: String(req.headers["user-agent"] ?? ""), host: jar[SESSION], guest: jar[GUEST], agency: jar[AGENCY] });
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "Content-Length": html.length });
+        return res.end(req.method === "HEAD" ? undefined : html);
       }
       await serve(req, res, pathname, url.searchParams);
     } catch (e) {

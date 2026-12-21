@@ -1,4 +1,4 @@
-# SilkRoad Experience OS 31.0
+# SilkRoad Experience OS 32.0
 
 **AI-powered Tourism Business Operating System.** Every Local Experience. One Digital Platform. [O‘zbekcha](docs/README.uz.md)
 
@@ -20,6 +20,67 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Six-digit e-mail codes** | Sign in on any device with a code that arrives by e-mail. It works once, for 10 minutes and 5 tries, is stored only as a hash, and the answer never reveals whether an address has an account. The e-mail link still works too. |
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
+
+## New in 34.0: a demand forecast, agency quotes, city pages and a festival calendar
+
+- **Demand forecast for the Tourism Committee** (`/qomita`). For each region: how many searches to expect in each of the next three months, with a likely range, next to guests already booked, dates travellers asked for and places on sale. Below it, where a new provider is needed: searches that found nothing. The method is printed under the table: the last 28 days, a damped change against the 28 before, and last year's season once a full year of data exists. A region with fewer than 10 recent searches gets no number.
+- **Quotes for tour agencies** (`/agentlik`, "Quotes"). An agency picks experiences, adds services of its own (hotel, car), sets a margin and sends its client one link in any of the ten languages. The client sees the agency's name and price, never the trade price or the margin, and can accept, print or save a PDF. The agency sees when the quote was opened or accepted and books each service once. Prices are computed on the server; places are held only when booked.
+- **City and craft pages** (`/en/samarkand`, `/de/rishton/pottery`). Eleven cities in ten languages, written on the server with real offers, places, festivals, `hreflang`, structured data and a sitemap. A craft page exists only where somebody offers it, and is offered to search engines only when a real (not sample) provider does.
+- **Festivals and holidays** (`/?taqvim=1`). Fifteen events with their sources and offers nearby. A date is shown only when it is fixed or announced; otherwise the usual month and the last known edition. The list is in `src/lib/events.mjs` and needs a yearly check.
+
+## New in 33.0: a video studio for promo videos in ten languages
+
+Hotels, guesthouses, tour operators and hosts in Samarkand, Bukhara, Khiva and other cities add 3 to 7 photos and get short promo videos for foreign markets: one video per language, as Reels, Shorts and TikTok (9:16), square (1:1) or YouTube (16:9), in 720p or 1080p. It is open to anyone at `/video` (with sample photos of Samarkand, Bukhara and Khiva) and to providers under "Video studiya" in the cabinet.
+
+| | |
+|---|---|
+| **Words for each market** | Claude writes the opening line, a line for each photo, a call to action, a post caption and hashtags separately for each language, as a local copywriter would, from the provider's own facts and what the photos show. It is told never to invent prices, ratings, awards or history. Without an AI key, checked ready-made phrases are used. Every word can be edited before the video is made. |
+| **Made in the browser** | The video is drawn on a canvas and encoded with WebCodecs (H.264 and AAC) into an MP4 that starts playing at once; where WebCodecs is missing it is recorded in real time. The photos never leave the device; only small previews go to the AI. Four 18-second videos take about 40 seconds on a laptop. |
+| **An Uzbek look and sound** | Each scene opens through a peshtoq, the pointed portal of Samarkand, Bukhara and Khiva, framed in suzani, ikat or glazed-tile patterns. The music (dutar, doira and a drone) is composed by the code itself, the same every time, so there is no licence to clear. |
+| **On the offer page** | A provider can put a finished video on a live offer, one per language. A traveller sees it in their language, or in English when there is none. A video with a phone number or other contact can only be downloaded, because offers on the platform carry no contacts. |
+| **Limits** | Free texts on the public page: 3 an hour per visitor and 150 a day in total; providers 30 a day. Videos up to 30 MB. |
+
+## Also in 33.0: real photos and a more visual front page
+
+- **Sample offers with real photos.** The demonstration's pottery, silk, suzani, carpets, bread, plov, copper, wood carving, tours and transfers now show real photographs from Wikimedia Commons, chosen by hand (no generated images, and no photos of a named craftsperson's own workshop under a made-up host). The server fetches and caches them like the photos of places, and each offer page names the authors and licences. The demo warms this cache when it starts.
+- **A front page led by photos.** The hero wall mixes real photos of crafts, food and the old cities with suzani and ikat patterns. A new "Where to go" row shows Samarkand, Bukhara, Khiva, the Fergana valley and other regions with their offer counts. "Photo credits" at the foot of the page lists every author.
+- **Videos in ten languages, made from photos.** Every sample offer (cooking, bread, pottery, silk, suzani, carpets, copper, wood carving, tours, transfers) and every region under "Where to go" has a promo video. It is played by the video studio's own engine straight from the photos: the picture is drawn and the music composed in the traveller's browser, so no video files are stored. It starts in the traveller's language and switches to any of the ten. It has play, pause, seek, mute and full screen, is vertical (9:16) on a phone and wide (16:9) on a computer, and ends with the photo credits. The words are the studio's checked ready-made phrases (`GET /api/promo/words`), so nothing is claimed. A video a host made and put on their offer is always shown first.
+- **A traveller's own trip video.** After booking, a traveller turns their own photos (and, if they like, the offer's) into a short video in any of the ten languages: vertical for Reels, Shorts and TikTok, square, or wide. They choose a look and music, can write their own opening line, preview it live, and get a real MP4 on their phone to share through the phone's share sheet, or to download. Their photos never leave the device. The last card names the offer and city, says "Find it on SilkRoad" and carries a QR code back to the offer, so every shared video brings new visitors. It is on every paid or confirmed booking page, and on every offer page as "Make a video of my trip" (`/?xotira=<offer>`).
+- **Swipeable card photos.** Each card shows up to five photos with scroll-snap, dots, and arrows on hover for a mouse, as on the large booking sites.
+
+## New in 32.0: a host academy and a quality mark
+
+Six short lessons in the cabinet (welcoming guests, food hygiene, workshop safety, different needs, fair prices, foreign guests and personal data), each with a three-question test graded on the server. Passing all six shows travellers "Trained host" in their language. The SilkRoad quality mark also needs verification and at least three guest ratings averaging 4.5, and is worked out each time, so it is lost when ratings fall. It is the platform's own mark, not a state certificate, and the cabinet says so.
+
+## New in 32.0: a simpler way to post an offer
+
+While a provider speaks or types, the five things to say (what, where, how long, price, group size) are ticked off. The editor is now seven numbered steps instead of one long form, with a readiness list whose items jump to the field, ready-made durations and start times, drag-and-drop photos with short tips, the guest's view of the card, what the provider keeps per guest after commission, and the price range of similar offers. A draft saves itself after each change; a live offer changes only on "Saqlash". On a phone the list shows only what is missing.
+
+## New in 32.0: a regional tourism report for the Tourism Committee
+
+`/qomita` is one printable page for the Tourism Committee (the whole country) or a regional tourism department (its own region), for 30 days, 90 days or a year.
+
+| | |
+|---|---|
+| **What it shows** | Visits that happened (paid, confirmed, not refunded), guests, guests who booked in a foreign language, guest nights in family guesthouses, money that reached local businesses and their share of takings, the share earned outside Tashkent, regions reached, active businesses and unanswered searches. Then: every region side by side (guests, visits, guest nights, business income, live offers, businesses, place-page views, unanswered searches), 12 months of trend, booking languages, citizenships of foreign guests, popular kinds of experience, the most viewed places, demand gaps ("searched, found nothing") with the biggest one named, E-mehmon registration discipline, and businesses (registered, new, selling, verified, by type). |
+| **Privacy** | Counts and sums only: no name, phone, e-mail or passport. Business income is shown for a region or month only when at least three businesses earned, so no one's own income can be read. Sample businesses and test money are left out on a real site; the demo says plainly that its numbers are samples. |
+| **Access** | The administrator makes a read-only link in /admin ("Turizm qo‘mitasi va hududlar uchun havolalar"): for whom, for the whole country or one region, for 30, 90 or 365 days. Only the hash of its secret is kept; the secret leaves the address bar at once and stays only in that browser tab. A regional link always shows its own region. Each opening is counted and a link can be withdrawn. A signed-in administrator opens the same page without a link. |
+| **Output** | Print or save as PDF (a clean print layout), and CSV of the regions table. |
+
+## New in 32.0: overnight stays and registering foreign guests (E-mehmon)
+
+A foreign visitor who sleeps at a provider's home has to be registered at the place of stay in the state's E-mehmon system. For a family guesthouse or a village host this has been a reason to say no to overnight guests. SilkRoad now carries the paperwork from booking to registration.
+
+| | |
+|---|---|
+| **Offers with nights** | A provider sets "nights" (0 to 30) on an offer, for example a village day with one night. Travellers see "Overnight stay with your host"; a booking keeps the nights it was sold with. Tickets and transfers cannot have nights. |
+| **Passport details before arrival** | The booking page shows a registration card in the traveller's language (10 languages): one form per guest with surname and given names in Latin letters as in the passport, citizenship (every country, named in the reader's language), sex, date of birth, passport number, passport expiry, date of entry and visa. Citizens of Uzbekistan give only their name. The form checks what the server checks (Latin letters, passport format, a passport valid for the whole stay) and asks for consent. The traveller then sees a masked copy (passport ending •••678) and can correct it until the host has registered them. |
+| **Sealed for one provider** | The details are encrypted with AES-256-GCM, bound to the booking, readable only by the provider of that booking (owner or manager, not a guide who is not assigned) and never by the dashboard. Every opening is written to the audit log. They are wiped 30 days after departure, or as soon as a booking is cancelled; the record that registration was done stays. |
+| **The provider's «Ro‘yxat» tab** | Overnight guests with their status (waiting for details, to register, late, registered), the deadline, citizenships, and the details in a table with a copy button for every value, to type into E-mehmon. "Registered" takes an optional E-mehmon number and works also when the guest showed a paper passport at the door. |
+| **Reminders** | The traveller gets an e-mail in their language three days before arrival if no details came; the provider gets a notification and an e-mail on the day of arrival and again when it is not marked as registered three hours after arrival (`STAY_GRACE_HOURS`). Accommodation registers a guest [at the moment of arrival](https://lex.uz/docs/8644096) (decree PF-255 of 1 December 2026). Each is sent once. |
+| **For the administrator and the regional report** | The dashboard's «Ro‘yxat» tab shows overnight bookings, guest nights, foreign guests, the share who sent details in advance, the share registered on time, late registrations now, citizenships and regions, with CSV. Counts only. |
+
+SilkRoad does not file anything with the state itself: there is no public E-mehmon interface for this, and the rules change (a new decree on registering foreigners was signed on 1 December 2026). The provider stays responsible for registration and is told to check the current procedure and deadline on [emehmon.uz](https://emehmon.uz).
 
 ## Administrator dashboard: who uses the platform, and the money
 
@@ -297,7 +358,7 @@ Plans for what comes next: [docs/ROADMAP.md](docs/ROADMAP.md).
 | | |
 |---|---|
 | **PostgreSQL** | Every rule that protects money or places is enforced by the database as well as the code. |
-| **Real payments** | Octo (Visa, Mastercard, Uzcard, Humo) and Payme, with refunds, plans and a payout ledger. |
+| **Real payments** | Octo and Uzum Checkout (Visa, Mastercard, Uzcard, Humo), Click and Payme, with refunds, plans and a payout ledger. |
 | **Trip planner** | A route built only from places that are really free, reserved as a whole or not at all. |
 | **Passkeys** | Providers sign in with a fingerprint, face or PIN. There are no passwords to steal. |
 | **Administration** | Verified hosts, reports, suspension, refunds, payouts and an audit log that cannot be edited. |
@@ -354,13 +415,15 @@ The server refuses to start in production without HTTPS and an admin key. Step b
 
 Guests pay on the payment company's own page. Card data never reaches this server.
 
-| | Octo | Click | Payme |
-|---|---|---|---|
-| Cards | Visa, Mastercard, Uzcard, Humo | Uzcard, Humo | Uzcard, Humo |
-| How a payment is trusted | The server asks Octo itself; amount and id must match | Signed Prepare and Complete calls | Payme calls with its own key |
-| Address to register | sent with each payment | `https://your-domain/pay/click` | `https://your-domain/pay/payme` |
-| Refunds | automatic, whole or part | automatic, whole, within the month | made in Payme's cabinet, recognised automatically |
-| Whole trip in one payment | yes | no | no |
+| | Octo | Uzum Checkout | Click | Payme |
+|---|---|---|---|---|
+| Cards | Visa, Mastercard, Uzcard, Humo | Visa, Mastercard, Uzcard, Humo | Uzcard, Humo | Uzcard, Humo |
+| How a payment is trusted | The server asks Octo itself; amount and id must match | The server asks Uzum itself (callbacks are unsigned); amount and order must match | Signed Prepare and Complete calls | Payme calls with its own key |
+| Address to register | sent with each payment | `https://your-domain/pay/uzum` | `https://your-domain/pay/click` | `https://your-domain/pay/payme` |
+| Refunds | automatic, whole or part | automatic, whole or part, same key on every retry | automatic, whole, within the month | made in Payme's cabinet, recognised automatically |
+| Whole trip in one payment | yes | yes | no | no |
+
+Step-by-step connection guide in Uzbek: [docs/TOLOVLAR.md](docs/TOLOVLAR.md).
 
 Set the keys of at least one company in `.env`. Test payments switch off as soon as one is set.
 

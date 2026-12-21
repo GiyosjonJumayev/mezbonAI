@@ -1,5 +1,5 @@
 // Sign-in, passkeys, devices and payouts for providers. The session itself is an HttpOnly cookie this code never sees.
-import { act, api, ask, copy, el, som, store, toast } from "/common.js";
+import { act, api, ask, copy, el, som, store, toast, dateFmt } from "/common.js";
 import { icon } from "/art.js";
 import { enablePush, pushSupported } from "/pwa.js";
 import { placeEditor, workEditor } from "/adsdesk.js";
@@ -103,7 +103,7 @@ const guarded = (fn) => async () => {
   }
 };
 
-const when = (iso) => new Intl.DateTimeFormat("uz", { timeZone: "Asia/Tashkent", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const when = (iso) => dateFmt("uz", { timeZone: "Asia/Tashkent", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const card = (title, ...kids) => el("section.card", {}, el("h2", {}, title), ...kids);
 
 function contact(a, cfg, load) {

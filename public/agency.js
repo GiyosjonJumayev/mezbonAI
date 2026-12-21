@@ -1,9 +1,10 @@
 // The agency portal: offers at trade prices, booking for travellers, bookings, monthly invoices and the company's details.
 // The session is an HttpOnly cookie opened with the agency's key; the key itself is never kept by this page.
-import { act, api, ask, el, toast } from "/common.js";
+import { act, api, ask, el, toast, dateFmt } from "/common.js";
 import { art, icon } from "/art.js";
 import { secretField } from "/signin.js";
 import { themePicker } from "/pwa.js";
+import { quotesName, quotesTab } from "/quotes.js";
 
 const W = {
   en: { title: "Agency portal", signIn: "Sign in", key: "Agency key", keyHint: "The key SilkRoad gave your company. It starts with sr_. It is not kept in this browser: a secure session is opened instead.", signOut: "Sign out",
@@ -44,8 +45,8 @@ const money = (n) => `${new Intl.NumberFormat("ru-RU").format(n).replace(/ /g, 
 const dmy = (d) => d.split("-").reverse().join(".");
 /** A Tashkent calendar day `n` days from today. */
 const plusDays = (n) => new Date(Date.now() + 5 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
-const longDate = (d) => new Intl.DateTimeFormat(lang, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${d}T00:00:00Z`));
-const monthName = (m) => new Intl.DateTimeFormat(lang, { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(`${m}-01T00:00:00Z`));
+const longDate = (d) => dateFmt(lang, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${d}T00:00:00Z`));
+const monthName = (m) => dateFmt(lang, { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(`${m}-01T00:00:00Z`));
 const thisMonth = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 7);
 const months = () => { const out = [], [y, m] = thisMonth().split("-").map(Number); for (let i = 0; i < 13; i++) { const d = new Date(Date.UTC(y, m - 1 - i, 1)); out.push(d.toISOString().slice(0, 7)); } return out; };
 const page = (...kids) => app.replaceChildren(el("div.wrap.stack", { style: "gap:24px" }, ...kids));
@@ -96,10 +97,10 @@ function signIn() {
 }
 
 // ---- the frame ---------------------------------------------------------------------------------------
-const TABS = ["offers", "bookings", "invoices", "company"];
+const TABS = ["offers", "quotes", "bookings", "invoices", "company"];
 function frame() {
   const at = TABS.includes(location.hash.slice(1).split("/")[0]) ? location.hash.slice(1).split("/")[0] : "offers";
-  nav.replaceChildren(...TABS.map((k) => el("a", { href: `#${k}`, "aria-current": k === at ? "page" : null }, t(k))),
+  nav.replaceChildren(...TABS.map((k) => el("a", { href: `#${k}`, "aria-current": k === at ? "page" : null }, k === "quotes" ? quotesName(lang) : t(k))),
     el("a", { href: "#", onclick: act(async (e) => { e.preventDefault(); await api("/api/agency/sign-out", {}); me = null; signIn(); }) }, t("signOut")));
   return at;
 }
@@ -110,7 +111,8 @@ async function start() {
 function route() {
   if (!me) return signIn();
   const at = frame();
-  const run = { offers, bookings, invoices, company }[at];
+  const quotes = () => quotesTab({ page, head, cfg, lang, money, longDate });
+  const run = { offers, quotes, bookings, invoices, company }[at];
   run().catch((e) => { if (e.status === 401) { me = null; return signIn(); } page(el("div.note.bad", { role: "alert" }, e.message)); });
 }
 addEventListener("hashchange", route);

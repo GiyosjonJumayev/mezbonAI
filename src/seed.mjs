@@ -1,4 +1,5 @@
 import { extractFacts, templateI18n } from "./ai/extract.mjs";
+import { stockFor } from "./lib/stock.mjs";
 
 const HOSTS = [
   ["Gulnora opa", "Xivada gilam to'qish, 2 soat, 130 ming so'm, 6 kishi"],
@@ -23,6 +24,16 @@ const SERVICES = [
 ];
 const SAMPLE_SUITS = { cooking: ["halal", "kids", "women"], bread: ["halal", "vegetarian", "kids"], ikat: ["women"], carpet: ["women", "kids"] };
 const SEARCHES = { surxondaryo: 14, qashqadaryo: 11, qoraqalpogiston: 9, namangan: 6, jizzax: 5, navoiy: 3, samarqand: 18, buxoro: 12, fargona: 8, xorazm: 10 };
+
+/** Real photos (see lib/stock.mjs) for the sample offers that have none, so a demonstration looks like the real thing. */
+export async function dressSamples(db) {
+  const rows = await db.all("SELECT l.id, l.category, l.region FROM listings l JOIN hosts h ON h.id = l.host_id WHERE h.demo AND l.photos = '[]'::jsonb ORDER BY l.created_at, l.id");
+  const turns = {};
+  for (const l of rows) {
+    const turn = (turns[l.category] = (turns[l.category] ?? -1) + 1), photos = stockFor(l.category, l.region, turn);
+    if (photos.length) await db.run("UPDATE listings SET photos=? WHERE id=?", JSON.stringify(photos), l.id);
+  }
+}
 
 /** Sample content for an empty database, marked as demo wherever it is stored and shown. Never runs in production. */
 export function seed(db, core) {
@@ -51,6 +62,7 @@ export function seed(db, core) {
     }
     // What the sample offers suit, so the filters have something to find. Women's crafts here are taught by women.
     for (const [c, suits] of Object.entries(SAMPLE_SUITS)) await db.run("UPDATE listings SET suits=?::text[] WHERE category=?", suits, c);
+    await dressSamples(db);
     for (const h of HOTELS) await db.run("INSERT INTO hotels (code,name,region) VALUES (?,?,?)", ...h);
     for (const [r, n] of Object.entries(SEARCHES)) await db.run("INSERT INTO searches (region,results,lang,source,demo) SELECT ?, ?, 'en', 'seed', true FROM generate_series(1, ?::int)", r, covered.has(r) ? 1 : 0, n);
     return true;

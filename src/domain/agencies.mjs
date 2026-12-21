@@ -82,6 +82,17 @@ export function createAgencies({ db, audit, availability, resellers, config }) {
       return { id: l.id, title: l.i18n.en.title, capacity: l.capacity, guests: n, days: days.map((d) => ({ date: d.date, times: d.times.map((t) => { const p = unitPrice(l, d.date, t.time, n); return { time: t.time, free: t.free, held: t.held ?? 0, unit_uzs: p.unit, net_uzs: net(p.unit, r.pct) }; }) })) };
     },
 
+    /** The whole price of one visit for this many guests: public and trade. The time must have room today. */
+    async agencyPrice(r, { listing_id, date, time, guests }) {
+      const l = await offerRow(listing_id), title = l.i18n.en.title;
+      if (!isDate(date) || date < today()) throw bad(`${title}: choose a date`);
+      if (guests > l.capacity) throw bad(`${title}: up to ${l.capacity} guests`);
+      const slot = (await availability.slots(l, date, 1, null, r.id))[0]?.times.find((x) => x.time === time);
+      if (!slot || slot.free < guests) throw fail(409, `${title}: no room at this time`, "full");
+      const unit = unitPrice(l, date, time, guests).unit, n = l.unit === "vehicle" ? 1 : guests;
+      return { title, public_uzs: unit * n, net_uzs: net(unit, r.pct) * n };
+    },
+
     // ---- booking ---------------------------------------------------------------------------------------
     /** Holds the places and confirms them at once, with the traveller's name; the agency pays on its monthly invoice. */
     async agencyBook(r, p = {}) {

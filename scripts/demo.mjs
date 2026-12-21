@@ -12,6 +12,7 @@ import { loadConfig } from "../src/config.mjs";
 import { createDatabase } from "../src/db/database.mjs";
 import { fillDemo } from "../src/demo.mjs";
 import { startLocal } from "./localdb.mjs";
+import { STOCK } from "../src/lib/stock.mjs";
 
 const port = Number(process.env.PORT) || 4322, name = "silkroad_demo", adminKey = `demo-${randomBytes(12).toString("hex")}`;
 const local = await startLocal();
@@ -47,6 +48,15 @@ Namoyish tayyor (barcha ma'lumot namuna, pul yechilmaydi):
   Agentlik     http://localhost:${port}/agentlik   kalit: ${out.agencyKey}
 To'xtatish: Ctrl+C`));
 app.startJobs();
+// The demo starts with an empty photo cache: fetch the sample and front-page photos now, slowly, so the first visitor
+// does not wait for Wikimedia.
+setTimeout(async () => {
+  for (const size of ["s", "l"]) for (const id of [...Object.keys(STOCK), "registon", "kalon", "ichonqala", "labihovuz", "yodgorlik", "chorsu", "oqsaroy", "sultonsaodat", "nurota", "shohizinda", "guramir"]) {
+    if (!app.server.listening) return;
+    await fetch(`http://127.0.0.1:${port}/sights/${id}-${size}.img`).catch(() => {});
+    await new Promise((r) => setTimeout(r, 450));
+  }
+}, 1000).unref();
 // In a demonstration e-mails are only printed, so they can go at once: a presenter can show a sign-in code live.
 setInterval(() => app.mail.work().catch(() => {}), 1000).unref();
 for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => { app.stopJobs(); app.server.closeAllConnections(); app.server.close(() => db.close().then(() => process.exit(0))); });

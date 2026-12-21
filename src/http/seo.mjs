@@ -1,13 +1,15 @@
 // What search engines and link previews (Telegram, WhatsApp, Instagram) read before any script runs.
 import { LANGS, UI } from "../lib/i18n.mjs";
 import { inTheme, THEMES } from "../lib/themes.mjs";
+import { upcoming } from "../lib/events.mjs";
+import { today } from "../lib/util.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 /** JSON inside a script element must not be able to close it. */
 const ld = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
-export function createSeo({ core, config }) {
+export function createSeo({ core, config, cities }) {
   const base = config.publicUrl;
   const pick = (q) => (LANGS.includes(q.get("lang")) ? q.get("lang") : "en");
 
@@ -17,7 +19,7 @@ export function createSeo({ core, config }) {
     if (lid) {
       const l = await core.listing(lid).catch(() => null);
       if (!l) return null;
-      const t = l.i18n[lang] ?? l.i18n.en, url = `${base}/?l=${l.id}`, image = l.photo ? `${base}/photos/${l.photo}` : `${base}/icon512.png`;
+      const t = l.i18n[lang] ?? l.i18n.en, url = `${base}/?l=${l.id}`, image = !l.photo ? `${base}/icon512.png` : l.photo.startsWith("@") ? `${base}/sights/${l.photo.slice(1)}-l.img` : `${base}/photos/${l.photo}`;
       return {
         lang, title: `${t.title} | SilkRoad`, description: cut(t.description, 200), image, url: `${url}&lang=${lang}`, type: "product", index: !l.demo,
         alternates: LANGS.map((g) => [g, `${url}&lang=${g}`]),
@@ -38,6 +40,7 @@ export function createSeo({ core, config }) {
         alternates: LANGS.map((g) => [g, `${url}&lang=${g}`]),
         data: { "@context": "https://schema.org", "@type": "ItemList", name: UI[`th_${theme}`][lang], itemListElement: list.slice(0, 30).map((l, i) => ({ "@type": "ListItem", position: i + 1, url: `${base}/?l=${l.id}` })) } };
     }
+    if (q.has("taqvim") && [...q.keys()].every((k) => ["taqvim", "lang"].includes(k))) return { lang, title: `${UI.evTitle[lang]} | SilkRoad`, description: cut(upcoming(today()).filter((e) => e.region).slice(0, 5).map((e) => e.name[lang]).join(", "), 200), image: `${base}/icon512.png`, url: `${base}/?taqvim=1&lang=${lang}`, type: "website", index: true, alternates: LANGS.map((g) => [g, `${base}/?taqvim=1&lang=${g}`]) };
     if ([...q.keys()].some((k) => k !== "lang")) return null; // bookings, trips and filters are not for search engines
     return { lang, title: `SilkRoad Experience OS: ${UI.headline[lang]}`, description: `${UI.heart[lang]} ${UI.sub[lang]}`, image: `${base}/icon512.png`, url: `${base}/?lang=${lang}`, type: "website", index: true,
       alternates: LANGS.map((g) => [g, `${base}/?lang=${g}`]),
@@ -65,7 +68,7 @@ export function createSeo({ core, config }) {
     /** Every offer in every language. Samples are left out. */
     async sitemap() {
       const list = (await core.search({ log: false })).filter((l) => !l.demo), url = (u) => `<url><loc>${esc(u)}</loc></url>`;
-      const pages = [`${base}/`, `${base}/impact`, ...LANGS.map((g) => `${base}/?lang=${g}`), ...Object.keys(THEMES).filter((th) => list.some((l) => inTheme(THEMES[th], l))).flatMap((th) => LANGS.map((g) => `${base}/?theme=${th}&lang=${g}`)), ...list.flatMap((l) => LANGS.map((g) => `${base}/?l=${l.id}&lang=${g}`)), ...[...new Set(list.map((l) => l.host_id))].map((h) => `${base}/?host=${h}`)];
+      const pages = [`${base}/`, `${base}/impact`, ...(await cities.paths()).map((p) => base + p), ...LANGS.map((g) => `${base}/?taqvim=1&lang=${g}`), ...LANGS.map((g) => `${base}/?lang=${g}`), ...Object.keys(THEMES).filter((th) => list.some((l) => inTheme(THEMES[th], l))).flatMap((th) => LANGS.map((g) => `${base}/?theme=${th}&lang=${g}`)), ...list.flatMap((l) => LANGS.map((g) => `${base}/?l=${l.id}&lang=${g}`)), ...[...new Set(list.map((l) => l.host_id))].map((h) => `${base}/?host=${h}`)];
       return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.slice(0, 50000).map(url).join("\n")}\n</urlset>\n`;
     },
     robots: () => (config.demoSite ? "User-agent: *\nDisallow: /\n" : `User-agent: *\nDisallow: /api/\nDisallow: /octo/\nDisallow: /mezbon\nDisallow: /admin\nDisallow: /stage\nAllow: /\nSitemap: ${base}/sitemap.xml\n`),

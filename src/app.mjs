@@ -2,7 +2,7 @@
 import { bookingNotice, telegramSender } from "./adapters/telegram.mjs";
 import { whatsappSender } from "./adapters/whatsapp.mjs";
 import { applePass, googleWalletUrl, ticketPass } from "./adapters/wallet.mjs";
-import { fail } from "./lib/util.mjs";
+import { fail, tashkentNow } from "./lib/util.mjs";
 import { asHost } from "./domain/accounts.mjs";
 import { createDomain } from "./domain/index.mjs";
 import { LANGS, UI } from "./lib/i18n.mjs";
@@ -16,6 +16,7 @@ import { unlink } from "node:fs/promises";
 import path from "node:path";
 
 const uzDate = (d) => d.split("-").reverse().join(".");
+const uzTime = (iso) => { const t = tashkentNow(new Date(iso)); return `${uzDate(t.slice(0, 10))}, ${t.slice(11, 16)}`; };
 /** What a provider reads on the lock screen. */
 function hostNotice(b, type) {
   const who = `${b.guest_name}, ${b.guests} kishi, ${uzDate(b.date)}, ${b.time}`;
@@ -118,6 +119,12 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
       const g = await db.one("SELECT g.name, g.guests, g.date, l.i18n->'uz'->>'title' title FROM group_requests g JOIN listings l ON l.id=g.listing_id WHERE g.id=?", ev.id), h = await db.one("SELECT email FROM hosts WHERE id=?", hostId), text = `${g.name}, ${g.guests} kishi, ${uzDate(g.date)}: ${g.title}`;
       return Promise.all([push.toHost(hostId, "Guruh so‘rovi", text, "/mezbon#sorovlar"), mail.queue(h.email, `Guruh so‘rovi: ${g.title}`, { title: "Guruh so‘rovi", lines: [text, "Narx va vaqtni yozing."], button: { text: "Javob berish", url: `${config.publicUrl}/mezbon#sorovlar` } })]);
     }
+    if (ev.type === "stay") { // a traveller sent passport details for registration
+      const s = (await core.hostStays(asHost(hostId))).stays.find((x) => x.id === ev.id), h = await db.one("SELECT email FROM hosts WHERE id=?", hostId);
+      if (!s) return;
+      const who = `${s.guest_name}, ${s.guests} kishi, ${uzDate(s.date)}, ${s.time}`;
+      return Promise.all([push.toHost(hostId, "Ro‘yxat uchun ma’lumot keldi", who, "/mezbon#royxat"), mail.queue(h.email, `Ro‘yxat uchun ma’lumot: ${s.title}`, { title: "Mehmon pasport ma’lumotlarini yubordi", lines: [s.title, who, `E-mehmon tizimida kelgan paytida ro‘yxatga oling: ${uzTime(s.deadline)}`], button: { text: "Ro‘yxat bo‘limini ochish", url: `${config.publicUrl}/mezbon#royxat` } })]);
+    }
     const b = (await core.hostHome(asHost(hostId))).bookings.find((x) => x.id === ev.id);
     if (!b) return;
     const h = await db.one("SELECT telegram_chat, email FROM hosts WHERE id=?", hostId);
@@ -158,6 +165,18 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
     for (const b of list) await mail.after(b, all.filter((x) => x.id !== b.listing_id && x.region === b.region && x.next).slice(0, 3));
     return list.length;
   };
+  /** Registration of foreign guests: the traveller is asked for passport details, the provider is reminded on the day and after the deadline. */
+  const stayReminders = async () => {
+    const r = await core.takeStayReminders();
+    for (const s of r.guests) { const b = await core.byId(s.id); if (b) await mail.stay(b); }
+    for (const [kind, list] of [["host", r.hosts], ["late", r.late]]) for (const s of list) {
+      const h = await db.one("SELECT email FROM hosts WHERE id=?", s.host_id), who = `${s.guest_name}, ${s.guests} kishi, ${uzDate(s.date)}, ${s.time}`;
+      const title = kind === "late" ? "Mehmon hali ro‘yxatga olinmagan" : "Bugun mehmon keladi: E-mehmon’da ro‘yxatga oling";
+      const lines = [s.title, who, s.given ? "Pasport ma’lumotlari kabinetda tayyor." : "Mehmon ma’lumot yubormagan: kelganda pasportini so‘rang.", `Ro‘yxatga olish: kelgan paytda, ${uzTime(s.deadline)}`, kind === "late" ? "Ro‘yxatga olgan bo‘lsangiz, kabinetda belgilang." : "E-mehmon: https://emehmon.uz"];
+      await Promise.all([push.toHost(s.host_id, title, who, "/mezbon#royxat"), mail.queue(h?.email, title, { title, lines, button: { text: "Ro‘yxat bo‘limini ochish", url: `${config.publicUrl}/mezbon#royxat` } })]);
+    }
+    return r.guests.length + r.hosts.length + r.late.length;
+  };
   const openings = async () => {
     if (!mail.on) return 0;
     const list = await core.takeOpenings();
@@ -181,6 +200,8 @@ export async function createApp({ db, config, pushSend, mailer, telegram = confi
     [24 * 60, "partners", domain.partners.cleanPartners],
     [24 * 60, "retention", admin.retention],
     [60, "ads ending", adsEnding],
+    [15, "stay reminders", stayReminders],
+    [60, "stay wipe", core.wipeStays],
     [60, "chat uploads", async () => { const files = await core.staleUploads(); if (files.length) await Promise.all(files.map((f) => unlink(path.join(config.dataDir, "media", path.basename(f))).catch(() => {}))); }],
   ];
   /** Three days before an advertisement ends, the advertiser is told how to keep it running. */

@@ -5,6 +5,7 @@ import { BOOST } from "../domain/plans.mjs";
 import { BANK_HOLD_HOURS } from "../domain/trust.mjs";
 import { clickLink, createClick, createClickApi } from "./click.mjs";
 import { createOcto } from "./octo.mjs";
+import { createUzum } from "./uzum.mjs";
 import { checkoutLink, createPayme } from "./payme.mjs";
 
 const MAX_ATTEMPTS = 8;
@@ -16,14 +17,18 @@ const PAYOUT_WHY = {
   bank_hold: `Bank hisobi yaqinda o‘zgargan: ${BANK_HOLD_HOURS} soat kutiladi`,
 };
 /** A trip is refunded booking by booking, so it needs a company that can send part of a payment back. */
-const PARTIAL = ["octo", "test"];
+const PARTIAL = ["octo", "uzum", "test"];
 
 export function createPayments({ db, config, fetchFn, accounts, catalog, bookings, plans, vouchers, ads, events, audit }) {
-  const { octo, payme, click, publicUrl, testPayments } = config;
+  const { octo, uzum, payme, click, publicUrl, testPayments } = config;
   const octoApi = octo && createOcto({ octo, fiscal: config.fiscal, publicUrl, fetchFn });
+  const uzumApi = uzum && createUzum({ uzum, fiscal: config.fiscal, publicUrl, fetchFn });
+  /** Card gateways that we ask ourselves: a notification only tells us to ask. */
+  const gateways = Object.fromEntries([["octo", octoApi], ["uzum", uzumApi]].filter(([, g]) => g));
+  const ASKED = Object.keys(gateways);
   const clickApi = click && createClickApi({ click, fetchFn });
   const get = (pid) => db.one("SELECT * FROM payments WHERE id=?", typeof pid === "string" ? pid : "");
-  const methods = () => [octo && "octo", click && "click", payme && "payme", testPayments && "test"].filter(Boolean);
+  const methods = () => [octo && "octo", uzum && "uzum", click && "click", payme && "payme", testPayments && "test"].filter(Boolean);
 
   // ---- fulfilment ------------------------------------------------------------------------------
   /** Delivers what was paid for, exactly once, in the caller's transaction. The payment row must be locked. */
@@ -86,15 +91,15 @@ export function createPayments({ db, config, fetchFn, accounts, catalog, booking
     const p = await get(r.payment_id);
     try {
       if (["test", "credit", "reseller", "voucher"].includes(p.provider)) await finishRefund(rid, "system"); // a reseller is simply not charged; a voucher gets its part back below
-      else if (p.provider === "octo" && octoApi) {
+      else if (gateways[p.provider]) {
         // Look first: an earlier attempt may have worked although its answer was lost.
-        const before = (await db.one("SELECT COALESCE(SUM(amount_uzs),0) n FROM refunds WHERE payment_id=? AND status='done'", p.id)).n;
-        if ((await octoApi.refunded(p)) >= before + r.amount_uzs || (await octoApi.refund(p, r))) await finishRefund(rid, "octo");
+        const g = gateways[p.provider], before = (await db.one("SELECT COALESCE(SUM(amount_uzs),0) n FROM refunds WHERE payment_id=? AND status='done'", p.id)).n;
+        if ((await g.refunded(p)) >= before + r.amount_uzs || (await g.refund(p, r))) await finishRefund(rid, p.provider);
       } else if (p.provider === "click" && clickApi && p.ext_id && r.amount_uzs === p.amount_uzs) { if (await clickApi.reverse(p.ext_id)) await finishRefund(rid, "click"); }
       // Payme refunds are made in its cabinet and arrive as CancelTransaction.
     } catch (e) {
       await db.run("UPDATE refunds SET problem=? WHERE id=? AND status='due'", String(e.message).slice(0, 200), rid);
-      console.error(`[${p.provider}] refund`, e.octo ?? e.provider ?? e.name);
+      console.error(`[${p.provider}] refund`, e.octo ?? e.uzum ?? e.provider ?? e.name);
     }
   }
 
@@ -118,23 +123,23 @@ export function createPayments({ db, config, fetchFn, accounts, catalog, booking
     if (provider === "click") return { url: clickLink(config, p, info) };
     if (p.url) return { url: p.url };
     try {
-      const d = await octoApi.prepare(p, info);
+      const d = await gateways[provider].prepare(p, info);
       await db.run("UPDATE payments SET ext_id=?, url=?, updated_at=now() WHERE id=?", d.uuid, d.url, p.id);
       return { url: d.url };
     } catch (e) {
-      console.error("[octo]", e.octo ?? e.name);
+      console.error(`[${provider}]`, e.octo ?? e.uzum ?? e.name);
       await db.run("UPDATE payments SET status='failed', note=?, updated_at=now() WHERE id=? AND status='created'", String(e.message).slice(0, 200), p.id);
       throw fail(502, "To‘lov tizimi javob bermadi. Birozdan keyin urinib ko‘ring", "pay");
     }
   }
-  /** A notification body is never trusted: the status is always asked for again from Octo. */
+  /** A notification body is never trusted: the status is always asked for again from the gateway. */
   async function octoSync(p) {
-    const s = await octoApi.status(p).catch(async (e) => {
-      if (!e.octo && e.name === "Error") await db.run("UPDATE payments SET note=? WHERE id=?", e.message.slice(0, 200), p.id); // a mismatch an administrator must see
+    const s = await gateways[p.provider].status(p).catch(async (e) => {
+      if (!e.octo && !e.uzum && e.name === "Error") await db.run("UPDATE payments SET note=? WHERE id=?", e.message.slice(0, 200), p.id); // a mismatch an administrator must see
       throw e;
     });
     if (s === "paid") await settle(p.id);
-    else if (s === "refunded") await allRefunded(p.id, "octo");
+    else if (s === "refunded") await allRefunded(p.id, p.provider);
     else if (s === "cancelled") await db.run("UPDATE payments SET status='cancelled', updated_at=now() WHERE id=? AND status='created'", p.id);
   }
 
@@ -214,15 +219,22 @@ export function createPayments({ db, config, fetchFn, accounts, catalog, booking
     },
     /** Called when the payer returns: asks Octo at most once every few seconds. */
     async refresh(kind, ref) {
-      if (!octoApi) return;
+      if (!ASKED.length) return;
       const which = kind === "booking" ? "id IN (SELECT payment_id FROM payment_items WHERE booking_id=?)" : "ref=?";
-      const rows = await db.all(`UPDATE payments SET updated_at=now() WHERE ${which} AND provider='octo' AND status='created' AND ext_id IS NOT NULL AND updated_at < ? RETURNING *`, ref, ago(4000));
-      for (const p of rows) await octoSync(p).catch((e) => console.error("[octo]", e.octo ?? e.message));
+      const rows = await db.all(`UPDATE payments SET updated_at=now() WHERE ${which} AND provider = ANY(?::text[]) AND status='created' AND ext_id IS NOT NULL AND updated_at < ? RETURNING *`, ref, ASKED, ago(4000));
+      for (const p of rows) await octoSync(p).catch((e) => console.error(`[${p.provider}]`, e.octo ?? e.uzum ?? e.message));
     },
     async octoNotify(body) {
       const p = octoApi && (await get(body?.shop_transaction_id));
       if (p?.provider !== "octo") return { status: "ignored" };
       await octoSync(p);
+      return { status: "ok" };
+    },
+    /** Uzum's callback has no signature: it only makes us ask Uzum. Uzum wants 200 back, or it tries again (5 times). */
+    async uzumNotify(body) {
+      const p = uzumApi && (await get(body?.orderNumber));
+      if (p?.provider !== "uzum" || (body.orderId && p.ext_id && body.orderId !== p.ext_id)) return { status: "ignored" };
+      await octoSync(p).catch((e) => console.error("[uzum]", e.uzum ?? e.message));
       return { status: "ok" };
     },
     payme: createPayme({ db, config, hooks }),
@@ -242,7 +254,7 @@ export function createPayments({ db, config, fetchFn, accounts, catalog, booking
     async work() {
       const safe = (fn, label) => fn().catch((e) => console.error(`[payments] ${label}`, e.octo ?? e.message));
       for (const p of await db.all("SELECT id FROM payments WHERE status='paid' AND fulfilled_at IS NULL LIMIT 50")) await safe(() => settle(p.id), "fulfil");
-      if (octoApi) for (const p of await db.all("SELECT * FROM payments WHERE provider='octo' AND status='created' AND ext_id IS NOT NULL AND created_at > ? LIMIT 50", ago(2 * 3600e3))) await safe(() => octoSync(p), "octo");
+      if (ASKED.length) for (const p of await db.all("SELECT * FROM payments WHERE provider = ANY(?::text[]) AND status='created' AND ext_id IS NOT NULL AND created_at > ? LIMIT 50", ASKED, ago(2 * 3600e3))) await safe(() => octoSync(p), p.provider);
       for (const r of await db.all(`SELECT id FROM refunds WHERE status='due' AND attempts < ${MAX_ATTEMPTS} ORDER BY no LIMIT 30`)) await safe(() => tryRefund(r.id), "refund");
     },
 

@@ -7,7 +7,7 @@ import { emailHint, mailboxLink } from "/signin.js";
 
 const UZ = { didYouMean: "Balki {x} demoqchisiz?", openMail: "{name}ni ochish" };
 
-const TYPE_ICON = { artisan: "pottery", guesthouse: "home", operator: "route", provider: "people" };
+const TYPE_ICON = { artisan: "pottery", guesthouse: "home", hotel: "tour", operator: "route", provider: "people" };
 const POINTS = ["O‘zbekcha gapirasiz, mehmon o‘z tilida o‘qiydi", "Bron, to‘lov va QR chipta bitta joyda", "Parol yo‘q: barmoq izi, yuz yoki emailga kod"];
 
 /** A message under the form instead of a toast, so a screen reader and the eye find it where the problem is. */

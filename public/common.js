@@ -37,6 +37,20 @@ export const store = {
 };
 
 const group = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, " ");
+const UZ_MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+const UZ_DAYS = { Mon: "dushanba", Tue: "seshanba", Wed: "chorshanba", Thu: "payshanba", Fri: "juma", Sat: "shanba", Sun: "yakshanba" };
+/** Intl.DateTimeFormat, except that browsers carry no Uzbek month or day names ("M12 9"), so Uzbek dates are built here. */
+export function dateFmt(lang, o = {}) {
+  if (!String(lang).startsWith("uz")) return new Intl.DateTimeFormat(lang, o);
+  const w = o.dateStyle ? { day: "numeric", month: "long", year: "numeric" } : o;
+  const want = { weekday: w.weekday, day: w.day, month: w.month, year: w.year, hour: o.hour ?? o.timeStyle, second: o.second };
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: o.timeZone, weekday: "short", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  return { format(d) {
+    const p = Object.fromEntries(parts.formatToParts(d).map((x) => [x.type, x.value])), month = UZ_MONTHS[p.month - 1], short = want.month === "short" && !want.weekday && !want.day;
+    const date = [want.year && `${p.year}-yil`, want.month && (want.day ? `${p.day}-${month}` : short ? month.slice(0, 3) : month)].filter(Boolean).join(" ");
+    return [want.weekday && (want.weekday === "long" ? UZ_DAYS[p.weekday] : UZ_DAYS[p.weekday][0].toUpperCase() + UZ_DAYS[p.weekday][1]), date, want.hour && `${p.hour}:${p.minute}${want.second ? `:${p.second}` : ""}`].filter(Boolean).join(", ");
+  } };
+}
 export const som = (n) => `${group(n)} so‘m`;
 /** `fx` is { code, rate } of the currency the visitor chose; the real price is always in so'm. */
 export function uzs(n, lang, fx) {
@@ -177,8 +191,12 @@ export function plate(seed, category) {
 export const GEO = { qoraqalpogiston: [1, 1], xorazm: [2, 2], navoiy: [3, 2], buxoro: [3, 3], samarqand: [4, 3], jizzax: [5, 3], sirdaryo: [6, 3], toshkent: [6, 2], namangan: [7, 2], andijon: [8, 2], fargona: [7, 3], qashqadaryo: [4, 4], surxondaryo: [5, 4] };
 
 /** The provider's cover photo, or generated artwork for the craft. */
-export const visual = (l, alt = "") => (l.photo ? el("img.photo", { src: `/photos/${l.photo}`, alt, loading: "lazy" }) : art(l.id ?? l.listing_id, l.category));
+/** Where an offer's photo is: an upload, or a sample photo from the server's own Commons collection ("@id"). */
+export const photoSrc = (f, size = "l") => (String(f).startsWith("@") ? `/sights/${f.slice(1)}-${size}.img` : `/photos/${f}`);
+export const visual = (l, alt = "") => (l.photo ? el("img.photo", { src: photoSrc(l.photo, "s"), alt, loading: "lazy", decoding: "async" }) : art(l.id ?? l.listing_id, l.category));
 export const tint = () => null;
 
 /** Brand names, so they need no translation. Test payments have their own wording. */
-export const PAY_NAME = { octo: "Visa, Mastercard, Uzcard, Humo (Octo)", click: "Click", payme: "Payme" };
+export const PAY_NAME = { octo: "Visa, Mastercard, Uzcard, Humo (Octo)", uzum: "Visa, Mastercard, Uzcard, Humo (Uzum)", click: "Click", payme: "Payme" };
+/** Which cards a method takes: any bank card in the world, or only cards issued in Uzbekistan. */
+export const PAY_KIND = { octo: "intl", uzum: "intl", click: "local", payme: "local" };
