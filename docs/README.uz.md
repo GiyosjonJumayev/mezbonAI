@@ -20,6 +20,13 @@ Oddiy marketplace emas. Bu mahalliy turizm bizneslarini raqamlashtiradigan, ular
    - Daromad, konversiya, eng band vaqtlar, kelmaganlar, CSV.
    - Narx taqqosi, javobsiz talab, turistlar qidirgan sanalar va tillar.
 
+## 34.0 da yangi: talab prognozi, agentlik taklifnomalari, shahar sahifalari va festivallar taqvimi
+
+- **Turizm qo‘mitasi uchun talab prognozi** (`/qomita`). Har bir hudud uchun keyingi uch oyda kutilayotgan qidiruvlar soni ehtimoliy oralig‘i bilan, yonida bron qilgan mehmonlar, so‘ralgan sanalar va sotuvdagi o‘rinlar. Pastda yangi mezbon qayerda kerakligi: natijasiz qolgan qidiruvlar. Hisoblash usuli jadval ostida yozilgan. Oxirgi 28 kunda 10 tadan kam qidiruv bo‘lgan hududga son berilmaydi.
+- **Tur agentliklari uchun taklifnoma** (`/agentlik`, “Takliflar”). Agentlik tajribalarni tanlaydi, o‘z xizmatlarini (mehmonxona, mashina) qo‘shadi, ustamasini belgilaydi va mijozga o‘nta tildan birida bitta havola yuboradi. Mijoz faqat agentlik nomi va narxini ko‘radi, ulgurji narx va ustama ko‘rinmaydi; qabul qilishi, chop etishi yoki PDF qilishi mumkin. Agentlik taklifnoma ochilgani va qabul qilinganini ko‘radi va har bir xizmatni bir marta bron qiladi.
+- **Shahar va hunar sahifalari** (`/uz/samarkand`, `/de/rishton/pottery`). O‘n bir shahar, o‘nta tilda, qidiruv tizimlari uchun serverda yoziladi: takliflar, joylar va festivallar bilan.
+- **Festivallar va bayramlar taqvimi** (`/?taqvim=1`). O‘n beshta tadbir, manbasi va yaqin takliflari bilan. Sana faqat aniq yoki e’lon qilingan bo‘lsa ko‘rsatiladi, aks holda odatdagi oyi. Ro‘yxat `src/lib/events.mjs` faylida, har yili tekshirish kerak.
+
 ## 33.0 da yangi: o‘nta tilda promo video uchun video studiya
 
 Samarqand, Buxoro, Xiva va boshqa shaharlardagi mehmonxona, mehmon uyi, tur operator va mezbonlar 3–7 ta surat qo‘shib, xorijiy bozorlar uchun qisqa promo videolar oladi: har bir tilga alohida video, Reels, Shorts va TikTok (9:16), kvadrat (1:1) yoki YouTube (16:9) shaklida, 720p yoki 1080p. Hamma uchun `/video` sahifasida (Samarqand, Buxoro va Xiva namuna suratlari bilan) va mezbon kabinetida “Video studiya” bo‘limida ochiq.

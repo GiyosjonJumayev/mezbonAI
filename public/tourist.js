@@ -15,6 +15,7 @@ import { codeSignIn } from "/signin.js";
 import { stayCard } from "/stay.js";
 import { KIND_OF, STYLE_OF, promoPlayer } from "/promoplayer.js";
 import { memoryMaker } from "/memory.js";
+import { eventsPage } from "/events.js";
 
 const app = document.getElementById("app");
 const query = () => new URLSearchParams(location.search);
@@ -836,6 +837,7 @@ async function render() {
     else if (q.get("sahifa") === "help") await helpPage(tripCtx(), id);
     else if (q.get("sahifa")) await legalPage(tripCtx(), id, q.get("sahifa"));
     else if (q.get("chat")) await chatPage(tripCtx(), id, q.get("chat"));
+    else if (q.has("taqvim")) await eventsPage(tripCtx(), id);
     else if (q.get("xotira")) await memoryPage(id, q.get("xotira"));
     else if (q.get("l")) await detail(id, q.get("l"));
     else if (q.has("my")) await mine(id);

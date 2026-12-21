@@ -1,5 +1,5 @@
 // The catalogue: results follow every keystroke, cards follow the real places. `ctx` carries the shared helpers of the traveller app.
-import { GEO, api, el, plate, store, subscribe } from "/common.js";
+import { GEO, api, dateFmt, el, plate, store, subscribe } from "/common.js";
 import { art, icon } from "/art.js";
 import { promoPlayer } from "/promoplayer.js";
 
@@ -11,6 +11,8 @@ const WALL = ["embroidery", "ikat", "pottery"];
 const WALL_PHOTOS = ["xpot1", "registon", "xikat1", "xbread1", "kalon", "xsuzani1", "xplov1", "ichonqala", "xcarpet1"];
 /** The regions to start from, each with a photo of what it is known for. */
 const WHERE = [["samarqand", "registon"], ["buxoro", "labihovuz"], ["xorazm", "ichonqala"], ["fargona", "yodgorlik"], ["toshkent", "chorsu"], ["qashqadaryo", "oqsaroy"], ["surxondaryo", "sultonsaodat"], ["navoiy", "nurota"]];
+/** City pages written for search engines and for readers: /en/samarkand. */
+const CITY_SLUGS = { samarkand: "samarqand", bukhara: "buxoro", khiva: "xiva", tashkent: "toshkent", fergana: "fargona", margilan: "margilon", rishton: "rishton", kokand: "qoqon", shahrisabz: "shahrisabz", nukus: "nukus", termez: "termiz" };
 /** The photos of each region's video: its best-known places, then what its people make. */
 const REEL = {
   samarqand: ["registon", "shohizinda", "guramir", "bibixonim", "siyob", "xbread1"], buxoro: ["labihovuz", "kalon", "chorminor", "ark", "xsuzani2", "xcopper1"],
@@ -37,7 +39,7 @@ export async function explore(ctx, id) {
   f.suits = f.suits.split(",").filter((x) => cfg.suits.includes(x)).join(",");
   const needs = () => (f.suits ? f.suits.split(",") : []);
   const inTheme = (th, l) => Boolean(th) && (!th.categories || th.categories.includes(l.category)) && (!th.regions || th.regions.includes(l.region)) && (!th.maxMinutes || l.duration_min <= th.maxMinutes);
-  let list = [], base = [], whole = true, turn = 0, small = KEYS.some((k) => f[k]), order = "", sort = store.get("sort") in SORTS ? store.get("sort") : "sortSoon";
+  let soonFests = [], cityNames = {}, list = [], base = [], whole = true, turn = 0, small = KEYS.some((k) => f[k]), order = "", sort = store.get("sort") in SORTS ? store.get("sort") : "sortSoon";
   let nodes = new Map(); // listing id → its card in the grid
   const rows = new Map(); // listing id → cards in the rows below
   const filtered = () => KEYS.some((k) => f[k]);
@@ -176,6 +178,8 @@ export async function explore(ctx, id) {
       el("ul.dest", {}, where.map(([r, photo, n]) => el("li.desttile", {}, el("img", { src: `/sights/${photo}-s.img`, alt: "", loading: "lazy", decoding: "async" }),
         el("button.destgo", { type: "button", onclick: () => { set("region", r); scrollTo(0, 0); } }, el("span.destname", {}, regionName(r)), el("span.destn", {}, n === 1 ? t("oneResult") : `${n} ${t("results")}`)),
         REEL[r] && el("button.destplay", { type: "button", "aria-label": `${t("vPlay")}: ${regionName(r)}`, onclick: () => film(r) }, icon("play", 18), t("vShort")))))),
+      soonFests.length > 0 && el("section.stack.reveal", { style: "gap:14px" }, el("div.row.between", {}, el("h2", {}, t("evTitle")), link({ taqvim: 1 }, "a", {}, t("evAll"))),
+        el("ul.fests", {}, soonFests.map((e) => el("li", {}, link({ taqvim: 1 }, "a", {}, el("span.festmonth", {}, dateFmt(lang, { timeZone: "UTC", month: "short" }).format(new Date(`${e.month}-01T00:00:00Z`))), el("b", {}, e.name[lang]), el("span.small.muted", {}, e.region ? regionName(e.region) : t("allRegions"))))))),
       themes.length > 1 && el("section.stack.reveal", { style: "gap:18px" }, el("h2", {}, t("themes")), el("div.themes", {}, themes.map(([th, n]) => el("button.themecard", { type: "button", onclick: () => { set("theme", th); scrollTo(0, 0); } }, art(`theme-${th}`, cfg.themes[th].art), el("span", {}, el("b", {}, t(`th_${th}`)), el("small", {}, `${n} ${t("results")}`)))))),
       strip(t("recent"), seen), soon.length > 2 && soon.length < base.length && strip(t("soonTitle"), soon.slice(0, 10)),
       el("section.stack.reveal", { style: "gap:18px" }, el("div", {}, el("h2", {}, t("mapTitle")), el("p.muted.small", {}, t("mapNote"))),
@@ -183,7 +187,8 @@ export async function explore(ctx, id) {
       el("section.stack.reveal", { style: "gap:22px" }, el("h2", {}, t("howTitle")), el("ol.steps", {}, ["how1", "how2", "how3"].map((k) => el("li", {}, t(k)))),
         el("ul.promise", {}, [["check", "freeCancel"], ["chart", "trustPrice"], ["globe", "trustTalk"], ["ticket", "ticketHint"]].map(([i, k]) => el("li", {}, icon(i, 28), t(k))))),
       el("section.giftband.reveal", {}, art("gift-band", "embroidery"), el("div.stack", { style: "gap:10px" }, el("h2", {}, t("giftTitle")), el("p", {}, t("giftText")), link({ gift: 1 }, "a.btn.primary", {}, t("giftBuy")))),
-      el("section.join.reveal", {}, art("join", "ikat"), el("h2", {}, t("becomeHost")), el("p", {}, t("becomeText")), el("a.btn", { href: "/mezbon" }, t("forHosts"))), credits(where.map(([, p]) => p))].filter(Boolean));
+      el("section.join.reveal", {}, art("join", "ikat"), el("h2", {}, t("becomeHost")), el("p", {}, t("becomeText")), el("a.btn", { href: "/mezbon" }, t("forHosts"))),
+      el("nav.cityfoot", { "aria-label": t("gGuides") }, el("h2.h3", {}, t("gGuides")), el("p", {}, Object.entries(CITY_SLUGS).map(([slug, key]) => el("a", { href: `/${lang}/${slug}` }, cityNames[key]?.[lang] ?? slug)))), credits(where.map(([, p]) => p))].filter(Boolean));
   }
   /** A region's video in a dialog, in the traveller's language and any other. */
   function film(r) {
@@ -221,6 +226,8 @@ export async function explore(ctx, id) {
 
   sync();
   app.replaceChildren(hero, el("div.wrap", { style: "padding-block-start:28px;gap:30px" }, themeHead, rail, results, below));
+  // The festivals and the names of the cities come after the offers; the page does not wait for them.
+  Promise.all([api("/api/events"), api("/api/promo")]).then(([e, p]) => { soonFests = e.events.slice(0, 4); cityNames = p.cities; if (alive(id) && below.firstChild) { rows.clear(); more(); } }).catch(() => {});
   count.textContent = "…";
   clear.hidden = sorter.hidden = true;
   if (f.region || f.category) tell();

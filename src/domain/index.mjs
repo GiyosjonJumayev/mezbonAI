@@ -13,6 +13,7 @@ import { createStage } from "./stage.mjs";
 import { createWaitlist } from "./waitlist.mjs";
 import { createResellers } from "./resellers.mjs";
 import { createAgencies } from "./agencies.mjs";
+import { createQuotes } from "./quotes.mjs";
 import { createPromos } from "./promos.mjs";
 import { createGroups } from "./groups.mjs";
 import { createGuests } from "./guests.mjs";
@@ -67,7 +68,7 @@ export function createDomain({ db, config, fetchFn = fetch }) {
   const insights = createInsights({ db, accounts, availability, plans });
   const partners = createPartners({ db, audit }), stage = createStage({ db, accounts });
   const resellers = createResellers({ db, audit, catalog, availability, bookings, payments, accounts, events });
-  const agencies = createAgencies({ db, audit, availability, resellers, config });
+  const agencies = createAgencies({ db, audit, availability, resellers, config }), quotes = createQuotes({ db, agencies, audit, config });
   const metrics = createMetrics({ db, config, partners }), investors = createInvestors({ db, audit, metrics, partners, config });
   const admin = createAdmin({ db, accounts, payments, audit, events, config });
   const committee = createCommittee({ db, config, audit, places });
@@ -84,5 +85,5 @@ export function createDomain({ db, config, fetchFn = fetch }) {
   for (const k of Object.keys(helper)) if (k in core) throw new Error(`Two domain functions are named ${k}`);
   Object.assign(core, helper);
 
-  return { core, committee, payments, admin, stats, console: console_, metrics, investors, partners, stage, resellers, agencies, promos, vouchers, events, config, db };
+  return { core, committee, payments, admin, stats, console: console_, metrics, investors, partners, stage, resellers, agencies, quotes, promos, vouchers, events, config, db };
 }

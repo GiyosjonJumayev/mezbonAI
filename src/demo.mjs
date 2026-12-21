@@ -3,7 +3,7 @@ import { dressSamples, seed } from "./seed.mjs";
 import { addDays, DAY, today } from "./lib/util.mjs";
 
 /** Fills an empty database; returns null when there is data already. */
-export async function fillDemo({ db, core, payments, admin, resellers }) {
+export async function fillDemo({ db, core, payments, admin, resellers, agencies, quotes }) {
   const day = (n) => addDays(today(), n);
   if (!(await seed(db, core))) return null;
 
@@ -77,6 +77,9 @@ export async function fillDemo({ db, core, payments, admin, resellers }) {
   await core.updateListing(more[0].key, more[0].listings[0].id, { pricing: { last: { hours: 72, pct: 20 } } });
   await core.updateListing(more[4].key, more[4].listings[0].id, { pricing: { last: { hours: 48, pct: 15 }, group: { from: 5, pct: 12 } } });
   await db.run("UPDATE searches SET demo=true");
+  // Sample searches of the last eight weeks, more of them lately, some for a day in the coming months.
+  await db.run(`UPDATE searches x SET created_at = now() - make_interval(days => ((y.i * y.i * 7919 % 100)::int * (y.i % 56) / 100)::int), for_date = CASE WHEN y.i % 3 = 0 THEN (now() + make_interval(days => (20 + y.i * 13 % 90)::int))::date END
+    FROM (SELECT id, row_number() OVER (ORDER BY id) i FROM searches) y WHERE y.id = x.id`);
   await core.report(more[4].listings[0].id, { reason: "false", details: "Namuna shikoyat" });
   if (resellers) { // a sample agency, to try the agency portal
     await resellers.setResell(rustam.key, out.a, true);
@@ -84,6 +87,11 @@ export async function fillDemo({ db, core, payments, admin, resellers }) {
     const agency = await resellers.createReseller({ name: "Namuna Travel (namuna)", pct: 10 });
     out.agencyKey = agency.key;
     await resellers.giveAllotment(rustam.key, { listing_id: out.a, reseller_id: agency.id, date_from: day(10), date_to: day(60), places: 2, release_days: 7 });
+    if (quotes) { // a sample quote of that agency to its own client
+      const { token } = await agencies.agencySignIn(agency.key), row = await agencies.agencyOf(token);
+      await quotes.saveQuote(row, null, { client: "Emma (namuna)", title: "Two days in Rishton (sample)", lang: "en", guests: 2, margin_pct: 15, valid_until: day(21), note: "Your guide meets you at the station.",
+        items: [{ listing_id: out.a, date: day(20), time: "10:00" }, { listing_id: out.b, date: day(21), time: "10:00" }, { title: "Car with a driver", date: day(20), price_uzs: 900000 }] });
+    }
   }
 
   // Sample daily users for the dashboard's Activity tab: 60 days of visitors, travellers, providers and agencies,

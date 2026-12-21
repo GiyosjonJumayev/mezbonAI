@@ -88,6 +88,7 @@ function draw() {
         r.regions.map((x) => [x.name, bar(x.guests, maxGuests), num(x.visits), num(x.guest_nights), earned(x), num(x.offers), num(x.providers), num(x.place_visits), num(x.unmet)]), [2, 3, 4, 5, 6, 7, 8])),
     section("12 oylik dinamika", "Tashrif sanasi bo‘yicha. Daromad kamida uchta biznes ishlagan oylarda ko‘rsatiladi.",
       table("Oylar", ["Oy", "Mehmonlar", "Tashriflar", "Biznes daromadi"], r.months.map((m) => [dateFmt("uz", { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(`${m.month}-01T00:00:00Z`)), bar(m.guests, maxMonth), num(m.visits), earned(m)]), [2, 3])),
+    ahead(r.outlook),
     el("div.two", {},
       section("Turistlar qaysi tilda bron qildi", "Bron qilingan til: turist qaysi bozordan kelayotganini ko‘rsatadi.", r.languages.length ? table("Tillar", ["Til", "Mehmonlar"], r.languages.map((x) => [LANG[x.lang] ?? x.lang, num(x.guests)]), [1]) : empty()),
       section("Xorijlik mehmonlarning fuqaroligi", "Tunab qolgan va E-mehmon uchun ma’lumot bergan mehmonlar bo‘yicha.", r.stays.countries.length ? table("Fuqaroliklar", ["Davlat", "Bronlar"], r.stays.countries.map((c) => [`${names.of(c.code) ?? c.code}`, num(c.n)]), [1]) : empty())),
@@ -107,6 +108,22 @@ function draw() {
       el("li", {}, "Qidiruvlar: turistlar saytdagi qidiruvi; botlar va namuna qidiruvlar sanalmaydi."),
       el("li", {}, "Hisobotda ism, telefon, email yoki pasport ma’lumoti yo‘q. Hisobot har ochilganda yangidan hisoblanadi."),
       el("li", {}, `Tuzilgan: ${dateFmt("uz", { timeZone: "Asia/Tashkent", dateStyle: "long", timeStyle: "short" }).format(new Date(r.generated_at))}.`)))));
+}
+
+const STATUS = { up: ["▲ O‘smoqda", ".ok"], steady: ["● Barqaror", ""], down: ["▼ Kamaymoqda", ".warn"], unknown: ["Ma’lumot kam", ""] };
+/** The next three months: what travellers will probably look for, what is booked already, and where offers are missing. */
+function ahead(o) {
+  const name = (m) => dateFmt("uz", { timeZone: "UTC", month: "long" }).format(new Date(`${m}-01T00:00:00Z`));
+  const known = o.regions.filter((x) => x.status !== "unknown").sort((a, b) => b.months[0].searches - a.months[0].searches), few = o.regions.length - known.length;
+  const cell = (m) => el("span", {}, el("b", {}, num(m.searches)), el("span.small.muted", {}, ` (${num(m.low)}–${num(m.high)})`));
+  const sum = (x, k) => x.months.reduce((a, m) => a + m[k], 0);
+  return section("Talab prognozi: keyingi uch oy", "Turistlar nechta qidiruv qilishi kutilmoqda. Qavsda ehtimoliy oraliq: haqiqiy son ko‘pincha shu oraliqda bo‘ladi.",
+    known.length ? table("Talab prognozi", ["Hudud", "Yo‘nalish", ...o.months.map(name), "Shu oylar uchun so‘ralgan", "Bron qilgan mehmonlar", "Sotuvdagi o‘rinlar"],
+      known.map((x) => [x.name, el(`span.badge${STATUS[x.status][1]}`, {}, STATUS[x.status][0]), ...x.months.map(cell), num(sum(x, "asked")), num(sum(x, "booked_guests")), x.offers ? num(sum(x, "places")) : "taklif yo‘q"]), [2, 3, 4, 5, 6, 7]) : empty("Prognoz uchun qidiruvlar hali kam."),
+    few > 0 && known.length > 0 && el("p.small.muted", {}, `${few} ta hududda oxirgi to‘rt haftada 10 tadan kam qidiruv bo‘lgan: taxminiy son berilmaydi.`),
+    o.chances.length > 0 && el("h3", {}, "Yangi mezbon qayerda kerak"),
+    o.chances.length > 0 && table("Yangi mezbon qayerda kerak", ["Hudud", "Yo‘nalish", "Natijasiz qidiruv (90 kun)", "Hozirgi takliflar"], o.chances.map((c) => [c.name, cfg.categories[c.category]?.uz ?? c.category, `${num(c.unmet)} / ${num(c.searches)}`, num(c.offers)]), [2, 3]),
+    el("p.small.muted", {}, `Hisoblash usuli: oxirgi ${o.window} kundagi qidiruvlar, ulardan oldingi ${o.window} kunga nisbatan o‘zgarish (yumshatilgan holda)`, known.some((x) => x.seasonal) ? " va o‘tgan yilgi mavsum." : ". Mavsum hali hisobga olinmagan: buning uchun kamida bir yillik ma’lumot kerak."));
 }
 
 function csv() {

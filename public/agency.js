@@ -4,6 +4,7 @@ import { act, api, ask, el, toast, dateFmt } from "/common.js";
 import { art, icon } from "/art.js";
 import { secretField } from "/signin.js";
 import { themePicker } from "/pwa.js";
+import { quotesName, quotesTab } from "/quotes.js";
 
 const W = {
   en: { title: "Agency portal", signIn: "Sign in", key: "Agency key", keyHint: "The key SilkRoad gave your company. It starts with sr_. It is not kept in this browser: a secure session is opened instead.", signOut: "Sign out",
@@ -96,10 +97,10 @@ function signIn() {
 }
 
 // ---- the frame ---------------------------------------------------------------------------------------
-const TABS = ["offers", "bookings", "invoices", "company"];
+const TABS = ["offers", "quotes", "bookings", "invoices", "company"];
 function frame() {
   const at = TABS.includes(location.hash.slice(1).split("/")[0]) ? location.hash.slice(1).split("/")[0] : "offers";
-  nav.replaceChildren(...TABS.map((k) => el("a", { href: `#${k}`, "aria-current": k === at ? "page" : null }, t(k))),
+  nav.replaceChildren(...TABS.map((k) => el("a", { href: `#${k}`, "aria-current": k === at ? "page" : null }, k === "quotes" ? quotesName(lang) : t(k))),
     el("a", { href: "#", onclick: act(async (e) => { e.preventDefault(); await api("/api/agency/sign-out", {}); me = null; signIn(); }) }, t("signOut")));
   return at;
 }
@@ -110,7 +111,8 @@ async function start() {
 function route() {
   if (!me) return signIn();
   const at = frame();
-  const run = { offers, bookings, invoices, company }[at];
+  const quotes = () => quotesTab({ page, head, cfg, lang, money, longDate });
+  const run = { offers, quotes, bookings, invoices, company }[at];
   run().catch((e) => { if (e.status === 401) { me = null; return signIn(); } page(el("div.note.bad", { role: "alert" }, e.message)); });
 }
 addEventListener("hashchange", route);

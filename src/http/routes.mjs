@@ -14,9 +14,10 @@ import { THEMES } from "../lib/themes.mjs";
 import { VOUCHER } from "../domain/vouchers.mjs";
 import { AD_PLANS, AD_TRIAL_DAYS } from "../domain/ads.mjs";
 import { SITES } from "../lib/heritage.mjs";
+import { upcoming } from "../lib/events.mjs";
 import { clean } from "./media.mjs";
 import { CATEGORIES, LANGS, LANG_NAMES, PHRASES, PROVIDER_TYPES, REGIONS, REGION_NAMES, UI } from "../lib/i18n.mjs";
-import { fail } from "../lib/util.mjs";
+import { fail, today } from "../lib/util.mjs";
 import { CITIES, COUNTRY, MAX_LINES, MEMORY, PROMO_KINDS, cityName, templatePromo } from "../lib/promo.mjs";
 import { counter, limiter } from "./guard.mjs";
 
@@ -27,7 +28,7 @@ function sniffImage(b) {
   return null;
 }
 
-export function createRoutes({ media, committee, investors, wallet, tours, maps, sights, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, agencies, promos, config, db, push, mail, rates, photos }) {
+export function createRoutes({ media, committee, investors, wallet, tours, maps, sights, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, agencies, quotes, promos, config, db, push, mail, rates, photos }) {
   mkdirSync(photos, { recursive: true });
   const limitAi = limiter(20, 60e3), limitSignup = limiter(10, 10 * 60e3), limitLogin = limiter(20, 10 * 60e3), limitTicket = limiter(60, 60e3), limitAdmin = limiter(5, 15 * 60e3), limitReport = limiter(5, 3600e3), limitLetter = limiter(6, 3600e3), limitStage = limiter(10, 3600e3), limitPay = limiter(20, 60e3), limitMail = limiter(5, 10 * 60e3), limitAddress = limiter(3, 3600e3), limitBook = limiter(20, 10 * 60e3), limitTrip = limiter(5, 10 * 60e3);
   const limitCode = limiter(10, 3600e3), limitPromo = limiter(15, 10 * 60e3), newSearch = counter(1, 10 * 60e3), limitGuide = limiter(40, 3600e3), limitTour = limiter(10, 3600e3), limitGeo = limiter(20, 60e3), limitReveal = limiter(30, 3600e3), limitChat = limiter(30, 60e3), limitPlan = limiter(30, 3600e3), limitTranslate = limiter(60, 10 * 60e3), limitLead = limiter(240, 60e3), seenOnce = counter(1, 30 * 60e3); // one visitor repeating a search is one signal of demand
@@ -127,6 +128,7 @@ export function createRoutes({ media, committee, investors, wallet, tours, maps,
     "POST /api/chats/:id/translate": ({ id, body, ip }) => { limitTranslate(ip); return core.translateFor({ token: id }, body.message, body.to); },
     "GET /api/guest/chats": async ({ guest }) => core.guestChats((await core.guestBy(guest.token)).email),
     "GET /api/geo": ({ q, ip }) => { limitGeo(ip); return maps.search(q.get("q"), q.get("lang") ?? "uz"); },
+    "GET /api/events": ({ q }) => ({ events: upcoming(today(), { region: Object.hasOwn(REGIONS, q.get("region") ?? "") ? q.get("region") : null }).map(({ id, region, kind, from, to, month, last, name, photo, categories, source }) => ({ id, region, kind, from, to, month, last: last ?? null, name, photo, categories: categories ?? null, source: source ?? null })) }),
     "GET /api/places": ({ q }) => core.placesList(q.get("lang"), { region: q.get("region") || null, kind: q.get("kind") || null }),
     "GET /api/sights/:id/credit": async ({ id }) => (sights.has(id) ? Promise.race([sights.credit(id), new Promise((ok) => setTimeout(ok, 4000, null))]) : null),
     "GET /api/places/:id": async ({ id, q }) => { const p = await core.placeDetail(id, q.get("lang")); return { ...p, credit: !p.photos.some((x) => x.commons) ? null : await Promise.race([sights.credit(id), new Promise((ok) => setTimeout(ok, 4000, null))]) }; },
@@ -192,6 +194,14 @@ export function createRoutes({ media, committee, investors, wallet, tours, maps,
     "POST /api/agency/bookings/:id/cancel": async ({ agencyCookie, id }) => agencies.agencyCancel(await agencies.agencyOf(agencyCookie.token), id),
     "GET /api/agency/statements/:id": async ({ agencyCookie, id }) => agencies.agencyStatement(await agencies.agencyOf(agencyCookie.token), id),
     "POST /api/agency/statements/:id/issue": async ({ agencyCookie, id }) => agencies.issueInvoice(await agencies.agencyOf(agencyCookie.token), id),
+    "GET /api/agency/quotes": async ({ agencyCookie }) => quotes.agencyQuotes(await agencies.agencyOf(agencyCookie.token)),
+    "POST /api/agency/quotes": async ({ agencyCookie, body }) => quotes.saveQuote(await agencies.agencyOf(agencyCookie.token), null, body),
+    "POST /api/agency/quotes/:id": async ({ agencyCookie, id, body }) => quotes.saveQuote(await agencies.agencyOf(agencyCookie.token), id, body),
+    "POST /api/agency/quotes/:id/withdraw": async ({ agencyCookie, id }) => quotes.withdrawQuote(await agencies.agencyOf(agencyCookie.token), id),
+    "POST /api/agency/quotes/:id/book": async ({ agencyCookie, id, body, ip }) => { const r = await agencies.agencyOf(agencyCookie.token); limitBook(ip); return quotes.bookQuoted(r, id, body); },
+    /** The client's page. The agency looking at its own quote does not count as the client opening it. */
+    "GET /api/quotes/:id": async ({ id, agencyCookie }) => { const q = await quotes.clientQuote(id); if (!agencyCookie.token) await quotes.quoteOpened(id); return q; },
+    "POST /api/quotes/:id/accept": ({ id, body, ip }) => { limitBook(ip); return quotes.acceptQuote(id, body); },
     "GET /api/agency/invoices": async ({ agencyCookie }) => agencies.agencyInvoices(await agencies.agencyOf(agencyCookie.token)),
     "POST /api/bookings/:id/wallet/google": ({ id, ip }) => { if (!wallet?.google) throw fail(404, "Topilmadi", "notfound"); limitPay(ip); return wallet.google(id); },
     "POST /api/bookings/:id/pay": ({ id, body, ip }) => { limitPay(ip); return payments.startBooking(id, body.method, body.part); },

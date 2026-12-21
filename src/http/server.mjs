@@ -8,6 +8,7 @@ import { checkOrigin, clientIp, cookie, cookies, limiter, readBody, readJson, se
 import { createOctoApi } from "./octo.mjs";
 import { createRoutes } from "./routes.mjs";
 import { createSeo } from "./seo.mjs";
+import { createCities } from "./cities.mjs";
 import { createStatic } from "./static.mjs";
 import { createTours } from "./tours.mjs";
 import { createMaps } from "./maps.mjs";
@@ -26,7 +27,7 @@ export function createHttp(app) {
   const { core, payments, config, live } = app;
   const photos = path.join(config.dataDir, "photos");
   const tours = createTours(), maps = createMaps({ config, fetchFn: app.fetchFn }), sights = createSights({ config, fetchFn: app.fetchFn }), activity = createActivity({ db: app.db }), media = createMedia(config);
-  const octo = createOctoApi(app), routes = createRoutes({ ...app, photos, tours, maps, sights, media }), seo = createSeo(app), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
+  const octo = createOctoApi(app), routes = createRoutes({ ...app, photos, tours, maps, sights, media }), cities = createCities({ ...app, sights }), seo = createSeo({ ...app, cities }), serve = createStatic({ photos, page: seo.page }), admins = adminSessions(config.adminKey, config.adminTotp);
   const streams = new Map(); // host id → Set of open event streams
   const limitWrite = limiter(90, 60e3), limitTiles = limiter(900, 60e3), limitUpload = limiter(60, 3600e3), limitPayCallback = limiter(1200, 60e3), limitRead = limiter(600, 60e3);
   const SESSION = config.https ? "__Host-sr" : "sr", ADMIN = config.https ? "__Host-sra" : "sra", GUEST = config.https ? "__Host-srg" : "srg", AGENCY = config.https ? "__Host-srp" : "srp";
@@ -186,6 +187,14 @@ export function createHttp(app) {
         const xml = pathname === "/sitemap.xml";
         res.writeHead(200, { "Content-Type": xml ? "application/xml; charset=utf-8" : "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
         return res.end(xml ? await seo.sitemap() : seo.robots());
+      }
+      const city = cities.match(pathname);
+      if (city) {
+        limitRead(ip);
+        const html = Buffer.from(await cities.page(city));
+        activity.track({ page: true, ip, ua: String(req.headers["user-agent"] ?? ""), host: jar[SESSION], guest: jar[GUEST], agency: jar[AGENCY] });
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "Content-Length": html.length });
+        return res.end(req.method === "HEAD" ? undefined : html);
       }
       await serve(req, res, pathname, url.searchParams);
     } catch (e) {

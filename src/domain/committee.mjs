@@ -3,7 +3,8 @@
 // MIN_HOSTS of them earned, so no single provider's income can be read. Sample providers and test money are left out
 // on a real site. Read-only links let an official open the report without an administrator account.
 import { REGIONS } from "../lib/i18n.mjs";
-import { addDays, fail, id, secret, sha256, str, today } from "../lib/util.mjs";
+import { addDays, fail, id, isoWeekday, secret, sha256, str, today } from "../lib/util.mjs";
+import { daysIn, forecast, nextMonths, WINDOW } from "../lib/forecast.mjs";
 
 export const MIN_HOSTS = 3;
 const KEY = /^ob_[\w-]{32}$/, LINK_DAYS = [30, 90, 365], PERIODS = [30, 90, 365];
@@ -67,7 +68,7 @@ export function createCommittee({ db, config, audit, places }) {
     const topPlaces = visitsRows.map((v) => ({ v, p: placeById.get(v.place_id) })).filter(({ p }) => p && (!r || p.region === r))
       .sort((a, b) => b.v.n - a.v.n).slice(0, 10).map(({ v, p }) => ({ id: p.id, name: p.name, region: p.region, visitors: v.n }));
 
-    const one = r ? rows.find((x) => x.region === r) : null;
+    const one = r ? rows.find((x) => x.region === r) : null, ahead = await outlook(r, t);
     const earning = r ? one.earning_hosts : totals.hosts;
     return {
       generated_at: new Date().toISOString(), days: n, from, to: t, region: r, name: r ? REGIONS[r] : null, sample: s(), min_hosts: MIN_HOSTS,
@@ -81,8 +82,40 @@ export function createCommittee({ db, config, audit, places }) {
       providers: { ...providers, types }, stays: { ...stays, countries },
       regions: r ? rows.filter((x) => x.region === r) : rows,
       months: months.map((m) => ({ ...m, host_uzs: m.hosts >= MIN_HOSTS ? Number(m.host_uzs) : null })),
-      languages, categories, gaps, places: topPlaces,
+      languages, categories, gaps, places: topPlaces, outlook: ahead,
     };
+  }
+
+  /** The coming months: searches expected, guests already booked, dates asked for, and places on offer. */
+  async function outlook(r, t) {
+    const now = t.slice(0, 7), months = nextMonths(now), [first, last] = [`${months[0]}-01`, `${months.at(-1)}-${daysIn(months.at(-1))}`];
+    const since = (n) => `${addDays(t, -n)}T00:00:00+05:00`, real = "(?::boolean OR NOT demo)", mine = "(?::text IS NULL OR region=?)";
+    const counts = await db.all(`SELECT region, COUNT(*) FILTER (WHERE created_at >= ?)::int recent, COUNT(*) FILTER (WHERE created_at < ?)::int previous
+      FROM searches WHERE region IS NOT NULL AND created_at >= ? AND ${real} AND ${mine} GROUP BY 1`, since(WINDOW), since(WINDOW), since(WINDOW * 2), s(), r, r);
+    // Months are counted from the first search of the whole site: before that, "none" would only mean "not open yet".
+    const history = await db.all(`SELECT region, to_char(created_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') "month", COUNT(*)::int n FROM searches
+      WHERE region IS NOT NULL AND ${real} AND ${mine} AND created_at >= ?::date - interval '13 months' GROUP BY 1, 2`, s(), r, r, `${now}-01`);
+    const opened = (await db.one(`SELECT to_char(MIN(created_at) AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM') m FROM searches WHERE ${real}`, s()))?.m;
+    const asked = await db.all(`SELECT region, to_char(for_date::date, 'YYYY-MM') "month", COUNT(*)::int n FROM searches
+      WHERE region IS NOT NULL AND for_date IS NOT NULL AND for_date::date BETWEEN ?::date AND ?::date AND ${real} AND ${mine} GROUP BY 1, 2`, first, last, s(), r, r);
+    const booked = await db.all(`SELECT l.region, to_char(b.date::date, 'YYYY-MM') "month", SUM(b.guests)::int n ${FROM}
+      WHERE b.status IN ('paid','confirmed') AND b.date::date BETWEEN ?::date AND ?::date AND ${REAL} AND ${SOLD} AND ${inRegion} GROUP BY 1, 2`, first, last, s(), s(), r, r);
+    const live = await db.all(`SELECT l.region, l.category, l.capacity, l.weekdays, l.times FROM listings l JOIN hosts h ON h.id=l.host_id
+      WHERE l.status='published' AND NOT l.unlisted AND h.suspended_at IS NULL AND ${REAL} AND ${inRegion}`, s(), r, r);
+    const open = (l, m) => { let n = 0; for (let d = 1; d <= daysIn(m); d++) if (l.weekdays.includes(isoWeekday(`${m}-${String(d).padStart(2, "0")}`))) n++; return n * l.times.length * l.capacity; };
+    const at = (list, k, m) => list.find((x) => x.region === k && x.month === m)?.n ?? 0;
+    const regions = Object.keys(REGIONS).filter((k) => !r || k === r).map((k) => {
+      const c = counts.find((x) => x.region === k) ?? { recent: 0, previous: 0 }, past = {};
+      for (let i = 12; i >= 1; i--) { const [y, mo] = now.split("-").map(Number), m = new Date(Date.UTC(y, mo - 1 - i, 1)).toISOString().slice(0, 7); if (opened && m > opened) past[m] = at(history, k, m); }
+      const f = forecast({ ...c, history: past, now }), own = live.filter((l) => l.region === k);
+      return { region: k, name: REGIONS[k], recent: c.recent, previous: c.previous, offers: own.length, status: f.status, trend: f.trend, seasonal: f.seasonal,
+        months: f.months.map((x) => ({ ...x, booked_guests: at(booked, k, x.month), asked: at(asked, k, x.month), places: own.reduce((a, l) => a + open(l, x.month), 0) })) };
+    });
+    // Where a new provider would meet people who already looked: searches that found nothing, most first.
+    const chances = (await db.all(`SELECT region, category, COUNT(*)::int searches, COUNT(*) FILTER (WHERE results=0)::int unmet FROM searches
+      WHERE region IS NOT NULL AND category IS NOT NULL AND created_at >= ? AND ${real} AND ${mine} GROUP BY 1, 2 HAVING COUNT(*) FILTER (WHERE results=0) > 0 ORDER BY 4 DESC, 3 DESC, 1, 2 LIMIT 8`, since(90), s(), r, r))
+      .map((x) => ({ ...x, name: REGIONS[x.region], offers: live.filter((l) => l.region === x.region && l.category === x.category).length }));
+    return { months, window: WINDOW, regions, chances };
   }
 
   return {

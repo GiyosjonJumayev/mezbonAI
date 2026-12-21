@@ -21,6 +21,13 @@ Screenshots show made-up data. See [what still needs the outside world](#what-st
 | **Sign-up in one short form** | Name, type of work as cards, and an optional e-mail. Then a checklist in the cabinet secures the account: create a passkey, confirm the e-mail with a code, save the backup link. |
 | **Clear separation** | "Sign in" and "Open a cabinet" are tabs; a first visit opens on sign-up, a returning one on sign-in. Errors appear under the form, where a screen reader and the eye look for them. |
 
+## New in 34.0: a demand forecast, agency quotes, city pages and a festival calendar
+
+- **Demand forecast for the Tourism Committee** (`/qomita`). For each region: how many searches to expect in each of the next three months, with a likely range, next to guests already booked, dates travellers asked for and places on sale. Below it, where a new provider is needed: searches that found nothing. The method is printed under the table: the last 28 days, a damped change against the 28 before, and last year's season once a full year of data exists. A region with fewer than 10 recent searches gets no number.
+- **Quotes for tour agencies** (`/agentlik`, "Quotes"). An agency picks experiences, adds services of its own (hotel, car), sets a margin and sends its client one link in any of the ten languages. The client sees the agency's name and price, never the trade price or the margin, and can accept, print or save a PDF. The agency sees when the quote was opened or accepted and books each service once. Prices are computed on the server; places are held only when booked.
+- **City and craft pages** (`/en/samarkand`, `/de/rishton/pottery`). Eleven cities in ten languages, written on the server with real offers, places, festivals, `hreflang`, structured data and a sitemap. A craft page exists only where somebody offers it, and is offered to search engines only when a real (not sample) provider does.
+- **Festivals and holidays** (`/?taqvim=1`). Fifteen events with their sources and offers nearby. A date is shown only when it is fixed or announced; otherwise the usual month and the last known edition. The list is in `src/lib/events.mjs` and needs a yearly check.
+
 ## New in 33.0: a video studio for promo videos in ten languages
 
 Hotels, guesthouses, tour operators and hosts in Samarkand, Bukhara, Khiva and other cities add 3 to 7 photos and get short promo videos for foreign markets: one video per language, as Reels, Shorts and TikTok (9:16), square (1:1) or YouTube (16:9), in 720p or 1080p. It is open to anyone at `/video` (with sample photos of Samarkand, Bukhara and Khiva) and to providers under "Video studiya" in the cabinet.
