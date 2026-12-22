@@ -2,6 +2,7 @@
 import { GEO, api, dateFmt, el, plate, store, subscribe } from "/common.js";
 import { art, icon } from "/art.js";
 import { promoPlayer } from "/promoplayer.js";
+import { packCard } from "/trip.js";
 
 const KEYS = ["theme", "q", "region", "category", "date", "guests", "max", "suits"];
 const PRICES = [100_000, 150_000, 200_000, 300_000, 500_000];
@@ -30,7 +31,7 @@ const cost = (l) => l.next?.unit ?? l.price_uzs;
 const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[ʻʼ‘’'`]/g, "");
 
 export async function explore(ctx, id) {
-  const { t, cfg, lang, app, query, swap, link, card, money, regionName, today, addDays, dayName, alive, keep, hotel, offlineNote, calm } = ctx;
+  const { t, cfg, lang, app, query, swap, link, card, money, regionName, today, addDays, dayName, alive, keep, hotel, offlineNote, calm, go } = ctx;
   const f = Object.fromEntries(KEYS.map((k) => [k, query().get(k) ?? ""]));
   if (f.date < today()) f.date = "";
   if (!(f.region in cfg.regions)) f.region = "";
@@ -39,7 +40,7 @@ export async function explore(ctx, id) {
   f.suits = f.suits.split(",").filter((x) => cfg.suits.includes(x)).join(",");
   const needs = () => (f.suits ? f.suits.split(",") : []);
   const inTheme = (th, l) => Boolean(th) && (!th.categories || th.categories.includes(l.category)) && (!th.regions || th.regions.includes(l.region)) && (!th.maxMinutes || l.duration_min <= th.maxMinutes);
-  let soonFests = [], cityNames = {}, list = [], base = [], whole = true, turn = 0, small = KEYS.some((k) => f[k]), order = "", sort = store.get("sort") in SORTS ? store.get("sort") : "sortSoon";
+  let packs = [], soonFests = [], cityNames = {}, list = [], base = [], whole = true, turn = 0, small = KEYS.some((k) => f[k]), order = "", sort = store.get("sort") in SORTS ? store.get("sort") : "sortSoon";
   let nodes = new Map(); // listing id → its card in the grid
   const rows = new Map(); // listing id → cards in the rows below
   const filtered = () => KEYS.some((k) => f[k]);
@@ -178,6 +179,8 @@ export async function explore(ctx, id) {
       el("ul.dest", {}, where.map(([r, photo, n]) => el("li.desttile", {}, el("img", { src: `/sights/${photo}-s.img`, alt: "", loading: "lazy", decoding: "async" }),
         el("button.destgo", { type: "button", onclick: () => { set("region", r); scrollTo(0, 0); } }, el("span.destname", {}, regionName(r)), el("span.destn", {}, n === 1 ? t("oneResult") : `${n} ${t("results")}`)),
         REEL[r] && el("button.destplay", { type: "button", "aria-label": `${t("vPlay")}: ${regionName(r)}`, onclick: () => film(r) }, icon("play", 18), t("vShort")))))),
+      packs.length > 0 && el("section.stack.reveal", { style: "gap:14px" }, el("div.row.between", {}, el("h2", {}, t("pkTitle")), link({ plan: 1 }, "a", {}, t("trip"))),
+        el("div.packs", {}, packs.slice(0, 4).map((p) => packCard(ctx, p, () => go({ plan: 1, paket: p.id }))))),
       soonFests.length > 0 && el("section.stack.reveal", { style: "gap:14px" }, el("div.row.between", {}, el("h2", {}, t("evTitle")), link({ taqvim: 1 }, "a", {}, t("evAll"))),
         el("ul.fests", {}, soonFests.map((e) => el("li", {}, link({ taqvim: 1 }, "a", {}, el("span.festmonth", {}, dateFmt(lang, { timeZone: "UTC", month: "short" }).format(new Date(`${e.month}-01T00:00:00Z`))), el("b", {}, e.name[lang]), el("span.small.muted", {}, e.region ? regionName(e.region) : t("allRegions"))))))),
       themes.length > 1 && el("section.stack.reveal", { style: "gap:18px" }, el("h2", {}, t("themes")), el("div.themes", {}, themes.map(([th, n]) => el("button.themecard", { type: "button", onclick: () => { set("theme", th); scrollTo(0, 0); } }, art(`theme-${th}`, cfg.themes[th].art), el("span", {}, el("b", {}, t(`th_${th}`)), el("small", {}, `${n} ${t("results")}`)))))),
@@ -227,7 +230,7 @@ export async function explore(ctx, id) {
   sync();
   app.replaceChildren(hero, el("div.wrap", { style: "padding-block-start:28px;gap:30px" }, themeHead, rail, results, below));
   // The festivals and the names of the cities come after the offers; the page does not wait for them.
-  Promise.all([api("/api/events"), api("/api/promo")]).then(([e, p]) => { soonFests = e.events.slice(0, 4); cityNames = p.cities; if (alive(id) && below.firstChild) { rows.clear(); more(); } }).catch(() => {});
+  Promise.all([api("/api/events"), api("/api/promo"), api("/api/trips/packages").catch(() => [])]).then(([e, p, k]) => { soonFests = e.events.slice(0, 4); cityNames = p.cities; packs = k; if (alive(id) && below.firstChild) { rows.clear(); more(); } }).catch(() => {});
   count.textContent = "…";
   clear.hidden = sorter.hidden = true;
   if (f.region || f.category) tell();

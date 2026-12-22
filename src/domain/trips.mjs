@@ -5,6 +5,7 @@ import { extractFacts, norm } from "../ai/extract.mjs";
 import { CATEGORIES, REGIONS, REGION_NAMES } from "../lib/i18n.mjs";
 import { publicListing } from "./catalog.mjs";
 import { unitPrice } from "./pricing.mjs";
+import { PACKAGES } from "../lib/packages.mjs";
 import { addDays, bad, id, int, isDate, known, lang, notFound, secret, str, today } from "../lib/util.mjs";
 
 /** Schematic west-to-east order along the railway, so a route does not zigzag. */
@@ -41,7 +42,20 @@ export function createTrips({ db, catalog, availability, bookings }) {
   }
   const list = (map, v) => [...new Set((Array.isArray(v) ? v : []).filter((x) => known(map, x)))];
 
+  let shelf = null;
   const api = {
+    /** The ready trips that can really be booked a few days from now, with what they cost a person. Kept for ten minutes. */
+    async packages() {
+      if (shelf && Date.now() - shelf.at < 600e3) return shelf.list;
+      const from = addDays(today(), 3), list_ = [];
+      for (const p of PACKAGES) {
+        const plan = await api.planTrip({ from, days: p.days, guests: 2, regions: p.regions, interests: p.interests, pace: p.pace }), items = plan.days.flatMap((d) => d.items);
+        if (items.length < Math.max(2, p.days)) continue; // too few free places for this route now
+        list_.push({ id: p.id, days: p.days, regions: [...new Set(plan.days.map((d) => d.region))], interests: p.interests, pace: p.pace, name: p.name, text: p.text, photo: p.photo, stops: items.length, from_uzs: Math.round(plan.total_uzs / 2), sample: items.every((x) => x.demo) });
+      }
+      shelf = { at: Date.now(), list: list_ };
+      return list_;
+    },
     /** Explicit choices win over the free-text wish. */
     async planTrip(p) {
       const wish = typeof p.wish === "string" && p.wish.trim() ? await understand(str(p.wish, "Matn", 600)) : null;

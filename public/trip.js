@@ -4,7 +4,7 @@ import { icon } from "/art.js";
 
 /** Remembers the form while the traveller looks at one experience and comes back. */
 let form = null, plan = null, skip = [], read = "";
-let touched = null;
+let touched = null, buildNow = false;
 /** Fields filled in from the traveller's own words; they give way when the words change. */
 const auto = new Set();
 
@@ -73,12 +73,30 @@ export function planner(ctx, id) {
       }
     });
   }
-  page(back(), el("div.stack", { style: "gap:10px" }, el("h1", {}, t("trip")), el("p.muted", { style: "max-width:64ch" }, t("tripSub"))),
+  // Ready trips: one tap fills the form and builds the route from what is free.
+  const shelf = el("section.stack", { style: "gap:14px" });
+  const use = (p) => { Object.assign(form, { days: p.days, regions: new Set(p.regions), interests: new Set(p.interests), pace: p.pace, wish: "" }); read = ""; skip = []; auto.clear(); for (const k of ["days", "regions", "interests", "pace"]) touched.add(k); buildNow = true; planner(ctx, id); };
+  api("/api/trips/packages").then((list) => {
+    if (!alive(id) || !list.length) return;
+    const want = ctx.query().get("paket"), hit = list.find((p) => p.id === want);
+    if (hit && !plan) { history.replaceState(null, "", "/?plan=1"); return use(hit); }
+    shelf.replaceChildren(el("h2", {}, t("pkTitle")), el("div.packs", {}, list.map((p) => packCard(ctx, p, () => use(p)))));
+  }).catch(() => {});
+  page(back(), el("div.stack", { style: "gap:10px" }, el("h1", {}, t("trip")), el("p.muted", { style: "max-width:64ch" }, t("tripSub"))), shelf,
     el("form.card", { onsubmit: (e) => { e.preventDefault(); skip = []; build({ currentTarget: e.submitter }); } }, el("label", {}, t("tripWish"), wish),
       el("div.fields", {}, el("label", {}, t("date"), field("from", { type: "date", min: addDays(today(), 1), max: addDays(today(), 330), required: true })), el("label", {}, t("tripDays"), field("days", { type: "number", min: 1, max: 14, inputmode: "numeric" })), el("label", {}, t("guests"), field("guests", { type: "number", min: 1, max: 30, inputmode: "numeric" })), el("label", {}, t("pace"), pace), el("label", {}, t("tripBudget"), field("budget", { type: "number", min: 1000, step: 1000, inputmode: "numeric" }))),
       chips("regions", t("region"), form.regions, Object.keys(cfg.regions), regionName), chips("interests", t("activity"), form.interests, Object.keys(cfg.categories), (o) => cfg.categories[o][lang], true),
       el("button.primary.wide", { type: "submit" }, icon("route", 20), t("tripBuild"))), out);
-  if (plan) show();
+  if (buildNow) { buildNow = false; build({}); } else if (plan) show();
+}
+
+/** A ready trip as a card; `go` opens it in the planner. */
+export function packCard(ctx, p, go) {
+  const { t, lang, money, regionName } = ctx;
+  return el("button.packcard", { type: "button", onclick: go }, el("img", { src: `/sights/${p.photo}-s.img`, alt: "", loading: "lazy" }),
+    el("span.packdays", {}, `${p.days} ${t("tripDays").toLowerCase()}`), p.sample && el("span.badge", {}, t("sample")),
+    el("span.packbody", {}, el("b", {}, p.name[lang]), el("span.small", {}, p.text[lang]), el("span.small.muted", {}, p.regions.map(regionName).join(" → ")),
+      el("span.packprice", {}, `${t("pkFrom")} `, el("b", {}, money(p.from_uzs)), ` ${t("perPerson")}`)));
 }
 
 export async function tripPage(ctx, id, token) {
