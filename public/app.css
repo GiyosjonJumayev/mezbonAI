@@ -1229,3 +1229,29 @@ dialog.memdialog { width: min(1080px, 96vw); }
 .fests a:hover b { text-decoration: underline; }
 .festmonth { grid-row: span 2; font-weight: 750; color: var(--cobalt); }
 @media (max-width: 720px) { .eventmonth { grid-template-columns: minmax(0, 1fr); gap: 14px; } .eventrow { grid-template-columns: 104px minmax(0, 1fr); gap: 14px; } }
+
+/* ---- ready trips ---------------------------------------------------------------------------- */
+.packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; }
+.packcard { position: relative; display: grid; grid-template-rows: auto 1fr; padding: 0; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; background: var(--card); color: inherit; text-align: start; cursor: pointer; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+.packcard:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(10, 20, 31, .12); }
+.packcard:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; }
+.packcard > img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.packdays { position: absolute; inset-block-start: 12px; inset-inline-start: 12px; padding: 4px 12px; border-radius: 99px; background: rgba(6, 16, 29, .78); color: #fff; font-weight: 700; font-size: .85rem; }
+.packcard > .badge { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; }
+.packbody { display: grid; gap: 6px; padding: 14px 16px 16px; align-content: start; }
+.packbody > b { font-size: 1.08rem; line-height: 1.25; }
+.packprice { margin-block-start: 4px; }
+@media (prefers-reduced-motion: reduce) { .packcard { transition: none; } .packcard:hover { transform: none; } }
+
+/* ---- craft passport ----------------------------------------------------------------------- */
+.passport { display: grid; gap: 18px; background: linear-gradient(160deg, color-mix(in srgb, var(--cobalt) 7%, var(--card)), var(--card) 60%); }
+.passport h2 { display: flex; align-items: center; gap: 8px; }
+.ppcount { display: grid; justify-items: end; }
+.ppcount b { font-size: 1.8rem; line-height: 1; color: var(--cobalt); }
+.stamps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 16px 12px; }
+.stamp { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.stampring { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; border: 2px dashed var(--line); color: var(--muted); opacity: .55; }
+.stamp.on .stampring { border: 3px double var(--saffron); color: #fff; background: radial-gradient(circle, var(--cobalt) 62%, color-mix(in srgb, var(--cobalt) 70%, #000)); opacity: 1; transform: rotate(-8deg); box-shadow: 0 4px 12px rgba(23, 70, 162, .3); }
+.stamp b { font-size: .86rem; line-height: 1.2; }
+.pptrio { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--line); }
+.pptrio.on { border-style: solid; border-color: var(--saffron); background: color-mix(in srgb, var(--saffron) 12%, transparent); }

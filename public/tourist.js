@@ -16,6 +16,7 @@ import { stayCard } from "/stay.js";
 import { KIND_OF, STYLE_OF, promoPlayer } from "/promoplayer.js";
 import { memoryMaker } from "/memory.js";
 import { eventsPage } from "/events.js";
+import { passportCard } from "/passport.js";
 
 const app = document.getElementById("app");
 const query = () => new URLSearchParams(location.search);
@@ -766,7 +767,8 @@ async function mine(id) {
   const found = (await Promise.all(tokens.map((x) => api(`/api/bookings/${encodeURIComponent(x)}`).catch(() => null)))).filter(Boolean);
   const talks = await chatList(tripCtx(), Boolean(me)).catch(() => null);
   if (id !== renderId) return;
-  page(el("h1", {}, t("myBookings")), talks, trips.length > 0 && el("div.grid", {}, trips.map((x) => link({ trip: x.token }, "a.card.triplink", {}, icon("route", 26), el("b", {}, t("tripMine")), el("span.muted.small", {}, `${longDate(x.bookings[0].date)} · ${x.bookings.length} × ${t("ticket")}`), x.waiting > 0 && el("span.badge.warn", {}, `${x.waiting} ${t("tripLeft")}`)))), found.length
+  const seen = new Map([...found, ...trips.flatMap((x) => x.bookings)].map((b) => [b.token, b]));
+  page(el("h1", {}, t("myBookings")), passportCard(tripCtx(), [...seen.values()]), talks, trips.length > 0 && el("div.grid", {}, trips.map((x) => link({ trip: x.token }, "a.card.triplink", {}, icon("route", 26), el("b", {}, t("tripMine")), el("span.muted.small", {}, `${longDate(x.bookings[0].date)} · ${x.bookings.length} × ${t("ticket")}`), x.waiting > 0 && el("span.badge.warn", {}, `${x.waiting} ${t("tripLeft")}`)))), found.length
     ? el("div.grid", {}, found.map((b) => el("article.tile-l", {}, link({ b: b.token }, "a", {}, el("div.art", {}, visual({ ...b, id: b.listing_id }), el("span.badge" + ({ confirmed: ".ok", pending: ".warn", declined: ".bad", expired: ".bad", cancelled: ".bad" }[b.status] ?? ""), {}, t(b.status))),
       el("div.stack", { style: "gap:4px" }, el("h2.sm", {}, b.i18n[lang].title), el("div.meta", {}, `${longDate(b.date)}, ${b.time}`), ["paid", "confirmed"].includes(b.status) && b.date >= today() && el("span.soon", {}, el("i"), inDays(b.date)), el("span.price", {}, money(b.total_uzs)))))))
     : el("div.card.empty", {}, plate("bron", "bread"), el("p", {}, t("noBookings")), link({}, "a.btn.primary", {}, t("explore"))),

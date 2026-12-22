@@ -20,11 +20,13 @@ Oddiy marketplace emas. Bu mahalliy turizm bizneslarini raqamlashtiradigan, ular
    - Daromad, konversiya, eng band vaqtlar, kelmaganlar, CSV.
    - Narx taqqosi, javobsiz talab, turistlar qidirgan sanalar va tillar.
 
-## 34.0 da yangi: talab prognozi, agentlik taklifnomalari, shahar sahifalari va festivallar taqvimi
+## 34.0 da yangi: talab prognozi, agentlik taklifnomalari, shahar sahifalari, festivallar, tayyor sayohatlar va hunarlar pasporti
 
 - **Turizm qo‘mitasi uchun talab prognozi** (`/qomita`). Har bir hudud uchun keyingi uch oyda kutilayotgan qidiruvlar soni ehtimoliy oralig‘i bilan, yonida bron qilgan mehmonlar, so‘ralgan sanalar va sotuvdagi o‘rinlar. Pastda yangi mezbon qayerda kerakligi: natijasiz qolgan qidiruvlar. Hisoblash usuli jadval ostida yozilgan. Oxirgi 28 kunda 10 tadan kam qidiruv bo‘lgan hududga son berilmaydi.
 - **Tur agentliklari uchun taklifnoma** (`/agentlik`, “Takliflar”). Agentlik tajribalarni tanlaydi, o‘z xizmatlarini (mehmonxona, mashina) qo‘shadi, ustamasini belgilaydi va mijozga o‘nta tildan birida bitta havola yuboradi. Mijoz faqat agentlik nomi va narxini ko‘radi, ulgurji narx va ustama ko‘rinmaydi; qabul qilishi, chop etishi yoki PDF qilishi mumkin. Agentlik taklifnoma ochilgani va qabul qilinganini ko‘radi va har bir xizmatni bir marta bron qiladi.
 - **Shahar va hunar sahifalari** (`/uz/samarkand`, `/de/rishton/pottery`). O‘n bir shahar, o‘nta tilda, qidiruv tizimlari uchun serverda yoziladi: takliflar, joylar va festivallar bilan.
+- **Tayyor sayohatlar** (bosh sahifa va `/?plan=1`). Beshta nomli yo‘nalish o‘nta tilda: Samarqand va Buxoro 3 kunda, Farg‘ona vodiysi hunarlari, Xiva va Buxoro, O‘zbekiston ta’mi, Buyuk Ipak yo‘li 6 kunda. Rejalashtiruvchi ularni bir necha kundan keyin haqiqatan bo‘sh takliflar bilan to‘ldiradi va bir kishi uchun narxini ko‘rsatadi. Bo‘sh joyi yetmagan yo‘nalish ko‘rsatilmaydi. Bitta bosish bilan yo‘nalish tuziladi va bitta sayohat sifatida bron va to‘lov qilinadi.
+- **Hunarlar pasporti** (Mening bronlarim). Sayyoh haqiqatan borgan har bir hunar turi uchun muhr, Samarqand, Buxoro va Xiva uchligi, keyingi muhrga havola va ulashish. Sayyohning o‘z qurilmasidagi bronlaridan tuziladi.
 - **Festivallar va bayramlar taqvimi** (`/?taqvim=1`). O‘n beshta tadbir, manbasi va yaqin takliflari bilan. Sana faqat aniq yoki e’lon qilingan bo‘lsa ko‘rsatiladi, aks holda odatdagi oyi. Ro‘yxat `src/lib/events.mjs` faylida, har yili tekshirish kerak.
 
 ## 33.0 da yangi: o‘nta tilda promo video uchun video studiya
