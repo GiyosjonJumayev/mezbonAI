@@ -14,6 +14,8 @@ import { createWaitlist } from "./waitlist.mjs";
 import { createResellers } from "./resellers.mjs";
 import { createAgencies } from "./agencies.mjs";
 import { createQuotes } from "./quotes.mjs";
+import { createVisits } from "./visits.mjs";
+import { createPilot } from "./pilot.mjs";
 import { createPromos } from "./promos.mjs";
 import { createGroups } from "./groups.mjs";
 import { createGuests } from "./guests.mjs";
@@ -84,6 +86,7 @@ export function createDomain({ db, config, fetchFn = fetch }) {
   const helper = createAssistant({ db, core });
   for (const k of Object.keys(helper)) if (k in core) throw new Error(`Two domain functions are named ${k}`);
   Object.assign(core, helper);
+  const visits = createVisits({ db, core, admin, audit }), pilot = createPilot({ db, config, audit, payments });
 
-  return { core, committee, payments, admin, stats, console: console_, metrics, investors, partners, stage, resellers, agencies, quotes, promos, vouchers, events, config, db };
+  return { core, committee, payments, admin, stats, console: console_, metrics, investors, partners, stage, resellers, agencies, quotes, visits, pilot, promos, vouchers, events, config, db };
 }

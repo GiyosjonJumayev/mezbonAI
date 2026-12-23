@@ -30,7 +30,7 @@ test("the guide is complete in every language and can be read offline", async ()
   assert.ok((await (await fetch(`${s.base}/?safar=1&lang=de`)).text()).includes("<title>Vor der Anreise | SilkRoad</title>"));
   // Every script the traveller app imports is in the offline shell, and every file of the shell exists.
   const sw = await readFile("public/sw.js", "utf8"), shell = JSON.parse(/const SHELL = (\[.*?\]);/s.exec(sw)[1]), seen = new Set(), walk = async (f) => { if (seen.has(f)) return; seen.add(f); for (const m of (await readFile(`public${f}`, "utf8")).matchAll(/^import .*? from "(\/[a-z0-9]+\.js)";/gm)) await walk(m[1]); };
-  await walk("/tourist.js");
+  await walk("/tourist.js"); await walk("/visit.js");
   assert.deepEqual([...seen].filter((f) => !shell.includes(f)), []);
-  assert.deepEqual(shell.filter((f) => f !== "/" && !existsSync(`public${f}`)), []);
+  assert.deepEqual(shell.filter((f) => !["/", "/tashrif"].includes(f) && !existsSync(`public${f}`)), []);
 });

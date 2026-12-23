@@ -41,7 +41,8 @@ test("installable app: manifest, icons and offline shell exist", () => {
   for (const i of m.icons) assert.ok(existsSync(path.join(PUB, i.src)), i.src);
   assert.ok(m.icons.some((i) => i.sizes === "512x512") && m.icons.some((i) => i.purpose === "maskable"));
   const shell = /SHELL = (\[[^\]]+\])/.exec(read("sw.js"))[1];
-  for (const f of JSON.parse(shell)) if (f !== "/") assert.ok(existsSync(path.join(PUB, f)), f);
+  const pages = JSON.parse(/const PAGES = (\{[^}]+\})/.exec(readFileSync(path.join(PUB, "../src/http/static.mjs"), "utf8"))[1].replace(/, \}/, "}"));
+  for (const f of JSON.parse(shell)) assert.ok(existsSync(path.join(PUB, f.includes(".") ? f : pages[f] ?? "no such page")), f); // an address without a dot is a page the server knows
 });
 
 test("the service worker never stores provider data", () => {
