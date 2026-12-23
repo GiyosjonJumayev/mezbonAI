@@ -15,6 +15,8 @@ import { VOUCHER } from "../domain/vouchers.mjs";
 import { AD_PLANS, AD_TRIAL_DAYS } from "../domain/ads.mjs";
 import { SITES } from "../lib/heritage.mjs";
 import { upcoming } from "../lib/events.mjs";
+import { arrivalGuide } from "../lib/arrival.mjs";
+import { COUNTRIES } from "../../public/countries.js";
 import { clean } from "./media.mjs";
 import { CATEGORIES, LANGS, LANG_NAMES, PHRASES, PROVIDER_TYPES, REGIONS, REGION_NAMES, UI } from "../lib/i18n.mjs";
 import { fail, today } from "../lib/util.mjs";
@@ -109,6 +111,7 @@ export function createRoutes({ media, committee, investors, wallet, tours, maps,
     "POST /api/providers/:id/lead": ({ id, body, ip }) => { limitMail(ip); if (typeof body.email === "string") limitAddress(`lead|${body.email.trim().toLowerCase()}`); return core.askLead(id, body); },
     // Conversations: the traveller holds a secret link; every message is read in each side's own language.
     "GET /api/legal/:id": ({ id, q }) => core.legalDoc(id, q.get("lang")),
+    "GET /api/arrival": ({ q }) => arrivalGuide(LANGS.includes(q.get("lang")) ? q.get("lang") : "en", COUNTRIES),
     "GET /api/help": ({ q }) => core.help(q.get("lang")),
     "POST /api/support": ({ body, ip }) => { limitMail(ip); if (typeof body.email === "string") limitAddress(`support|${body.email.trim().toLowerCase()}`); return core.supportAsk(body); },
     "POST /api/team/login": async ({ body, ip }) => {
