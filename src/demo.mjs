@@ -80,6 +80,7 @@ export async function fillDemo({ db, core, payments, admin, resellers, agencies,
   // Sample searches of the last eight weeks, more of them lately, some for a day in the coming months.
   await db.run(`UPDATE searches x SET created_at = now() - make_interval(days => ((y.i * y.i * 7919 % 100)::int * (y.i % 56) / 100)::int), for_date = CASE WHEN y.i % 3 = 0 THEN (now() + make_interval(days => (20 + y.i * 13 % 90)::int))::date END
     FROM (SELECT id, row_number() OVER (ORDER BY id) i FROM searches) y WHERE y.id = x.id`);
+  await db.run("INSERT INTO pilot_goals (key, goal, due) VALUES ('offers', 12, ?::date), ('visits', 30, ?::date), ('agencies', 3, ?::date)", day(80), day(80), day(80)); // sample goals
   await core.report(more[4].listings[0].id, { reason: "false", details: "Namuna shikoyat" });
   if (resellers) { // a sample agency, to try the agency portal
     await resellers.setResell(rustam.key, out.a, true);

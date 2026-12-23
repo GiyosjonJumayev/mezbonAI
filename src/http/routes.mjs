@@ -30,7 +30,7 @@ function sniffImage(b) {
   return null;
 }
 
-export function createRoutes({ media, committee, investors, wallet, tours, maps, sights, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, agencies, quotes, promos, config, db, push, mail, rates, photos }) {
+export function createRoutes({ media, committee, investors, wallet, tours, maps, sights, core, payments, admin, stats, console: desk, metrics, partners, stage, resellers, agencies, quotes, visits, pilot, promos, config, db, push, mail, rates, photos }) {
   mkdirSync(photos, { recursive: true });
   const limitAi = limiter(20, 60e3), limitSignup = limiter(10, 10 * 60e3), limitLogin = limiter(20, 10 * 60e3), limitTicket = limiter(60, 60e3), limitAdmin = limiter(5, 15 * 60e3), limitReport = limiter(5, 3600e3), limitLetter = limiter(6, 3600e3), limitStage = limiter(10, 3600e3), limitPay = limiter(20, 60e3), limitMail = limiter(5, 10 * 60e3), limitAddress = limiter(3, 3600e3), limitBook = limiter(20, 10 * 60e3), limitTrip = limiter(5, 10 * 60e3);
   const limitCode = limiter(10, 3600e3), limitPromo = limiter(15, 10 * 60e3), newSearch = counter(1, 10 * 60e3), limitGuide = limiter(40, 3600e3), limitTour = limiter(10, 3600e3), limitGeo = limiter(20, 60e3), limitReveal = limiter(30, 3600e3), limitChat = limiter(30, 60e3), limitPlan = limiter(30, 3600e3), limitTranslate = limiter(60, 10 * 60e3), limitLead = limiter(240, 60e3), seenOnce = counter(1, 30 * 60e3); // one visitor repeating a search is one signal of demand
@@ -471,6 +471,21 @@ export function createRoutes({ media, committee, investors, wallet, tours, maps,
     },
     "POST /api/admin/places/:id/photo-remove": async ({ id, body }) => { const r = await core.removePlacePhoto(id, String(body.photo ?? "")); await dropPhoto(r.removed); return r.place; },
     "POST /api/admin/places/:id/photo-cover": ({ id, body }) => core.coverPlacePhoto(id, String(body.photo ?? "")),
+    // ---- visits to providers' homes, and the pilot ----
+    "GET /api/admin/visits": () => visits.visits(),
+    "POST /api/admin/visits": ({ body }) => visits.saveVisit(body),
+    "POST /api/admin/visits/:id/photo": ({ id, body }) => visits.visitPhoto(id, body.n, async (add) => {
+      const buf = Buffer.from(String(body.data ?? ""), "base64"), ext = sniffImage(buf);
+      if (!ext) throw fail(400, "Faqat JPG, PNG yoki WebP rasm");
+      const name = randomBytes(8).toString("hex") + ext;
+      await writeFile(path.join(photos, name), buf);
+      try { await add(name); } catch (e) { await dropPhoto(name); throw e; }
+    }),
+    "POST /api/admin/visits/:id/finish": ({ id }) => visits.finishVisit(id),
+    "GET /api/admin/visits/:id/signature": ({ id }) => visits.visitSignature(id),
+    "POST /api/admin/visits/:id/withdraw": ({ id }) => visits.withdrawVisit(id),
+    "GET /api/admin/pilot": () => pilot.pilot(),
+    "POST /api/admin/pilot": ({ body }) => pilot.setPilotGoals(body.goals),
     "GET /api/admin/committee": ({ q }) => committee.committeeReport({ days: Number(q.get("days")) || 90, region: q.get("region") || null }),
     "GET /api/admin/observer-links": () => committee.observerLinks(),
     "POST /api/admin/observer-links": ({ body }) => committee.createObserverLink(body),

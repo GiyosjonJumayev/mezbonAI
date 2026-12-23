@@ -175,7 +175,7 @@ export function createHttp(app) {
           let body = {};
           if (req.method === "POST") {
             limitWrite(ip);
-            body = await readJson(req, /\/photo$|\/review$|\/promo\/texts$|^\/api\/host\/(avatar|photos)$/.test(pathname) ? 4e6 : 20e3);
+            body = await readJson(req, /\/photo$|\/review$|\/promo\/texts$|^\/api\/admin\/visits$|^\/api\/host\/(avatar|photos)$/.test(pathname) ? 4e6 : 20e3);
           } else limitRead(ip);
           return json(200, await r.fn({ id: m[1], q: url.searchParams, body, key, ip, label: device(req.headers["user-agent"]), session, adminSession, guest: { token: jar[GUEST], set: (v, age) => setCookie(cookie(GUEST, v, age, config.https)) }, agencyCookie: { token: jar[AGENCY], set: (v, age) => setCookie(cookie(AGENCY, v, age, config.https)) } }));
         }
