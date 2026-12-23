@@ -17,6 +17,7 @@ import { KIND_OF, STYLE_OF, promoPlayer } from "/promoplayer.js";
 import { memoryMaker } from "/memory.js";
 import { eventsPage } from "/events.js";
 import { passportCard } from "/passport.js";
+import { arrivalPage } from "/arrival.js";
 
 const app = document.getElementById("app");
 const query = () => new URLSearchParams(location.search);
@@ -685,6 +686,7 @@ async function bookingView(id, token) {
           el("button.primary", { type: "button", onclick: run(() => memoryDialog(b.listing_id)) }, icon("play", 20), t("memOpen"))),
         b.my_rating && el("div.card", {}, el("p", {}, el("span.star", {}, "★".repeat(b.my_rating)), " ", t("thanks"))),
         ["paid", "confirmed"].includes(b.status) && meetCard(b),
+        lang !== "uz" && ["paid", "confirmed"].includes(b.status) && link({ safar: 1 }, "a.card.arrivelink", {}, icon("passport", 26), el("b", {}, t("arriveLink"))),
         ["paid", "confirmed"].includes(b.status) && b.meet?.lat != null && placeCard(tripCtx(), { point: [b.meet.lat, b.meet.lng], approx: false, address: b.meet.address, region: b.region }, t("meet")),
         chatOpen && el("section.card", {}, el("h2", {}, t("ask")),
           b.messages.length > 0 && el("div.chat", { role: "log" }, b.messages.map((m) => { const mine = m.sender === "guest"; return el("div.msg" + (mine ? ".me" : ""), { dir: "auto" }, mine ? m.original : m.translated,
@@ -802,7 +804,7 @@ function chrome(q) {
   document.getElementById("skip").textContent = t("skip");
   document.getElementById("foot").textContent = cfg.testPayments ? `${t("tagline")} ${t("testNote")}` : t("tagline");
   const cur = Object.keys(rates).length > 0 && el("select", { "aria-label": t("currency"), title: t("rateNote"), onchange: () => { store.set("fx", cur.value); render(); } }, ["UZS", ...Object.keys(rates)].map((c) => el("option", { value: c, selected: c === (fx()?.code ?? "UZS") }, c)));
-  document.getElementById("prefs").replaceChildren(...[cur].filter(Boolean), installButton(t("install")), themePicker({ theme: t("theme"), auto: t("auto"), light: t("light"), dark: t("dark") }), el("a.back", { href: `/impact?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("impact")), el("a.back", { href: "/?gift=1" }, t("giftNav")), el("a.back", { href: "/mezbon" }, t("forHosts")), el("a.back", { href: `/video?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("studioLink")), el("a.back", { href: "/panel" }, t("demandLink")), ...[["help", "helpLink"], ["guarantee", "guaranteeLink"], ["terms", "termsLink"], ["privacy", "privacyLink"]].map(([k, w]) => link({ sahifa: k }, "a.back", {}, t(w))));
+  document.getElementById("prefs").replaceChildren(...[cur].filter(Boolean), installButton(t("install")), themePicker({ theme: t("theme"), auto: t("auto"), light: t("light"), dark: t("dark") }), el("a.back", { href: `/impact?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("impact")), link({ safar: 1 }, "a.back", {}, t("arriveLink")), el("a.back", { href: "/?gift=1" }, t("giftNav")), el("a.back", { href: "/mezbon" }, t("forHosts")), el("a.back", { href: `/video?lang=${["uz", "ru"].includes(lang) ? lang : "en"}` }, t("studioLink")), el("a.back", { href: "/panel" }, t("demandLink")), ...[["help", "helpLink"], ["guarantee", "guaranteeLink"], ["terms", "termsLink"], ["privacy", "privacyLink"]].map(([k, w]) => link({ sahifa: k }, "a.back", {}, t(w))));
 }
 
 const tripCtx = () => ({ lightbox, store, embedded, app, query, swap, card, dayName, keep, offlineNote, calm, t, cfg, lang, run, why: whyNot, money, longDate, regionName, placeOf, link, page, back, go, hotel, contactFields, addDays, today, copy, alive: (id) => id === renderId, every: (fn, ms) => { poll = setInterval(() => { if (!document.hidden) fn().catch(() => {}); }, ms); } });
@@ -839,6 +841,7 @@ async function render() {
     else if (q.get("sahifa") === "help") await helpPage(tripCtx(), id);
     else if (q.get("sahifa")) await legalPage(tripCtx(), id, q.get("sahifa"));
     else if (q.get("chat")) await chatPage(tripCtx(), id, q.get("chat"));
+    else if (q.has("safar")) await arrivalPage(tripCtx(), id);
     else if (q.has("taqvim")) await eventsPage(tripCtx(), id);
     else if (q.get("xotira")) await memoryPage(id, q.get("xotira"));
     else if (q.get("l")) await detail(id, q.get("l"));

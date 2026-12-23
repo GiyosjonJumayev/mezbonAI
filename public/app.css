@@ -1255,3 +1255,19 @@ dialog.memdialog { width: min(1080px, 96vw); }
 .stamp b { font-size: .86rem; line-height: 1.2; }
 .pptrio { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--line); }
 .pptrio.on { border-style: solid; border-color: var(--saffron); background: color-mix(in srgb, var(--saffron) 12%, transparent); }
+
+/* ---- before you arrive ----------------------------------------------------------------------- */
+.arrivalpart { display: grid; grid-template-columns: 260px minmax(0, 62ch); gap: 14px 32px; padding-block: 26px; border-block-start: 1px solid var(--line); }
+.arrivalpart > h2 { font-size: 1.3rem; }
+.arrivalpart select { width: 100%; }
+.visaanswer { display: grid; gap: 10px; justify-items: start; }
+.visaanswer .note { width: 100%; } .visaanswer .note p + p { margin-block-start: 6px; }
+.dials { list-style: none; margin: 0; padding: 0; display: grid; }
+.dials a { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 14px; min-height: 52px; padding-block: 8px; border-block-end: 1px solid var(--line); color: inherit; text-decoration: none; }
+.dials b { font-size: 1.45rem; color: var(--link); font-variant-numeric: tabular-nums; }
+.dials a:hover b { text-decoration: underline; }
+.knowlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.knowlist li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 14px; }
+.arrivalfoot { display: grid; gap: 6px; padding-block-start: 18px; border-block-start: 1px solid var(--line); }
+.arrivelink { display: flex; align-items: center; gap: 14px; color: inherit; text-decoration: none; }
+@media (max-width: 720px) { .arrivalpart { grid-template-columns: minmax(0, 1fr); } }

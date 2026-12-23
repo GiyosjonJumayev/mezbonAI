@@ -2,6 +2,7 @@
 import { LANGS, UI } from "../lib/i18n.mjs";
 import { inTheme, THEMES } from "../lib/themes.mjs";
 import { upcoming } from "../lib/events.mjs";
+import { arrivalGuide } from "../lib/arrival.mjs";
 import { today } from "../lib/util.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -40,6 +41,7 @@ export function createSeo({ core, config, cities }) {
         alternates: LANGS.map((g) => [g, `${url}&lang=${g}`]),
         data: { "@context": "https://schema.org", "@type": "ItemList", name: UI[`th_${theme}`][lang], itemListElement: list.slice(0, 30).map((l, i) => ({ "@type": "ListItem", position: i + 1, url: `${base}/?l=${l.id}` })) } };
     }
+    if (q.has("safar") && [...q.keys()].every((k) => ["safar", "lang"].includes(k))) { const { words: w } = arrivalGuide(lang, []); return { lang, title: `${w.title} | SilkRoad`, description: w.sub, image: `${base}/icon512.png`, url: `${base}/?safar=1&lang=${lang}`, type: "website", index: true, alternates: LANGS.map((g) => [g, `${base}/?safar=1&lang=${g}`]) }; }
     if (q.has("taqvim") && [...q.keys()].every((k) => ["taqvim", "lang"].includes(k))) return { lang, title: `${UI.evTitle[lang]} | SilkRoad`, description: cut(upcoming(today()).filter((e) => e.region).slice(0, 5).map((e) => e.name[lang]).join(", "), 200), image: `${base}/icon512.png`, url: `${base}/?taqvim=1&lang=${lang}`, type: "website", index: true, alternates: LANGS.map((g) => [g, `${base}/?taqvim=1&lang=${g}`]) };
     if ([...q.keys()].some((k) => k !== "lang")) return null; // bookings, trips and filters are not for search engines
     return { lang, title: `SilkRoad Experience OS: ${UI.headline[lang]}`, description: `${UI.heart[lang]} ${UI.sub[lang]}`, image: `${base}/icon512.png`, url: `${base}/?lang=${lang}`, type: "website", index: true,
@@ -68,7 +70,7 @@ export function createSeo({ core, config, cities }) {
     /** Every offer in every language. Samples are left out. */
     async sitemap() {
       const list = (await core.search({ log: false })).filter((l) => !l.demo), url = (u) => `<url><loc>${esc(u)}</loc></url>`;
-      const pages = [`${base}/`, `${base}/impact`, ...(await cities.paths()).map((p) => base + p), ...LANGS.map((g) => `${base}/?taqvim=1&lang=${g}`), ...LANGS.map((g) => `${base}/?lang=${g}`), ...Object.keys(THEMES).filter((th) => list.some((l) => inTheme(THEMES[th], l))).flatMap((th) => LANGS.map((g) => `${base}/?theme=${th}&lang=${g}`)), ...list.flatMap((l) => LANGS.map((g) => `${base}/?l=${l.id}&lang=${g}`)), ...[...new Set(list.map((l) => l.host_id))].map((h) => `${base}/?host=${h}`)];
+      const pages = [`${base}/`, `${base}/impact`, ...(await cities.paths()).map((p) => base + p), ...LANGS.flatMap((g) => [`${base}/?taqvim=1&lang=${g}`, `${base}/?safar=1&lang=${g}`]), ...LANGS.map((g) => `${base}/?lang=${g}`), ...Object.keys(THEMES).filter((th) => list.some((l) => inTheme(THEMES[th], l))).flatMap((th) => LANGS.map((g) => `${base}/?theme=${th}&lang=${g}`)), ...list.flatMap((l) => LANGS.map((g) => `${base}/?l=${l.id}&lang=${g}`)), ...[...new Set(list.map((l) => l.host_id))].map((h) => `${base}/?host=${h}`)];
       return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.slice(0, 50000).map(url).join("\n")}\n</urlset>\n`;
     },
     robots: () => (config.demoSite ? "User-agent: *\nDisallow: /\n" : `User-agent: *\nDisallow: /api/\nDisallow: /octo/\nDisallow: /mezbon\nDisallow: /admin\nDisallow: /stage\nAllow: /\nSitemap: ${base}/sitemap.xml\n`),
